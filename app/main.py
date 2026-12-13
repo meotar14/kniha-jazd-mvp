@@ -35,6 +35,7 @@ MONTH_NAMES_SK = {
     11: "november",
     12: "december",
 }
+FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
 
 
@@ -104,7 +105,7 @@ def meta() -> dict:
 
 @app.get("/ui", include_in_schema=False)
 def ui() -> FileResponse:
-    return FileResponse(STATIC_INDEX)
+    return FileResponse(STATIC_INDEX, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/settings")
@@ -515,7 +516,15 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     customer_id_map: dict[int, int] = {}
     month_plan_id_map: dict[int, int] = {}
 
-    if "settings" in sections:
+    # A ticked section that is absent from the file is skipped, never applied as "empty": applying it would
+    # blank settings and clear default drivers. The id maps stay as they were (empty for a ticked section,
+    # identity for an unticked one) on purpose: do not intersect `sections` with the payload keys, because
+    # absent sections would then fall into the identity-map branches and the replace-mode deletes below
+    # would act on raw ids that belong to another database.
+    present = {name for name in sections if name in payload}
+    skipped_dependents = {"customers": 0, "month_plans": 0, "trips": 0, "refuels": 0}
+
+    if "settings" in sections and "settings" in present:
         s = payload.get("settings") or {}
         row = ensure_settings_row(db)
         row.company_name = (s.get("company_name") or "").strip()
@@ -550,8 +559,11 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             row.model = v["model"]
             row.expected_consumption_l_per_100km = float(v["expected_consumption_l_per_100km"])
             row.tank_capacity_l = float(v.get("tank_capacity_l", 50))
-            default_driver_id = int(v["default_driver_id"]) if v.get("default_driver_id") else None
-            row.default_driver_id = driver_id_map.get(default_driver_id) if default_driver_id else None
+            if "drivers" in sections and "drivers" not in payload:
+                pass  # drivers ticked but absent from the file: keep the stored default driver
+            else:
+                default_driver_id = int(v["default_driver_id"]) if v.get("default_driver_id") else None
+                row.default_driver_id = driver_id_map.get(default_driver_id) if default_driver_id else None
             row.use_custom_customer_catalog = bool(v.get("use_custom_customer_catalog", False))
             vehicle_id_map[int(v["id"])] = row.id
     else:
@@ -562,6 +574,12 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         existing_by_key = {(_normalize_customer_key(c.name, c.address), c.vehicle_id): c for c in existing_customers}
         for c in payload.get("customers", []):
             mapped_vehicle_id = vehicle_id_map.get(int(c["vehicle_id"])) if c.get("vehicle_id") is not None else None
+            if c.get("vehicle_id") is not None and mapped_vehicle_id is None:
+                # The file's vehicle id cannot be mapped (vehicles absent, empty, inconsistent, or unknown in this
+                # database): applying it with vehicle None would match or overwrite a GLOBAL customer of the same
+                # name and address. Skip instead.
+                skipped_dependents["customers"] += 1
+                continue
             key = (_normalize_customer_key(c["name"], c["address"]), mapped_vehicle_id)
             row = existing_by_key.get(key)
             if not row:
@@ -591,6 +609,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             vehicle_id = vehicle_id_map.get(int(p["vehicle_id"]))
             driver_id = driver_id_map.get(int(p["driver_id"]))
             if not vehicle_id or not driver_id:
+                skipped_dependents["month_plans"] += 1
                 continue
             key = (vehicle_id, int(p["year"]), int(p["month"]))
             row = existing_by_key.get(key)
@@ -648,8 +667,10 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         for t in payload.get("trips", []):
             plan_id = month_plan_id_map.get(int(t["month_plan_id"]))
             if not plan_id:
+                skipped_dependents["trips"] += 1
                 continue
             customer_id = customer_id_map.get(int(t["customer_id"])) if t.get("customer_id") is not None else None
+            customer_unmapped = t.get("customer_id") is not None and customer_id is None
             trip_date = _parse_backup_date(t.get("trip_date"))
             trip_end_date = _parse_backup_date(t.get("trip_end_date"))
             query = db.query(models.Trip).filter(
@@ -677,7 +698,8 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 )
                 db.add(row)
             else:
-                row.customer_id = customer_id
+                if not customer_unmapped:  # keep the stored customer link when the file's customer cannot be mapped
+                    row.customer_id = customer_id
                 row.start_address = t["start_address"]
                 row.end_address = t["end_address"]
             imported_trips += 1
@@ -687,6 +709,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         for r in payload.get("refuels", []):
             plan_id = month_plan_id_map.get(int(r["month_plan_id"]))
             if not plan_id:
+                skipped_dependents["refuels"] += 1
                 continue
             refuel_date = _parse_backup_date(r.get("refuel_date"))
             query = db.query(models.Refuel).filter(
@@ -725,6 +748,9 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         "refuels": imported_refuels,
         "holidays": len(payload.get("holidays", [])) if "holidays" in sections else 0,
         "sections": sections,
+        "sections_applied": [name for name in BACKUP_SECTIONS if name in present],
+        "sections_skipped": [name for name in BACKUP_SECTIONS if name in sections and name not in present],
+        "skipped_dependents": skipped_dependents,
     }
 
 
@@ -753,13 +779,25 @@ async def import_backup_json(
     except Exception as exc:
         raise HTTPException(status_code=400, detail="invalid backup json") from exc
 
-    payload_sections = payload.get("meta", {}).get("sections")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="invalid backup json: top level must be an object")
+
+    meta = payload.get("meta")
+    payload_sections = meta.get("sections") if isinstance(meta, dict) else None
     selected_sections = _normalize_backup_sections(sections or payload_sections)
     if not any(section in payload for section in selected_sections):
         raise HTTPException(status_code=400, detail="backup json does not contain selected sections")
 
+    is_full_restore = replace_existing and set(selected_sections) == set(BACKUP_SECTIONS)
+    if is_full_restore:
+        missing = [section for section in BACKUP_SECTIONS if section not in FULL_RESTORE_OPTIONAL_SECTIONS and section not in payload]
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"full restore needs a complete backup; missing sections: {', '.join(missing)}. Nothing was changed.",
+            )
+
     try:
-        is_full_restore = replace_existing and set(selected_sections) == set(BACKUP_SECTIONS)
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:
@@ -1107,6 +1145,14 @@ def _fill_template_month_sheet(
     # For bigger exports, push summary rows down and clone row styles so layout stays usable.
     if extra_rows > 0:
         sheet.insert_rows(summary_base_row, amount=extra_rows)
+        # insert_rows moves the cells but not the merged ranges: shift the ranges of the summary block with the rows,
+        # otherwise they stay at the old rows and swallow trip cells (odometer start/end, km) of the table.
+        summary_merges = [rng for rng in sheet.merged_cells.ranges if rng.min_row >= summary_base_row]
+        for rng in summary_merges:
+            sheet.merged_cells.remove(rng)
+        for rng in summary_merges:
+            rng.shift(row_shift=extra_rows)
+            sheet.merged_cells.add(rng)
         for i in range(extra_rows):
             src_row = data_start_row + base_capacity - 1
             dst_row = src_row + 1 + i
@@ -1151,6 +1197,12 @@ def _fill_template_month_sheet(
     sheet[f"D{summary_row + 1}"] = month_plan.start_odometer_km
     sheet[f"D{summary_row + 2}"] = final_odometer
     sheet[f"D{summary_row + 3}"] = round(final_odometer - month_plan.start_odometer_km, 1)
+
+    # A year other than the template's (2026) resolves to the 2026 sheet of that month: title it for the exported year.
+    # The template has no defined names, print areas, hyperlinks or cross-sheet formulas that refer to a sheet title.
+    target_title = f"{month_plan.month:02d}_{month_plan.year}"
+    if sheet.title != target_title and target_title not in sheet.parent.sheetnames:
+        sheet.title = target_title
 
 
 def render_template_trip_export_xlsx(
@@ -1410,6 +1462,15 @@ def bulk_update_customer_generation(payload: schemas.BulkCustomerGenerationUpdat
     }
 
 
+def _detach_customer_copies(db: Session, customer_ids: list[int]) -> None:
+    """Null source_customer_id on copies of the given customers. updated_at is set to itself so that
+    the column's onupdate does not stamp the copies as edited."""
+    db.query(models.Customer).filter(models.Customer.source_customer_id.in_(customer_ids)).update(
+        {"source_customer_id": None, "updated_at": models.Customer.updated_at},
+        synchronize_session=False,
+    )
+
+
 @app.delete("/customers/{customer_id}")
 def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     customer = db.get(models.Customer, customer_id)
@@ -1417,6 +1478,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=404, detail="customer not found")
     if db.query(models.Trip).filter(models.Trip.customer_id == customer_id).first():
         raise HTTPException(status_code=409, detail="customer is used in trips")
+    _detach_customer_copies(db, [customer_id])
     db.delete(customer)
     db.commit()
     return {"deleted": True, "id": customer_id}
@@ -1846,31 +1908,39 @@ def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depen
 @app.post("/drivers/bulk-delete")
 def bulk_delete_drivers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         driver = db.get(models.Driver, entity_id)
         if not driver:
             continue
         if db.query(models.MonthPlan).filter(models.MonthPlan.driver_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "used in month plans"})
+            continue
+        if db.query(models.Vehicle).filter(models.Vehicle.default_driver_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "default driver of a vehicle"})
             continue
         db.delete(driver)
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/customers/bulk-delete")
 def bulk_delete_customers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         customer = db.get(models.Customer, entity_id)
         if not customer:
             continue
         if db.query(models.Trip).filter(models.Trip.customer_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "used in trips"})
             continue
+        _detach_customer_copies(db, [entity_id])
         db.delete(customer)
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/month-plans/bulk-delete")

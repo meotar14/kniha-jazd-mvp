@@ -168,7 +168,7 @@
             <div class="row">
               <div><label>Dátum</label><input id="t_date" placeholder="dd.mm.rrrr" /></div>
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" placeholder="dd.mm.rrrr" /></div>
-              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" /></div>
+              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
             <label>Štart adresa</label><input id="t_start" />
             <label>Cieľ adresa</label><input id="t_end" />
@@ -416,7 +416,7 @@
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
             <label><input id="backup_replace" type="checkbox" style="width:auto;" checked /> Úplná obnova vybraných sekcií</label>
-            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
+            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
           </div>
         </div>
@@ -1011,11 +1011,23 @@
         import_dist_col.innerHTML = options;
       });
 
+      // t_dist.dataset.auto marks a km value that the page filled in from a customer. Typing in the field
+      // (an input event, which a programmatic .value change does not fire) removes the mark: the value is then the user's.
+      function markTripDistanceTyped() {
+        delete t_dist.dataset.auto;
+      }
+
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (!customer) return;
+        if (!customer) {
+          if (t_dist.dataset.auto === "1") { t_dist.value = ""; delete t_dist.dataset.auto; }
+          return;
+        }
         t_end.value = customer.address;
-        if (!t_dist.value) t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
+        if (!t_dist.value || t_dist.dataset.auto === "1") {
+          t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
+          t_dist.dataset.auto = "1";
+        }
       }
 
       async function loadVehicles() {
@@ -1102,8 +1114,19 @@
         return params.join("&");
       }
 
+      // The selection may only hold rows that are shown: a filter or month change must not leave hidden ids selected.
+      function pruneSelectionToRows(entityKey, rows) {
+        const shown = new Set((rows || []).map(r => r.id));
+        let removed = 0;
+        for (const id of Array.from(selectedIds[entityKey])) {
+          if (!shown.has(id)) { selectedIds[entityKey].delete(id); removed += 1; }
+        }
+        return removed;
+      }
+
       async function loadTripsFiltered() {
         tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
+        pruneSelectionToRows("trips", tripsCache);
         render("trips_table", tableHtml(
           visibleTripColumns(),
           tripsCache,
@@ -1458,9 +1481,11 @@
       }
 
       async function bulkDeleteTrips() {
+        const hidden = pruneSelectionToRows("trips", tripsCache);
         const ids = Array.from(selectedIds.trips);
-        if (!ids.length) { show("Vyber aspoň jednu jazdu."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných jázd?`)) return;
+        if (!ids.length) { show(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
+        const hiddenNote = hidden ? ` (${hidden} vybraných jázd mimo aktuálneho zoznamu sa nezmaže.)` : "";
+        if (!confirm(`Zmazať ${ids.length} vybraných jázd?${hiddenNote}`)) return;
         try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { show(e.message); }
       }
 
