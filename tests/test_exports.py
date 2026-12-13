@@ -1,0 +1,60 @@
+"""Characterization of the legal outputs: CSV and xlsx. Manual trips only, so values do not depend on the generator."""
+import csv
+import io
+
+from helpers import add_manual_trips, load_xlsx
+
+CSV_HEADER = ["Meno vodica", "SPZ", "Datum cesty", "Km na zaciatku", "Km na konci", "Ucel cesty", "Start adresa", "Ciel adresa", "Vzdialenost km"]
+
+
+def test_csv_export_golden(client, seed):
+    add_manual_trips(client, seed["plan_id"], 3, km=12.5)
+    r = client.get(f"/month-plans/{seed['plan_id']}/trips.csv")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    rows = list(csv.reader(io.StringIO(r.text)))
+    assert rows[0] == CSV_HEADER
+    assert len(rows) == 4
+    assert rows[1] == ["Test Driver", "TEST-001", "01.03.2026", "10000.0", "10012.5", "Test trip 1", "Test Base Street 1, Testville", "Test Destination 1, Testville", "12.5"]
+    assert rows[3][3:5] == ["10025.0", "10037.5"]
+
+
+def test_csv_export_private_rows_hide_addresses(client, seed):
+    client.post(f"/month-plans/{seed['plan_id']}/generate", json={"private_km_enabled": True, "private_km_ratio_percent": 10.0})
+    rows = list(csv.reader(io.StringIO(client.get(f"/month-plans/{seed['plan_id']}/trips.csv").text)))[1:]
+    private = [r for r in rows if r[5] == "Sukromna jazda"]
+    assert private and all(r[6] == "" and r[7] == "" for r in private)
+
+
+def test_xlsx_export_cells_at_fixed_positions(client, seed):
+    add_manual_trips(client, seed["plan_id"], 3, km=12.5)
+    r = client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    wb = load_xlsx(r)
+    assert wb.sheetnames == [f"{m:02d}_2026" for m in range(1, 13)]
+    ws = wb["03_2026"]
+    assert ws["D2"].value == "Test Driver"
+    assert ws["J2"].value == "Test Company"
+    assert ws["A3"].value == "ŠPZ : TEST-001"
+    assert ws["A4"].value == "Značka vozidla: Test Car"
+    assert ws["E4"].value == 6
+    assert ws["J3"].value == "Marec"
+    assert ws["J4"].value == 2026
+    assert [ws.cell(row=7, column=c).value for c in range(1, 12)] == [
+        1, "01.03.2026", "Test Base Street 1, Testville", "Test Destination 1, Testville", None, None, 10000, 10012.5, 12.5, "Test Driver", "Test trip 1",
+    ]
+    assert ws["A9"].value == 3 and ws["G9"].value == 10025.0 and ws["H9"].value == 10037.5
+    assert ws["A10"].value is None
+    # Summary block for <= 34 rows: row 41 total, 42..44 odometer block.
+    assert ws["I41"].value == 37.5
+    assert ws["D42"].value == 10000
+    assert ws["D43"].value == 10600
+    assert ws["D44"].value == 600
+
+
+def test_xlsx_export_other_months_untouched(client, seed):
+    add_manual_trips(client, seed["plan_id"], 2)
+    wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))
+    assert wb["04_2026"]["D2"].value != "Test Driver"
+    assert wb["04_2026"]["A7"].value is None

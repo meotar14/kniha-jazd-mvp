@@ -1,0 +1,73 @@
+"""Characterization of the trip generator. It is seeded (Random(year*100 + month + vehicle_id)), so exact values are asserted."""
+from datetime import date
+
+from app import models
+
+# Golden for seed fixture: plan 2026-03, 10000..10600 km, no private km. Recorded on Python 3.12 at v0.5.31.
+GOLDEN_TRIPS = [
+    ("2026-03-03", 82.6, "Customer Gamma"),
+    ("2026-03-09", 19.1, "Customer Alpha"),
+    ("2026-03-10", 18.7, "Customer Alpha"),
+    ("2026-03-12", 105.5, "Customer Delta"),
+    ("2026-03-13", 22.2, "Customer Alpha"),
+    ("2026-03-17", 88.2, "Customer Gamma"),
+    ("2026-03-19", 127.1, "Customer Delta"),
+    ("2026-03-26", 18.9, "Customer Alpha"),
+    ("2026-03-30", 70.3, "Customer Gamma"),
+    ("2026-03-31", 47.4, "Customer Beta"),
+]
+
+
+def _trips(client, plan_id):
+    return client.get(f"/month-plans/{plan_id}/trips").json()
+
+
+def test_generate_golden_trips(client, seed, db):
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["generated_trips"] == 10
+    assert body["generated_km"] == 600.0
+    assert body["target_km"] == 600
+    assert body["hidden_private_km"] == 0.0
+    names = {c.id: c.name for c in db.query(models.Customer).all()}
+    got = [(t["trip_date"], t["distance_km"], names[t["customer_id"]]) for t in _trips(client, seed["plan_id"])]
+    assert got == GOLDEN_TRIPS
+
+
+def test_generate_invariants(client, seed, db):
+    client.post(f"/month-plans/{seed['plan_id']}/generate")
+    customers = {c.id: c for c in db.query(models.Customer).all()}
+    holidays = {h.holiday_date for h in db.query(models.Holiday).all()}
+    trips = _trips(client, seed["plan_id"])
+    assert round(sum(t["distance_km"] for t in trips), 1) == 600.0
+    for t in trips:
+        d = date.fromisoformat(t["trip_date"])
+        assert (d.year, d.month) == (2026, 3)
+        assert d.weekday() < 5 and d not in holidays
+        roundtrip = customers[t["customer_id"]].distance_from_base_km * 2
+        assert roundtrip * 0.8 - 0.05 <= t["distance_km"] <= roundtrip * 1.2 + 0.05
+        assert t["generated"] is True and t["is_private"] is False
+
+
+def test_generate_is_deterministic_and_add_only(client, seed):
+    client.post(f"/month-plans/{seed['plan_id']}/generate")
+    first = _trips(client, seed["plan_id"])
+    again = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert again.json()["generated_trips"] == 0
+    assert _trips(client, seed["plan_id"]) == first
+
+
+def test_generate_with_private_km(client, seed):
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate", json={"private_km_enabled": True, "private_km_ratio_percent": 10.0})
+    assert r.status_code == 200
+    body = r.json()
+    trips = _trips(client, seed["plan_id"])
+    private = [t for t in trips if t["is_private"]]
+    service = [t for t in trips if not t["is_private"]]
+    assert private and service
+    assert body["hidden_private_km"] == round(sum(t["distance_km"] for t in private), 1)
+    assert abs(body["hidden_private_km"] - 60.0) <= 0.2
+    assert abs(sum(t["distance_km"] for t in service) - 540.0) <= 0.2
+    # One private row per service row (this is why private km roughly doubles the xlsx row count).
+    assert len(private) == len(service)
