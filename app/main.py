@@ -1132,6 +1132,14 @@ def _fill_template_month_sheet(
     # For bigger exports, push summary rows down and clone row styles so layout stays usable.
     if extra_rows > 0:
         sheet.insert_rows(summary_base_row, amount=extra_rows)
+        # insert_rows moves the cells but not the merged ranges: shift the ranges of the summary block with the rows,
+        # otherwise they stay at the old rows and swallow trip cells (odometer start/end, km) of the table.
+        summary_merges = [rng for rng in sheet.merged_cells.ranges if rng.min_row >= summary_base_row]
+        for rng in summary_merges:
+            sheet.merged_cells.remove(rng)
+        for rng in summary_merges:
+            rng.shift(row_shift=extra_rows)
+            sheet.merged_cells.add(rng)
         for i in range(extra_rows):
             src_row = data_start_row + base_capacity - 1
             dst_row = src_row + 1 + i
