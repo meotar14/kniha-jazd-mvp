@@ -416,7 +416,7 @@
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
             <label><input id="backup_replace" type="checkbox" style="width:auto;" checked /> Úplná obnova vybraných sekcií</label>
-            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
+            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
           </div>
         </div>

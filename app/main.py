@@ -35,6 +35,7 @@ MONTH_NAMES_SK = {
     11: "november",
     12: "december",
 }
+FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
 
 
@@ -753,13 +754,25 @@ async def import_backup_json(
     except Exception as exc:
         raise HTTPException(status_code=400, detail="invalid backup json") from exc
 
-    payload_sections = payload.get("meta", {}).get("sections")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="invalid backup json: top level must be an object")
+
+    meta = payload.get("meta")
+    payload_sections = meta.get("sections") if isinstance(meta, dict) else None
     selected_sections = _normalize_backup_sections(sections or payload_sections)
     if not any(section in payload for section in selected_sections):
         raise HTTPException(status_code=400, detail="backup json does not contain selected sections")
 
+    is_full_restore = replace_existing and set(selected_sections) == set(BACKUP_SECTIONS)
+    if is_full_restore:
+        missing = [section for section in BACKUP_SECTIONS if section not in FULL_RESTORE_OPTIONAL_SECTIONS and section not in payload]
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"full restore needs a complete backup; missing sections: {', '.join(missing)}. Nothing was changed.",
+            )
+
     try:
-        is_full_restore = replace_existing and set(selected_sections) == set(BACKUP_SECTIONS)
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:

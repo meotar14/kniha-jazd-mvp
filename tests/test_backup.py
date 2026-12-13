@@ -94,11 +94,10 @@ def test_backup_import_rejects_non_json_and_missing_sections(client, seed):
 # conftest.precondition (pytest.fail), which is not an AssertionError, for the same reason.
 # --------------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="B1: POST /backup/import with replace on and all 8 sections ticked takes the full-restore path and deletes every table, restoring only what the file contains")
-def test_b1_vehicles_only_file_with_replace_and_all_sections_keeps_other_tables(client, seed, db):
+def test_b1_partial_file_with_replace_and_all_sections_is_rejected_and_changes_nothing(client, seed, db):
+    """B1 fix: a full restore needs the 7 core sections in the file; otherwise 400 and the database is untouched."""
     _populate(client, seed)
-    # Detach the default driver so the full-restore delete order (drivers before vehicles) cannot trip a FK
-    # when foreign keys are ON; that separate problem (B3) would otherwise mask B1 with a 400.
+    # Detach the default driver so that the full-restore delete order (B3, release 2) cannot interfere.
     db.execute(text("UPDATE vehicles SET default_driver_id = NULL"))
     db.commit()
     vehicles_only = _export(client, ["vehicles"])
@@ -106,14 +105,54 @@ def test_b1_vehicles_only_file_with_replace_and_all_sections_keeps_other_tables(
     precondition(before["drivers"] == 1 and before["customers"] == 4 and before["month_plans"] == 1 and before["trips"] >= 4 and before["refuels"] == 1, f"seed incomplete: {before}")
 
     r = client.post("/backup/import", files=backup_file(vehicles_only), data={"replace_existing": "true", "sections": ALL_SECTIONS})
-    precondition(r.status_code == 200, f"import returned {r.status_code}: {r.text}")
-    after = table_counts(db)
-    precondition(after["vehicles"] == 1 and r.json()["mode"] == "replace_all", f"the file's own section was not restored: {after} {r.json()}")
+    assert r.status_code == 400, f"OBSERVED status {r.status_code} {r.text}; counts before={before} after={table_counts(db)}"
+    detail = r.json()["detail"]
+    for name in ["settings", "drivers", "customers", "month_plans", "trips", "refuels"]:
+        assert name in detail, detail
+    assert "holidays" not in detail and "vehicles" not in detail, detail
+    assert table_counts(db) == before
+    assert db.query(models.AppSettings).one().company_name == "Test Company"
 
-    # The property the bug violates: tables absent from the file must survive.
-    untouched = ["drivers", "customers", "month_plans", "trips", "refuels"]
-    assert {k: after[k] for k in untouched} == {k: before[k] for k in untouched}, f"OBSERVED row counts before={before} after={after} company_name={db.query(models.AppSettings).one().company_name!r}"
-    assert db.query(models.AppSettings).one().company_name == "Test Company", f"OBSERVED settings wiped, counts before={before} after={after}"
+
+@pytest.mark.parametrize("body", [b"[]", b"[1, 2]", b'"text"', b"42", b"null"])
+def test_b1_non_dict_json_body_is_400(client, seed, db, body):
+    before = table_counts(db)
+    r = client.post("/backup/import", files={"file": ("backup.json", body, "application/json")}, data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 400, r.text
+    assert table_counts(db) == before
+
+
+def test_b1_meta_not_a_dict_is_400(client, seed, db):
+    before = table_counts(db)
+    r = client.post("/backup/import", files=backup_file({"meta": "x", "vehicles": []}), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 400, r.text
+    assert table_counts(db) == before
+
+
+def test_b1_full_backup_without_holidays_still_restores(client, seed, db):
+    """Older backups lack 'holidays': that section is exempt from the completeness check."""
+    _populate(client, seed)
+    payload = _export(client)
+    payload.pop("holidays")
+    payload["meta"]["sections"] = [s for s in payload["meta"]["sections"] if s != "holidays"]
+    db.execute(text("UPDATE vehicles SET default_driver_id = NULL"))
+    payload["vehicles"][0]["default_driver_id"] = None
+    db.commit()
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "replace_all"
+    assert table_counts(db)["drivers"] == 1 and table_counts(db)["trips"] == len(payload["trips"])
+
+
+def test_b1_partial_file_with_replace_and_partial_sections_still_merges_selected(client, seed, db):
+    """Unchanged behaviour: replace on with only some sections ticked is replace_selected, not a full restore."""
+    _populate(client, seed)
+    vehicles_only = _export(client, ["vehicles"])
+    before = table_counts(db)
+    r = client.post("/backup/import", files=backup_file(vehicles_only), data={"replace_existing": "true", "sections": ["vehicles"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "replace_selected"
+    assert table_counts(db) == before
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="B2: merge mode with a ticked but absent section blanks settings and clears vehicle default drivers")
