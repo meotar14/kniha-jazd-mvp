@@ -91,3 +91,49 @@ def test_f03_nothing_visible_selected_sends_nothing():
         """,
     )
     assert out["posts"] == [] and out["confirms"] == [], out
+
+
+# ---- onTripCustomerChange: stale km after switching customer (not run in a browser) ----
+
+KM_STUBS = """
+const allCustomersCache = [
+  { id: 1, address: "Alpha Street 1", distance_from_base_km: 10 },
+  { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
+];
+const t_customer = { value: "" };
+const t_end = { value: "" };
+const t_dist = { value: "", dataset: {} };
+function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
+function userTypes(v) { t_dist.value = v; if (typeof markTripDistanceTyped === "function") markTripDistanceTyped(); }  // an input event
+"""
+KM_FUNCS = ["markTripDistanceTyped", "onTripCustomerChange"]
+KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
+
+
+def test_switching_customer_replaces_a_km_value_the_user_did_not_type():
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); pick(2); {KM_REPORT}")
+    assert out == {"dist": "50.0", "end": "Beta Street 2"}, out
+
+
+def test_switching_customer_keeps_a_km_value_the_user_typed():
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); userTypes('33'); pick(2); {KM_REPORT}")
+    assert out == {"dist": "33", "end": "Beta Street 2"}, out
+
+
+def test_typed_km_before_any_customer_is_kept():
+    out = run_node(KM_STUBS, KM_FUNCS, f"userTypes('7.5'); pick(1); pick(2); {KM_REPORT}")
+    assert out["dist"] == "7.5", out
+
+
+def test_edit_of_an_auto_filled_value_counts_as_typed():
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); userTypes('21.5'); pick(2); {KM_REPORT}")
+    assert out["dist"] == "21.5", out
+
+
+def test_emptied_field_is_filled_again_and_deselecting_clears_only_an_auto_value():
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); userTypes(''); pick(2); {KM_REPORT}")
+    assert out["dist"] == "50.0", out
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); pick(null); {KM_REPORT}")
+    assert out["dist"] == "", out
+    out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); userTypes('12'); pick(null); {KM_REPORT}")
+    assert out["dist"] == "12", out

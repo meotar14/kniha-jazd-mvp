@@ -168,7 +168,7 @@
             <div class="row">
               <div><label>Dátum</label><input id="t_date" placeholder="dd.mm.rrrr" /></div>
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" placeholder="dd.mm.rrrr" /></div>
-              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" /></div>
+              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
             <label>Štart adresa</label><input id="t_start" />
             <label>Cieľ adresa</label><input id="t_end" />
@@ -1011,11 +1011,23 @@
         import_dist_col.innerHTML = options;
       });
 
+      // t_dist.dataset.auto marks a km value that the page filled in from a customer. Typing in the field
+      // (an input event, which a programmatic .value change does not fire) removes the mark: the value is then the user's.
+      function markTripDistanceTyped() {
+        delete t_dist.dataset.auto;
+      }
+
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (!customer) return;
+        if (!customer) {
+          if (t_dist.dataset.auto === "1") { t_dist.value = ""; delete t_dist.dataset.auto; }
+          return;
+        }
         t_end.value = customer.address;
-        if (!t_dist.value) t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
+        if (!t_dist.value || t_dist.dataset.auto === "1") {
+          t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
+          t_dist.dataset.auto = "1";
+        }
       }
 
       async function loadVehicles() {
