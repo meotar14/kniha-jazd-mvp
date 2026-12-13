@@ -516,7 +516,14 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     customer_id_map: dict[int, int] = {}
     month_plan_id_map: dict[int, int] = {}
 
-    if "settings" in sections:
+    # A ticked section that is absent from the file is skipped, never applied as "empty": applying it would
+    # blank settings and clear default drivers. The id maps stay as they were (empty for a ticked section,
+    # identity for an unticked one) on purpose: do not intersect `sections` with the payload keys, because
+    # absent sections would then fall into the identity-map branches and the replace-mode deletes below
+    # would act on raw ids that belong to another database.
+    present = {name for name in sections if name in payload}
+
+    if "settings" in sections and "settings" in present:
         s = payload.get("settings") or {}
         row = ensure_settings_row(db)
         row.company_name = (s.get("company_name") or "").strip()
@@ -551,8 +558,11 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             row.model = v["model"]
             row.expected_consumption_l_per_100km = float(v["expected_consumption_l_per_100km"])
             row.tank_capacity_l = float(v.get("tank_capacity_l", 50))
-            default_driver_id = int(v["default_driver_id"]) if v.get("default_driver_id") else None
-            row.default_driver_id = driver_id_map.get(default_driver_id) if default_driver_id else None
+            if "drivers" in sections and "drivers" not in payload:
+                pass  # drivers ticked but absent from the file: keep the stored default driver
+            else:
+                default_driver_id = int(v["default_driver_id"]) if v.get("default_driver_id") else None
+                row.default_driver_id = driver_id_map.get(default_driver_id) if default_driver_id else None
             row.use_custom_customer_catalog = bool(v.get("use_custom_customer_catalog", False))
             vehicle_id_map[int(v["id"])] = row.id
     else:
@@ -726,6 +736,8 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         "refuels": imported_refuels,
         "holidays": len(payload.get("holidays", [])) if "holidays" in sections else 0,
         "sections": sections,
+        "sections_applied": [name for name in BACKUP_SECTIONS if name in present],
+        "sections_skipped": [name for name in BACKUP_SECTIONS if name in sections and name not in present],
     }
 
 

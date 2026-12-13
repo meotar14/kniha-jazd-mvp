@@ -155,7 +155,6 @@ def test_b1_partial_file_with_replace_and_partial_sections_still_merges_selected
     assert table_counts(db) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="B2: merge mode with a ticked but absent section blanks settings and clears vehicle default drivers")
 def test_b2_merge_with_ticked_but_absent_sections_keeps_settings_and_default_driver(client, seed, db):
     vehicles_only = _export(client, ["vehicles"])
     vehicles_only["vehicles"][0]["model"] = "Test Car Updated"
@@ -177,6 +176,35 @@ def test_b2_merge_with_ticked_but_absent_sections_keeps_settings_and_default_dri
     observed = f"OBSERVED company_name={settings_row.company_name!r} company_ico={settings_row.company_ico!r} default_driver_id={vehicle.default_driver_id!r}"
     assert settings_row.company_name == "Test Company", observed
     assert vehicle.default_driver_id == seed["driver_id"], observed
+    assert settings_row.company_ico == "00000000", observed
+    body = r.json()
+    assert body["sections_applied"] == ["vehicles"], body
+    assert body["sections_skipped"] == ["settings", "drivers"], body
+    assert body["sections"] == ["settings", "drivers", "vehicles"], body
+
+
+def test_b2_present_sections_are_still_applied_in_merge(client, seed, db):
+    """Guard only acts on absent sections: a present settings section is written, a present drivers section maps default drivers."""
+    payload = _export(client, ["settings", "drivers", "vehicles"])
+    payload["settings"]["company_name"] = "Test Company Renamed"
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["settings", "drivers", "vehicles"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["sections_applied"] == ["settings", "drivers", "vehicles"] and r.json()["sections_skipped"] == []
+    db.expire_all()
+    assert db.query(models.AppSettings).one().company_name == "Test Company Renamed"
+    assert db.query(models.Vehicle).one().default_driver_id == seed["driver_id"]
+
+
+def test_b2_absent_sections_leave_other_tables_alone_in_replace_selected(client, seed, db):
+    """Replace-selected with ticked-but-absent trips/refuels must not delete anything (reasoning for not intersecting sections)."""
+    _populate(client, seed)
+    vehicles_only = _export(client, ["vehicles"])
+    before = table_counts(db)
+    r = client.post("/backup/import", files=backup_file(vehicles_only), data={"replace_existing": "true", "sections": ["vehicles", "trips", "refuels", "drivers"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "replace_selected"
+    assert r.json()["sections_skipped"] == ["drivers", "trips", "refuels"]
+    assert table_counts(db) == before
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="B8: a 2027 xlsx export puts 2027 data on tabs titled MM_2026 (template fallback); tab names are not renamed")
