@@ -225,3 +225,34 @@ def test_b8_year_2027_export_has_2027_sheet_titles(client, seed):
     # Untouched months keep their template names; only the exported month is renamed.
     assert wb.sheetnames == [f"{m:02d}_2026" if m != 3 else "03_2027" for m in range(1, 13)], wb.sheetnames
     assert wb["03_2027"]["J4"].value == 2027 and wb["03_2027"]["J3"].value == "Marec"
+
+
+def test_fix9_vehicle_scoped_customer_with_absent_vehicles_does_not_touch_global_customer(client, seed, db):
+    """vehicles ticked but absent from the file: a customer that references a file vehicle id is skipped,
+    it must not overwrite the global customer with the same name and address."""
+    payload = _export(client, ["customers"])
+    alpha = next(c for c in payload["customers"] if c["name"] == "Customer Alpha")
+    alpha["vehicle_id"] = 777  # id of a vehicle in another database
+    alpha["distance_from_base_km"] = 999.0
+    alpha["active_for_generation"] = False
+    before = [(c.id, c.name, c.address, c.distance_from_base_km, c.active_for_generation, c.vehicle_id, c.updated_at) for c in db.query(models.Customer).order_by(models.Customer.id)]
+
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["vehicles", "customers"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    db.expire_all()
+    after = [(c.id, c.name, c.address, c.distance_from_base_km, c.active_for_generation, c.vehicle_id, c.updated_at) for c in db.query(models.Customer).order_by(models.Customer.id)]
+    assert after == before, f"OBSERVED global customer rewritten: {after[0]}"
+    assert body["sections_applied"] == ["customers"] and body["sections_skipped"] == ["vehicles"], body
+    assert body["skipped_dependents"]["customers"] == 1, body
+
+
+def test_fix9_global_customers_and_present_vehicles_unchanged(client, seed, db):
+    """A file that contains vehicles keeps working: vehicle-scoped customers are mapped and written."""
+    payload = _export(client, ["vehicles", "customers"])
+    payload["customers"][0]["distance_from_base_km"] = 11.0
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["vehicles", "customers"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["skipped_dependents"] == {"customers": 0, "month_plans": 0}
+    db.expire_all()
+    assert db.get(models.Customer, payload["customers"][0]["id"]).distance_from_base_km == 11.0

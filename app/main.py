@@ -522,6 +522,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     # absent sections would then fall into the identity-map branches and the replace-mode deletes below
     # would act on raw ids that belong to another database.
     present = {name for name in sections if name in payload}
+    skipped_dependents = {"customers": 0, "month_plans": 0}
 
     if "settings" in sections and "settings" in present:
         s = payload.get("settings") or {}
@@ -572,6 +573,11 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         existing_customers = db.query(models.Customer).all()
         existing_by_key = {(_normalize_customer_key(c.name, c.address), c.vehicle_id): c for c in existing_customers}
         for c in payload.get("customers", []):
+            if c.get("vehicle_id") is not None and "vehicles" in sections and "vehicles" not in payload:
+                # vehicles ticked but absent: the file's vehicle id cannot be mapped; applying it with vehicle None
+                # would match or overwrite a GLOBAL customer of the same name and address. Skip instead.
+                skipped_dependents["customers"] += 1
+                continue
             mapped_vehicle_id = vehicle_id_map.get(int(c["vehicle_id"])) if c.get("vehicle_id") is not None else None
             key = (_normalize_customer_key(c["name"], c["address"]), mapped_vehicle_id)
             row = existing_by_key.get(key)
@@ -602,6 +608,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             vehicle_id = vehicle_id_map.get(int(p["vehicle_id"]))
             driver_id = driver_id_map.get(int(p["driver_id"]))
             if not vehicle_id or not driver_id:
+                skipped_dependents["month_plans"] += 1
                 continue
             key = (vehicle_id, int(p["year"]), int(p["month"]))
             row = existing_by_key.get(key)
@@ -738,6 +745,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         "sections": sections,
         "sections_applied": [name for name in BACKUP_SECTIONS if name in present],
         "sections_skipped": [name for name in BACKUP_SECTIONS if name in sections and name not in present],
+        "skipped_dependents": skipped_dependents,
     }
 
 
