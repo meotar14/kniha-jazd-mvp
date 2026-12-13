@@ -522,7 +522,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     # absent sections would then fall into the identity-map branches and the replace-mode deletes below
     # would act on raw ids that belong to another database.
     present = {name for name in sections if name in payload}
-    skipped_dependents = {"customers": 0, "month_plans": 0}
+    skipped_dependents = {"customers": 0, "month_plans": 0, "trips": 0, "refuels": 0}
 
     if "settings" in sections and "settings" in present:
         s = payload.get("settings") or {}
@@ -573,12 +573,13 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         existing_customers = db.query(models.Customer).all()
         existing_by_key = {(_normalize_customer_key(c.name, c.address), c.vehicle_id): c for c in existing_customers}
         for c in payload.get("customers", []):
-            if c.get("vehicle_id") is not None and "vehicles" in sections and "vehicles" not in payload:
-                # vehicles ticked but absent: the file's vehicle id cannot be mapped; applying it with vehicle None
-                # would match or overwrite a GLOBAL customer of the same name and address. Skip instead.
+            mapped_vehicle_id = vehicle_id_map.get(int(c["vehicle_id"])) if c.get("vehicle_id") is not None else None
+            if c.get("vehicle_id") is not None and mapped_vehicle_id is None:
+                # The file's vehicle id cannot be mapped (vehicles absent, empty, inconsistent, or unknown in this
+                # database): applying it with vehicle None would match or overwrite a GLOBAL customer of the same
+                # name and address. Skip instead.
                 skipped_dependents["customers"] += 1
                 continue
-            mapped_vehicle_id = vehicle_id_map.get(int(c["vehicle_id"])) if c.get("vehicle_id") is not None else None
             key = (_normalize_customer_key(c["name"], c["address"]), mapped_vehicle_id)
             row = existing_by_key.get(key)
             if not row:
@@ -666,8 +667,10 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         for t in payload.get("trips", []):
             plan_id = month_plan_id_map.get(int(t["month_plan_id"]))
             if not plan_id:
+                skipped_dependents["trips"] += 1
                 continue
             customer_id = customer_id_map.get(int(t["customer_id"])) if t.get("customer_id") is not None else None
+            customer_unmapped = t.get("customer_id") is not None and customer_id is None
             trip_date = _parse_backup_date(t.get("trip_date"))
             trip_end_date = _parse_backup_date(t.get("trip_end_date"))
             query = db.query(models.Trip).filter(
@@ -695,7 +698,8 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 )
                 db.add(row)
             else:
-                row.customer_id = customer_id
+                if not customer_unmapped:  # keep the stored customer link when the file's customer cannot be mapped
+                    row.customer_id = customer_id
                 row.start_address = t["start_address"]
                 row.end_address = t["end_address"]
             imported_trips += 1
@@ -705,6 +709,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         for r in payload.get("refuels", []):
             plan_id = month_plan_id_map.get(int(r["month_plan_id"]))
             if not plan_id:
+                skipped_dependents["refuels"] += 1
                 continue
             refuel_date = _parse_backup_date(r.get("refuel_date"))
             query = db.query(models.Refuel).filter(

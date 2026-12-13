@@ -247,15 +247,98 @@ def test_fix9_vehicle_scoped_customer_with_absent_vehicles_does_not_touch_global
     assert body["skipped_dependents"]["customers"] == 1, body
 
 
-def test_fix9_global_customers_and_present_vehicles_unchanged(client, seed, db):
-    """A file that contains vehicles keeps working: vehicle-scoped customers are mapped and written."""
+def _customer_rows(db):
+    db.expire_all()
+    return [(c.id, c.name, c.address, c.distance_from_base_km, c.active_for_generation, c.vehicle_id, c.updated_at) for c in db.query(models.Customer).order_by(models.Customer.id)]
+
+
+def _unmappable_payload(client, vehicles):
+    payload = _export(client, ["customers"])
+    alpha = next(c for c in payload["customers"] if c["name"] == "Customer Alpha")
+    alpha["vehicle_id"] = 777  # an id that is not in the file's vehicles and not in this database
+    alpha["distance_from_base_km"] = 999.0
+    if vehicles is not None:
+        payload["vehicles"] = vehicles
+    return payload
+
+
+def _assert_skipped_not_applied(client, db, payload, sections):
+    before = _customer_rows(db)
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": sections})
+    assert r.status_code == 200, r.text
+    after = _customer_rows(db)
+    assert after == before, f"OBSERVED global customer rewritten: {after[0]}"
+    assert r.json()["skipped_dependents"]["customers"] == 1, r.json()
+
+
+def test_fix9b_vehicles_ticked_and_present_but_empty(client, seed, db):
+    _assert_skipped_not_applied(client, db, _unmappable_payload(client, []), ["vehicles", "customers"])
+
+
+def test_fix9b_vehicle_id_not_in_the_files_vehicles_list(client, seed, db):
+    vehicles = _export(client, ["vehicles"])["vehicles"]
+    _assert_skipped_not_applied(client, db, _unmappable_payload(client, vehicles), ["vehicles", "customers"])
+
+
+def test_fix9b_vehicles_not_ticked_and_file_vehicle_id_unknown_here(client, seed, db):
+    _assert_skipped_not_applied(client, db, _unmappable_payload(client, None), ["customers"])
+
+
+def test_fix9_customers_with_mappable_or_null_vehicle_are_applied(client, seed, db):
+    """Mapped path: a customer scoped to a real vehicle (and a global one) are both updated; nothing is skipped."""
+    scoped = models.Customer(name="Customer Alpha", address="Customer Alpha Street 1, Testville", distance_from_base_km=10.0, vehicle_id=seed["vehicle_id"])
+    db.add(scoped)
+    db.commit()
+    scoped_id = scoped.id
     payload = _export(client, ["vehicles", "customers"])
-    payload["customers"][0]["distance_from_base_km"] = 11.0
+    for c in payload["customers"]:
+        if c["id"] == scoped_id:
+            assert c["vehicle_id"] == seed["vehicle_id"]
+            c["distance_from_base_km"] = 12.0
+        elif c["name"] == "Customer Alpha":
+            assert c["vehicle_id"] is None
+            c["distance_from_base_km"] = 11.0
     r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["vehicles", "customers"]})
     assert r.status_code == 200, r.text
-    assert r.json()["skipped_dependents"] == {"customers": 0, "month_plans": 0}
+    assert r.json()["skipped_dependents"] == {"customers": 0, "month_plans": 0, "trips": 0, "refuels": 0}
     db.expire_all()
-    assert db.get(models.Customer, payload["customers"][0]["id"]).distance_from_base_km == 11.0
+    assert db.get(models.Customer, scoped_id).distance_from_base_km == 12.0
+    assert db.get(models.Customer, seed["customer_ids"][0]).distance_from_base_km == 11.0
+
+
+def _trip_customer_setup(client, db, seed):
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-02", "customer_id": seed["customer_ids"][1], "start_address": "Test Start", "end_address": "Test End", "distance_km": 5.0, "note": "linked"})
+    assert r.status_code == 200, r.text
+    return _export(client, ["trips"])
+
+
+def test_fix9b_merge_keeps_customer_link_of_existing_trip_when_customers_section_absent(client, seed, db):
+    payload = _trip_customer_setup(client, db, seed)
+    trip = db.query(models.Trip).filter(models.Trip.note == "linked").one()
+    assert trip.customer_id == seed["customer_ids"][1]
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["customers", "trips"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id == seed["customer_ids"][1], "OBSERVED customer link lost"
+
+
+def test_replace_selected_trips_with_unmappable_customer_currently_lose_the_customer_link(client, seed, db):
+    """CURRENT behaviour, documented not endorsed (release 2): replace mode deletes the plan's trips and re-creates
+    them from the file; a trip whose customer cannot be mapped comes back without its customer."""
+    payload = _trip_customer_setup(client, db, seed)
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["customers", "trips"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id is None
+
+
+def test_fix9b_trips_and_refuels_with_unmappable_plan_are_counted_as_skipped(client, seed, db):
+    _populate(client, seed)
+    payload = _export(client, ["trips", "refuels"])
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["month_plans", "trips", "refuels"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["skipped_dependents"]["trips"] == len(payload["trips"]) and body["skipped_dependents"]["refuels"] == 1, body
 
 
 def test_full_restore_from_backup_without_holidays_currently_empties_the_holidays_table(client, seed, db):
