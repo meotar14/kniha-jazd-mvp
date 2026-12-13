@@ -105,7 +105,7 @@ def meta() -> dict:
 
 @app.get("/ui", include_in_schema=False)
 def ui() -> FileResponse:
-    return FileResponse(STATIC_INDEX)
+    return FileResponse(STATIC_INDEX, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/settings")
