@@ -46,8 +46,9 @@ def run_node(stubs: str, function_names: list[str], scenario: str):
     parts = [stubs]
     for name in function_names:
         code = extract_function(script, name)
-        if code:  # missing functions (e.g. a helper that the old code does not have) are simply not defined
-            parts.append(code)
+        if not code:
+            raise AssertionError(f"function {name} not found in the inline script of index.html")
+        parts.append(code)
     parts.append(f"(async () => {{\n{scenario}\n}})().catch(e => {{ console.log(JSON.stringify({{error: String(e)}})); }});")
     result = subprocess.run([NODE, "-"], input="\n".join(parts), capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr

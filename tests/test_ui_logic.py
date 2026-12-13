@@ -1,4 +1,6 @@
 """Page logic checked under node, extracted from app/static/index.html. NOT run in a browser."""
+import re
+
 from ui_helpers import needs_node, run_node
 
 pytestmark = needs_node
@@ -104,7 +106,7 @@ const t_customer = { value: "" };
 const t_end = { value: "" };
 const t_dist = { value: "", dataset: {} };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
-function userTypes(v) { t_dist.value = v; if (typeof markTripDistanceTyped === "function") markTripDistanceTyped(); }  // an input event
+function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }  // an input event
 """
 KM_FUNCS = ["markTripDistanceTyped", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
@@ -137,3 +139,10 @@ def test_emptied_field_is_filled_again_and_deselecting_clears_only_an_auto_value
     assert out["dist"] == "", out
     out = run_node(KM_STUBS, KM_FUNCS, f"pick(1); userTypes('12'); pick(null); {KM_REPORT}")
     assert out["dist"] == "12", out
+
+
+def test_t_dist_input_is_wired_to_markTripDistanceTyped(client):
+    """The node tests call the function directly; this checks the served page really wires it to the input."""
+    html = client.get("/ui").text
+    tag = next(t for t in re.findall(r"<input[^>]*>", html) if 'id="t_dist"' in t)
+    assert 'oninput="markTripDistanceTyped()"' in tag, tag

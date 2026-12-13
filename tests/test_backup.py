@@ -1,4 +1,4 @@
-"""Backup JSON export then import roundtrip, plus the three known-bug tests (xfail strict) on unchanged code."""
+"""Backup JSON export/import: roundtrip, regression tests for the fixed bugs B1, B2 and B8, and merge-import guards."""
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -256,3 +256,17 @@ def test_fix9_global_customers_and_present_vehicles_unchanged(client, seed, db):
     assert r.json()["skipped_dependents"] == {"customers": 0, "month_plans": 0}
     db.expire_all()
     assert db.get(models.Customer, payload["customers"][0]["id"]).distance_from_base_km == 11.0
+
+
+def test_full_restore_from_backup_without_holidays_currently_empties_the_holidays_table(client, seed, db):
+    """CURRENT behaviour, documented not endorsed (release 2 decision): the holidays section is exempt from the
+    completeness check, but a full restore deletes all holidays first and the file has none to restore."""
+    _populate(client, seed)
+    db.execute(text("UPDATE vehicles SET default_driver_id = NULL"))
+    db.commit()
+    payload = _export(client)
+    payload.pop("holidays")
+    precondition(table_counts(db)["holidays"] == 15, "holidays not seeded")
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200 and r.json()["mode"] == "replace_all", r.text
+    assert table_counts(db)["holidays"] == 0

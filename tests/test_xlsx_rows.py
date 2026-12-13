@@ -98,3 +98,14 @@ def test_xlsx_export_over_template_capacity_keeps_trips_summary_and_merges(clien
 def test_template_merged_sanity():
     merged = _template_merged()
     assert {"B42:C42", "D42:I42", "B43:C43", "D43:I43", "B44:C44", "D44:I44", "J44:K44"} <= merged
+
+
+def test_35_rows_summary_ranges_moved_by_exactly_one_row_literal(client, seed, db):
+    """Expectation written out by hand, independent of openpyxl's CellRange.shift used by the code under test."""
+    _make_trips(db, seed, 35, False)
+    ws = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))["03_2026"]
+    merged = {str(x) for x in ws.merged_cells.ranges}
+    assert {"B43:C43", "D43:I43", "B44:C44", "D44:I44", "B45:C45", "D45:I45", "J45:K45"} <= merged
+    assert not ({"B42:C42", "D42:I42", "J44:K44"} & merged)
+    header = {"A1:K1", "A2:C2", "D2:G2", "H2:I2", "J2:K2", "A3:B3", "E3:G3", "H3:I3", "J3:K3", "A4:B4", "E4:G4", "H4:I4", "J4:K4", "A5:A6", "B5:B6", "C5:D5", "E5:F5", "G5:I5", "J5:J6", "K5:K6"}
+    assert merged == header | {"B43:C43", "D43:I43", "B44:C44", "D44:I44", "B45:C45", "D45:I45", "J45:K45"}
