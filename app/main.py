@@ -1449,6 +1449,15 @@ def bulk_update_customer_generation(payload: schemas.BulkCustomerGenerationUpdat
     }
 
 
+def _detach_customer_copies(db: Session, customer_ids: list[int]) -> None:
+    """Null source_customer_id on copies of the given customers. updated_at is set to itself so that
+    the column's onupdate does not stamp the copies as edited."""
+    db.query(models.Customer).filter(models.Customer.source_customer_id.in_(customer_ids)).update(
+        {"source_customer_id": None, "updated_at": models.Customer.updated_at},
+        synchronize_session=False,
+    )
+
+
 @app.delete("/customers/{customer_id}")
 def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     customer = db.get(models.Customer, customer_id)
@@ -1456,6 +1465,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=404, detail="customer not found")
     if db.query(models.Trip).filter(models.Trip.customer_id == customer_id).first():
         raise HTTPException(status_code=409, detail="customer is used in trips")
+    _detach_customer_copies(db, [customer_id])
     db.delete(customer)
     db.commit()
     return {"deleted": True, "id": customer_id}
@@ -1885,31 +1895,39 @@ def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depen
 @app.post("/drivers/bulk-delete")
 def bulk_delete_drivers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         driver = db.get(models.Driver, entity_id)
         if not driver:
             continue
         if db.query(models.MonthPlan).filter(models.MonthPlan.driver_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "used in month plans"})
+            continue
+        if db.query(models.Vehicle).filter(models.Vehicle.default_driver_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "default driver of a vehicle"})
             continue
         db.delete(driver)
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/customers/bulk-delete")
 def bulk_delete_customers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         customer = db.get(models.Customer, entity_id)
         if not customer:
             continue
         if db.query(models.Trip).filter(models.Trip.customer_id == entity_id).first():
+            skipped.append({"id": entity_id, "reason": "used in trips"})
             continue
+        _detach_customer_copies(db, [entity_id])
         db.delete(customer)
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/month-plans/bulk-delete")
