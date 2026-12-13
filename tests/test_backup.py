@@ -207,7 +207,6 @@ def test_b2_absent_sections_leave_other_tables_alone_in_replace_selected(client,
     assert table_counts(db) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="B8: a 2027 xlsx export puts 2027 data on tabs titled MM_2026 (template fallback); tab names are not renamed")
 def test_b8_year_2027_export_has_2027_sheet_titles(client, seed):
     r = client.post(
         "/month-plans",
@@ -223,3 +222,6 @@ def test_b8_year_2027_export_has_2027_sheet_titles(client, seed):
 
     assert "03_2027" in wb.sheetnames, f"OBSERVED sheet titles={wb.sheetnames}"
     assert not [n for n in wb.sheetnames if wb[n]["J4"].value == 2027 and n.endswith("_2026")], f"OBSERVED 2027 data on tabs {[n for n in wb.sheetnames if wb[n]['J4'].value == 2027]}"
+    # Untouched months keep their template names; only the exported month is renamed.
+    assert wb.sheetnames == [f"{m:02d}_2026" if m != 3 else "03_2027" for m in range(1, 13)], wb.sheetnames
+    assert wb["03_2027"]["J4"].value == 2027 and wb["03_2027"]["J3"].value == "Marec"

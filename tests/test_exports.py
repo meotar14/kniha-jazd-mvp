@@ -2,7 +2,7 @@
 import csv
 import io
 
-from helpers import add_manual_trips, load_xlsx
+from helpers import add_manual_trips, assert_matches_golden, dump_workbook, load_xlsx
 
 CSV_HEADER = ["Meno vodica", "SPZ", "Datum cesty", "Km na zaciatku", "Km na konci", "Ucel cesty", "Start adresa", "Ciel adresa", "Vzdialenost km"]
 
@@ -58,3 +58,14 @@ def test_xlsx_export_other_months_untouched(client, seed):
     wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))
     assert wb["04_2026"]["D2"].value != "Test Driver"
     assert wb["04_2026"]["A7"].value is None
+
+
+def test_xlsx_2026_golden_whole_workbook_3_rows(client, seed):
+    """Whole workbook (all sheets, every non-empty cell, merged ranges) recorded from the step-1 code (release 1 start)."""
+    add_manual_trips(client, seed["plan_id"], 3, km=12.5)
+    assert_matches_golden("xlsx_2026_3_rows", dump_workbook(load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))))
+
+
+def test_xlsx_2026_golden_whole_workbook_34_rows(client, seed):
+    add_manual_trips(client, seed["plan_id"], 34, km=10.0)
+    assert_matches_golden("xlsx_2026_34_rows", dump_workbook(load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))))

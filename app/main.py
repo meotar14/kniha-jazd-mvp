@@ -1177,6 +1177,12 @@ def _fill_template_month_sheet(
     sheet[f"D{summary_row + 2}"] = final_odometer
     sheet[f"D{summary_row + 3}"] = round(final_odometer - month_plan.start_odometer_km, 1)
 
+    # A year other than the template's (2026) resolves to the 2026 sheet of that month: title it for the exported year.
+    # The template has no defined names, print areas, hyperlinks or cross-sheet formulas that refer to a sheet title.
+    target_title = f"{month_plan.month:02d}_{month_plan.year}"
+    if sheet.title != target_title and target_title not in sheet.parent.sheetnames:
+        sheet.title = target_title
+
 
 def render_template_trip_export_xlsx(
     month_plan: models.MonthPlan,

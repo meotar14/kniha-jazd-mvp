@@ -1,5 +1,7 @@
 import io
 import json
+import os
+from pathlib import Path
 from datetime import date
 
 from openpyxl import load_workbook
@@ -45,3 +47,26 @@ def table_counts(db) -> dict[str, int]:
 
 def backup_file(payload: dict, name: str = "backup.json"):
     return {"file": (name, json.dumps(payload).encode("utf-8"), "application/json")}
+
+
+GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
+
+
+def dump_workbook(wb) -> dict:
+    """Every sheet: title -> {"cells": {coord: value (non-empty only)}, "merged": sorted ranges}. Used for golden comparison."""
+    out = {}
+    for ws in wb.worksheets:
+        cells = {c.coordinate: c.value for row in ws.iter_rows() for c in row if c.value is not None}
+        out[ws.title] = {"cells": cells, "merged": sorted(str(r) for r in ws.merged_cells.ranges)}
+    return out
+
+
+def assert_matches_golden(name: str, data: dict) -> None:
+    """Compare with tests/golden/<name>.json. KJ_WRITE_GOLDEN=1 (re)writes the file; only do that on code you trust."""
+    path = GOLDEN_DIR / f"{name}.json"
+    text = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
+    if os.environ.get("KJ_WRITE_GOLDEN") == "1":
+        GOLDEN_DIR.mkdir(exist_ok=True)
+        path.write_text(text + "\n", encoding="utf-8")
+        return
+    assert json.loads(path.read_text(encoding="utf-8")) == json.loads(text), f"workbook differs from golden {path.name}"
