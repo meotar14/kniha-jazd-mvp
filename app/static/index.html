@@ -1102,8 +1102,19 @@
         return params.join("&");
       }
 
+      // The selection may only hold rows that are shown: a filter or month change must not leave hidden ids selected.
+      function pruneSelectionToRows(entityKey, rows) {
+        const shown = new Set((rows || []).map(r => r.id));
+        let removed = 0;
+        for (const id of Array.from(selectedIds[entityKey])) {
+          if (!shown.has(id)) { selectedIds[entityKey].delete(id); removed += 1; }
+        }
+        return removed;
+      }
+
       async function loadTripsFiltered() {
         tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
+        pruneSelectionToRows("trips", tripsCache);
         render("trips_table", tableHtml(
           visibleTripColumns(),
           tripsCache,
@@ -1458,9 +1469,11 @@
       }
 
       async function bulkDeleteTrips() {
+        const hidden = pruneSelectionToRows("trips", tripsCache);
         const ids = Array.from(selectedIds.trips);
-        if (!ids.length) { show("Vyber aspoň jednu jazdu."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných jázd?`)) return;
+        if (!ids.length) { show(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
+        const hiddenNote = hidden ? ` (${hidden} vybraných jázd mimo aktuálneho zoznamu sa nezmaže.)` : "";
+        if (!confirm(`Zmazať ${ids.length} vybraných jázd?${hiddenNote}`)) return;
         try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { show(e.message); }
       }
 
