@@ -281,7 +281,7 @@ REFUELS = [
     {"id": 2, "refuel_date": "2026-11-20", "liters": 38.5, "total_price_eur": None, "location_city": "", "is_foreign": True, "odometer_km": 48400},
 ]
 LIST_FUNCS = ["escapeAttr", "esc", "formatDateSk", "formatSkNumber", "formatFuelEstimate", "formatNumberSk", "formatKmSk", "formatDateShort", "recordsWord",
-              "mergeMonthRecords", "recordMatchesFilter", "recordHtml", "monthListHtml", "monthCountsText", "monthStripHtml"]
+              "mergeMonthRecords", "recordMatchesFilter", "recordAttrs", "formatFixedSk", "recordHtml", "monthListHtml", "monthCountsText", "monthStripHtml"]
 LIST_STUBS = f"""
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
 const ICON_TRIP = "<svg-trip/>", ICON_FUEL = "<svg-fuel/>";
@@ -313,15 +313,17 @@ def test_counts_name_trips_and_all_records_separately():
     assert out["manual"].endswith("Zobrazených: 1.") and "záznamov spolu: 5" in out["manual"]
 
 
-def test_rows_say_type_origin_unit_and_offer_the_existing_actions():
+def test_rows_say_type_origin_unit_and_open_the_existing_edit_dialog():
     html = _list("console.log(JSON.stringify({ html: monthListHtml(data, 'all') }));")["html"]
     assert "November 2026" in html and "5 záznamov" in html
     assert "3. 11. 2026" in html and "A – B" in html and "96 km" in html
     assert 'chip service">Služobná' in html and 'chip private">Súkromná' in html and 'chip origin">Generovaná' in html and 'chip origin">Ručná' in html
     assert "Súkromná jazda" in html                                  # a private trip never shows addresses
-    assert "42 l" in html and "64,5 €" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price
-    for handler in ("editTrip(1)", "deleteTrip(1)", "editRefuel(2)", "deleteRefuel(2)"):
+    assert "42,0 l" in html and "38,5 l" in html
+    assert "64,50 €" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price, as in the reference
+    for handler in ("openRecord('trip', 1)", "openRecord('refuel', 2)"):
         assert handler in html
+    assert "deleteTrip(" not in html and "deleteRefuel(" not in html and "<button" not in html   # delete lives in the dialog, rows have no buttons
 
 
 def test_empty_and_filtered_to_nothing_lists_explain_themselves():
@@ -393,7 +395,7 @@ def test_generation_is_reachable_only_from_the_explicit_generate_button():
                  "loadReport", "loadMonthPlans", "loadTripsFiltered", "loadRefuelsByMonth", "bootstrap", "openAddTrip", "openAddRefuel", "startNewPlanFromContext"):
         code = extract_function(script, name)
         assert code, name
-        assert "generate" not in code.replace("syncGenerateOptionsFromPlan", "").replace("generateButtonLabel", "").replace("summary_generate", "").replace("generate_btn", "").replace("generate_msg", ""), name
+        assert "generate" not in code.replace("syncGenerateOptionsFromPlan", "").replace("generateButtonLabel", "").replace("summary_generate", "").replace("generate_btn", "").replace("generate_msg", "").replace("generate_label", ""), name
     html = INDEX_HTML.read_text(encoding="utf-8")
     callers = re.findall(r"[^\n]*generateMonth\(\)[^\n]*", html)
     assert len(callers) == 2 and any('id="generate_btn"' in c for c in callers)   # the button and the function itself
@@ -446,7 +448,7 @@ t_roundtrip t_save t_start trip_column_select trip_filter_driver trip_filter_mod
 trips_fuel_summary trips_table v_cons v_custom_catalog v_default_driver v_model v_plate v_tank vehicles_consumption_table vehicles_table x_mid x_private_km""".split()
 NEW_PAGE_IDS = """ctx_vehicle ctx_month ctx_year ctx_plan ctx_plan_wrap ctx_state ctx_prev ctx_next summary_body summary_generate generate_btn generate_msg month_filter
 month_counts month_list month_strip export_menu action_status today_line plan_detail edit_plan_btn report_detail stepper step-1 step-2 step-3 step-4
-modal_trip modal_refuel modal_plan modal_trip_msg modal_refuel_msg modal_plan_msg edit_modal_msg edit_modal_close tab-mesiac tab-jazdy tab-evidencia tab-nastavenia jazdy_add_trip_btn jazdy_add_refuel_btn jazdy_columns jazdy_bulk""".split()
+modal_trip modal_refuel modal_plan modal_trip_msg modal_refuel_msg modal_plan_msg edit_modal_msg edit_modal_close tab-mesiac tab-jazdy tab-evidencia tab-nastavenia jazdy_add_trip_btn jazdy_add_refuel_btn jazdy_columns jazdy_bulk brand_mark edit_modal_delete generate_label""".split()
 
 
 def test_every_id_of_the_old_page_and_every_new_id_exists_once():

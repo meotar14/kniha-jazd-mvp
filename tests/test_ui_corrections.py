@@ -368,3 +368,94 @@ def test_dead_code_is_gone():
     assert "position: relative; overflow-x" not in html
     nastavenia = html[html.index('<section id="tab-nastavenia"'):html.index('<div class="modal" id="modal_trip"')]
     assert nastavenia.count('<div class="grid">') == 1
+
+
+# ---- H9 visual fidelity: behaviour only (the look is checked against the reference image in the browser) ----
+
+def test_a_click_or_enter_or_space_on_the_row_itself_opens_the_edit_dialog():
+    out = run_node("""
+const opened = [];
+function editTrip(id) { opened.push("trip" + id); }
+function editRefuel(id) { opened.push("refuel" + id); }
+const row = {};
+const key = (k, target = row) => ({ key: k, target, currentTarget: row, prevented: false, preventDefault() { this.prevented = true; } });
+""", ["openRecord", "recordKeydown"], """
+      openRecord("trip", 3); openRecord("refuel", 4);               // what a click does
+      const enter = key("Enter"), space = key(" "), other = key("a"), inner = key("Enter", {});
+      recordKeydown(enter, "trip", 5); recordKeydown(space, "refuel", 6); recordKeydown(other, "trip", 7); recordKeydown(inner, "trip", 8);
+      console.log(JSON.stringify({ opened, enterPrevented: enter.prevented, otherPrevented: other.prevented }));
+    """)
+    assert out == {"opened": ["trip3", "refuel4", "trip5", "refuel6"], "enterPrevented": True, "otherPrevented": False}
+
+
+def test_rows_are_focusable_buttons_and_the_edit_dialog_has_the_delete_button():
+    from ui_helpers import extract_function, inline_script
+    html = _html()
+    assert 'class="rec" role="button" tabindex="0"' in extract_function(inline_script(), "recordAttrs")
+    assert 'id="edit_modal_delete"' in html and 'btn-danger-outline' in html
+    for name in ("editTrip", "editRefuel"):
+        code = extract_function(inline_script(), name)
+        assert "deleteTrip(id)" in code or "deleteRefuel(id)" in code
+
+
+def test_the_dialog_delete_is_confirmed_and_closes_the_dialog_only_when_the_record_is_gone():
+    stubs = """
+let confirmAnswer = true, calls = [], closed = 0;
+function confirm() { return confirmAnswer; }
+async function callApi(path, method) { calls.push(method + " " + path); return {}; }
+function show() {} function showError() {}
+async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
+let modalDeleteHandler = null;
+function closeFormModal() { closed += 1; }
+"""
+    out = run_node(stubs, ["deleteTrip", "deleteRefuel", "deleteFromFormModal"], """
+      modalDeleteHandler = () => deleteTrip(7);
+      confirmAnswer = false; await deleteFromFormModal();               // the owner says no
+      const refused = { calls: calls.slice(), closed };
+      confirmAnswer = true; await deleteFromFormModal();
+      modalDeleteHandler = () => deleteRefuel(8);
+      await deleteFromFormModal();
+      console.log(JSON.stringify({ refused, calls, closed }));
+    """)
+    assert out["refused"] == {"calls": [], "closed": 0}
+    assert out["calls"] == ["DELETE /trips/7", "DELETE /refuels/8"] and out["closed"] == 2
+
+
+def test_the_delete_button_is_shown_only_for_a_dialog_that_has_a_delete_handler():
+    stubs = """
+const editModalTitle = {}, editModalBody = {}, editModal_msg = {}, edit_modal_delete = { hidden: true };
+const editModal = { classList: { add() {}, remove() {} } };
+let modalSubmitHandler = null, modalDeleteHandler = null, modalOpener = null, activeModalId = null;
+const document = { activeElement: null };
+function modalFocusable() { return []; }
+"""
+    out = run_node(stubs, ["openFormModal"], """
+      openFormModal("A", "<p/>", () => {}, () => true);
+      const withDelete = edit_modal_delete.hidden;
+      openFormModal("B", "<p/>", () => {});
+      console.log(JSON.stringify({ withDelete, without: edit_modal_delete.hidden }));
+    """)
+    assert out == {"withDelete": False, "without": True}
+
+
+def test_no_logo_shows_the_built_in_mark_and_a_configured_logo_replaces_it():
+    stubs = """
+const company_logo = { style: { display: "none" }, src: "" };
+const brand_mark = { style: { display: "inline-flex" } };
+let imageBehaviour = "load";
+const SERVER_DEFAULT_LOGO = "/assets/airo_default_logo.png";
+class Image { set src(v) { this._src = v; setTimeout(() => (imageBehaviour === "load" ? this.onload() : this.onerror()), 0); } }
+"""
+    out = run_node(stubs, ["applyBrandLogo"], """
+      const tick = () => new Promise(r => setTimeout(r, 5));
+      applyBrandLogo(null); await tick();
+      applyBrandLogo(SERVER_DEFAULT_LOGO); await tick();   // the server answers with its default path when nothing is configured
+      const none = { logo: company_logo.style.display, mark: brand_mark.style.display };
+      applyBrandLogo("/logo.png"); await tick();
+      const configured = { logo: company_logo.style.display, mark: brand_mark.style.display, src: company_logo.src };
+      imageBehaviour = "fail"; applyBrandLogo("/missing.png"); await tick();
+      console.log(JSON.stringify({ none, configured, broken: { logo: company_logo.style.display, mark: brand_mark.style.display } }));
+    """)
+    assert out["none"] == {"logo": "none", "mark": "inline-flex"}
+    assert out["configured"] == {"logo": "block", "mark": "none", "src": "/logo.png"}
+    assert out["broken"] == {"logo": "none", "mark": "inline-flex"}
