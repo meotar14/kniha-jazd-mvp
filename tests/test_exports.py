@@ -4,7 +4,7 @@ import io
 
 from helpers import add_manual_trips, assert_matches_golden, dump_workbook, load_xlsx
 
-CSV_HEADER = ["Meno vodica", "SPZ", "Datum cesty", "Km na zaciatku", "Km na konci", "Ucel cesty", "Start adresa", "Ciel adresa", "Vzdialenost km"]
+CSV_HEADER = ["Meno vodiča", "ŠPZ", "Dátum cesty", "Km na začiatku", "Km na konci", "Účel cesty", "Štartová adresa", "Cieľová adresa", "Vzdialenosť (km)"]
 
 
 def test_csv_export_golden(client, seed):
@@ -22,7 +22,7 @@ def test_csv_export_golden(client, seed):
 def test_csv_export_private_rows_hide_addresses(client, seed):
     client.post(f"/month-plans/{seed['plan_id']}/generate", json={"private_km_enabled": True, "private_km_ratio_percent": 10.0})
     rows = list(csv.reader(io.StringIO(client.get(f"/month-plans/{seed['plan_id']}/trips.csv").text)))[1:]
-    private = [r for r in rows if r[5] == "Sukromna jazda"]
+    private = [r for r in rows if r[5] == "Súkromná jazda"]
     assert private and all(r[6] == "" and r[7] == "" for r in private)
 
 
@@ -117,3 +117,31 @@ def test_month_names_have_diacritics_in_api_and_export(client, seed, db):
     assert [p["month_name"] for p in client.get("/month-plans").json()] == ["máj"]
     wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))
     assert wb["05_2026"]["J3"].value == "Máj"
+
+
+def test_old_and_new_generated_notes_give_the_same_purpose_label(seed):
+    from datetime import date
+
+    from app import models
+    from app.main import trip_purpose_label
+
+    def trip(note, private=False, customer=None):
+        return models.Trip(month_plan_id=seed["plan_id"], trip_date=date(2026, 3, 1), start_address="A", end_address="B",
+                           distance_km=1.0, generated=True, is_private=private, customer=customer, note=note)
+
+    customer = models.Customer(name="Zákazník X", address="Y", distance_from_base_km=1.0)
+    old = trip("Automaticky generovana jazda", customer=customer)
+    new = trip("Automaticky generovaná jazda", customer=customer)
+    english = trip("auto-generated", customer=customer)
+    assert trip_purpose_label(old) == trip_purpose_label(new) == trip_purpose_label(english) == "Cesta k zákazníkovi: Zákazník X"
+    assert trip_purpose_label(trip("Sukromna jazda", private=True)) == trip_purpose_label(trip("Súkromná jazda", private=True)) == "Súkromná jazda"
+    assert trip_purpose_label(trip("Automaticky generovana jazda")) == trip_purpose_label(trip("Automaticky generovaná jazda")) == "Služobná cesta"
+
+
+def test_fresh_generation_writes_the_notes_with_diacritics(client, seed, db):
+    from app import models
+
+    client.post(f"/month-plans/{seed['plan_id']}/generate", json={"private_km_enabled": True, "private_km_ratio_percent": 10.0})
+    notes = {t.note for t in db.query(models.Trip).filter(models.Trip.generated.is_(True)).all()}
+    assert "Automaticky generovaná jazda" in notes and "Súkromná jazda" in notes
+    assert not notes & {"Automaticky generovana jazda", "Sukromna jazda"}

@@ -38,6 +38,8 @@ MONTH_NAMES_SK = {
     11: "november",
     12: "december",
 }
+# Notes of generated trips: the old rows in the database keep the form without diacritics, new rows use the correct one.
+AUTO_GENERATED_NOTES = {"auto-generated", "automaticky generovana jazda", "automaticky generovaná jazda"}
 FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
 
@@ -1082,17 +1084,17 @@ def serialize_settings(row: models.AppSettings) -> dict:
 
 def trip_purpose_label(trip: models.Trip) -> str:
     if trip.is_private:
-        return "Sukromna jazda"
+        return "Súkromná jazda"
     if trip.note:
         note = trip.note.strip()
         normalized_note = note.lower()
         if not trip.generated and note:
             return note
-        if "auto-generated" not in normalized_note and "automaticky generovana jazda" not in normalized_note:
+        if normalized_note not in AUTO_GENERATED_NOTES:
             return note
     if trip.customer:
-        return f"Cesta k zakaznikovi: {trip.customer.name}"
-    return "Sluzobna cesta"
+        return f"Cesta k zákazníkovi: {trip.customer.name}"
+    return "Služobná cesta"
 
 
 def format_date_sk(date_iso: str) -> str:
@@ -1124,15 +1126,15 @@ def render_trip_export_csv(rows: list[dict]) -> str:
     writer = csv.writer(buffer)
     writer.writerow(
         [
-            "Meno vodica",
-            "SPZ",
-            "Datum cesty",
-            "Km na zaciatku",
+            "Meno vodiča",
+            "ŠPZ",
+            "Dátum cesty",
+            "Km na začiatku",
             "Km na konci",
-            "Ucel cesty",
-            "Start adresa",
-            "Ciel adresa",
-            "Vzdialenost km",
+            "Účel cesty",
+            "Štartová adresa",
+            "Cieľová adresa",
+            "Vzdialenosť (km)",
         ]
     )
     for row in rows:
@@ -1155,17 +1157,17 @@ def render_trip_export_csv(rows: list[dict]) -> str:
 def render_trip_export_xlsx(rows: list[dict]) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "Kniha jazd"
+    sheet.title = "Kniha jázd"
     headers = [
-        "Meno vodica",
-        "SPZ",
-        "Datum cesty",
-        "Km na zaciatku",
+        "Meno vodiča",
+        "ŠPZ",
+        "Dátum cesty",
+        "Km na začiatku",
         "Km na konci",
-        "Ucel cesty",
-        "Start adresa",
-        "Ciel adresa",
-        "Vzdialenost km",
+        "Účel cesty",
+        "Štartová adresa",
+        "Cieľová adresa",
+        "Vzdialenosť (km)",
     ]
     sheet.append(headers)
     for row in rows:
@@ -1231,7 +1233,7 @@ def _fill_template_month_sheet(
 
     month_name_display = MONTH_NAMES_SK.get(month_plan.month, str(month_plan.month)).capitalize()
     sheet["D2"] = month_plan.driver.full_name
-    sheet["J2"] = company_name or "Spolocnost"
+    sheet["J2"] = company_name or "Spoločnosť"
     sheet["A3"] = f"ŠPZ : {month_plan.vehicle.plate_number}"
     sheet["A4"] = f"Značka vozidla: {month_plan.vehicle.model}"
     sheet["E4"] = month_plan.vehicle.expected_consumption_l_per_100km
@@ -2497,7 +2499,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
     )
 
     refuels_sheet = wb.create_sheet(title="Tankovania")
-    refuels_sheet.append(["Mesiac", "Datum", "Litre", "Cena EUR", "Mesto", "Zahranicie", "Tachometer km"])
+    refuels_sheet.append(["Mesiac", "Dátum", "Litre", "Cena (€)", "Mesto", "Zahraničie", "Tachometer (km)"])
     for row in refuels:
         refuels_sheet.append(
             [
@@ -2506,7 +2508,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
                 row.liters,
                 row.total_price_eur,
                 row.location_city,
-                "ano" if row.is_foreign else "nie",
+                "áno" if row.is_foreign else "nie",
                 row.odometer_km,
             ]
         )
