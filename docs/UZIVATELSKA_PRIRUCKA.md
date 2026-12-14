@@ -108,7 +108,7 @@ Rýchle zadanie služobnej cesty:
 
 ### Odhad paliva (len informatívny)
 
-V zozname jázd je stĺpec `odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Stĺpec môžeš skryť v nastavení stĺpcov.
+V zozname jázd je stĺpec `odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Ak je posledné tankovanie s nezmyselnou cenou (mimo rozumného rozsahu), ďalšie jazdy ukážu `bez ceny`, kým nepribudne nové použiteľné tankovanie (aplikácia zámerne nepoužije staršie tankovanie). Stĺpec môžeš skryť v nastavení stĺpcov.
 
 ## 6. Generovanie Jázd
 

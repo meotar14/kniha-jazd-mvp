@@ -100,3 +100,34 @@ def test_estimate_is_not_stored(client, estimate_data, db):
     assert table_counts(db) == counts
     assert not any(c.startswith("fuel") or "estimate" in c for cols in columns_before.values() for c in cols)
     assert "fuel_estimate" not in client.get("/backup/export").text
+
+
+def test_refuel_of_another_vehicle_does_not_price_this_trip(client, seed, db):
+    plan = db.get(models.MonthPlan, seed["plan_id"])
+    other = models.Vehicle(plate_number="TEST-002", model="Other Car", expected_consumption_l_per_100km=6.0, tank_capacity_l=50.0)
+    db.add(other)
+    db.flush()
+    other_plan = models.MonthPlan(vehicle_id=other.id, driver_id=plan.driver_id, year=2026, month=3, base_address="Test Base Street 1, Testville",
+                                  start_odometer_km=5000, end_odometer_km=5500)
+    db.add(other_plan)
+    db.commit()
+    _refuel(client, other.id, "2026-03-02", 40, 60)            # only the OTHER vehicle has a priced refuel
+    trip_id = _manual(client, seed["plan_id"], "2026-03-10")
+    row = next(t for t in client.get("/trips?fuel_estimate=true").json() if t["id"] == trip_id)
+    assert row["fuel_estimate"] == {"litres": 6.0, "price_per_litre": None, "price_date": None, "cost_eur": None}
+
+
+def test_only_foreign_refuels_give_no_price_but_litres_are_returned(client, seed, db):
+    vehicle_id = db.get(models.MonthPlan, seed["plan_id"]).vehicle_id
+    _refuel(client, vehicle_id, "2026-03-02", 40, 60, foreign=True)
+    trip_id = _manual(client, seed["plan_id"], "2026-03-10")
+    row = next(t for t in client.get("/trips?fuel_estimate=true").json() if t["id"] == trip_id)
+    assert row["fuel_estimate"] == {"litres": 6.0, "price_per_litre": None, "price_date": None, "cost_eur": None}
+
+
+def test_a_refuel_dated_after_the_trip_is_not_used(client, seed, db):
+    vehicle_id = db.get(models.MonthPlan, seed["plan_id"]).vehicle_id
+    _refuel(client, vehicle_id, "2026-03-11", 40, 60)
+    trip_id = _manual(client, seed["plan_id"], "2026-03-10")
+    row = next(t for t in client.get("/trips?fuel_estimate=true").json() if t["id"] == trip_id)
+    assert row["fuel_estimate"]["cost_eur"] is None and row["fuel_estimate"]["litres"] == 6.0
