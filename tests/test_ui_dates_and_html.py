@@ -32,26 +32,6 @@ def test_item9_format_date_sk(value, expected):
     assert out["r"] == expected
 
 
-NORMALIZE_CASES = [
-    ("13.12.2026", "2026-12-13"),
-    ("13. 12. 2026", "2026-12-13"),
-    ("2026-12-13", "2026-12-13"),
-    ("1.2.2026", "2026-02-01"),
-    ("01.02.2026", "2026-02-01"),
-    ("", ""),
-    ("garbage", "garbage"),
-    ("32.13", "32.13"),
-]
-
-
-@pytest.mark.parametrize("value,expected", NORMALIZE_CASES)
-def test_item9_normalize_date_for_api(value, expected):
-    import json
-
-    out = _run(["normalizeDateForApi"], f"console.log(JSON.stringify({{r: normalizeDateForApi({json.dumps(value)})}}));")
-    assert out["r"] == expected
-
-
 # ---- item 10: tableHtml escapes cell text -------------------------------------------------------------------------
 
 TABLE_STUBS = """
@@ -166,15 +146,3 @@ def test_item11_corrupt_or_wrong_typed_stored_json_gives_the_default():
 const localStorage = { getItem(k) { return data[k] ?? null; }, setItem() {} };""",
     )
     assert out == {"bad": ["d"], "wrong": ["d"], "good": ["a", "b"], "missing": ["d"]}
-
-
-def test_item9_edit_dialog_round_trip_iso_to_slovak_and_back():
-    """The edit dialogs for trips and refuels show formatDateSk(value) in the input and send normalizeDateForApi(input)."""
-    out = _run(
-        ["formatDateSk", "normalizeDateForApi"],
-        """
-        const dates = ["2026-03-02", "2027-12-31", "2026-01-09"];
-        console.log(JSON.stringify(dates.map(d => normalizeDateForApi(formatDateSk(d)) === d)));
-        """,
-    )
-    assert out == [True, True, True]

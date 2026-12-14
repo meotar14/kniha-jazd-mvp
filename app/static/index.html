@@ -15,6 +15,7 @@
         --accent-2: #115e59;
         --panel: #f8fbfd;
         --danger: #b91c1c;
+        color-scheme: light;
       }
       body[data-theme="dark"] {
         --bg: #0d1520;
@@ -26,6 +27,7 @@
         --accent-2: #0f766e;
         --panel: #101a28;
         --danger: #dc2626;
+        color-scheme: dark;
       }
       * { box-sizing: border-box; }
       body {
@@ -166,8 +168,8 @@
             <label>Mesačný plán</label><select id="t_mid" onchange="syncSelectors()"></select>
             <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
             <div class="row">
-              <div><label>Dátum</label><input id="t_date" placeholder="dd.mm.rrrr" /></div>
-              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" placeholder="dd.mm.rrrr" /></div>
+              <div><label>Dátum</label><input id="t_date" type="date" /></div>
+              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
               <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
             <label>Štart adresa</label><input id="t_start" />
@@ -178,7 +180,7 @@
           <div class="card">
             <h2>Tankovanie</h2>
             <label>Vozidlo</label><select id="r_vehicle"></select>
-            <label>Dátum</label><input id="r_date" placeholder="dd.mm.rrrr" />
+            <label>Dátum</label><input id="r_date" type="date" />
             <label>Litre</label><input id="r_liters" type="number" step="0.1" />
             <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
             <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
@@ -384,7 +386,7 @@
               <button onclick="loadHolidays()">Načítať sviatky</button>
             </div>
             <div class="row">
-              <div><label>Dátum</label><input id="holiday_date" placeholder="dd.mm.rrrr" /></div>
+              <div><label>Dátum</label><input id="holiday_date" type="date" /></div>
               <div><label>Názov</label><input id="holiday_name" /></div>
             </div>
             <button onclick="createHoliday()">Pridať deň voľna</button>
@@ -628,15 +630,11 @@
         return value;
       }
 
-      function normalizeDateForApi(input) {
-        if (!input) return input;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
-        const dotted = String(input).trim().match(/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/);  // 13.12.2026, 1.2.2026, 13. 12. 2026
-        if (dotted) {
-          const [, d, m, y] = dotted;
-          return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-        }
-        return input;
+      // Value for <input type="date">: always YYYY-MM-DD. Accepts an ISO date or ISO timestamp, anything else gives "".
+      function isoDatePart(value) {
+        if (typeof value !== "string") return "";
+        const m = value.match(/^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/);
+        return m ? m[1] : "";
       }
 
       function parseIntegerField(input, fieldLabel, { required = true } = {}) {
@@ -1286,8 +1284,8 @@
 
       async function createHoliday() {
         try {
-          const holidayDate = normalizeDateForApi(holiday_date.value);
-          if (!holidayDate) { show("Zadaj dátum vo formáte dd.mm.rrrr."); return; }
+          const holidayDate = holiday_date.value;
+          if (!holidayDate) { show("Vyber dátum."); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
           await loadHolidays();
         } catch (e) { show(e.message); }
@@ -1323,9 +1321,9 @@
       async function createTrip() {
         try {
           const planId = Number(t_mid.value || x_mid.value || 0);
-          const tripDate = normalizeDateForApi(t_date.value);
-          const tripEndDate = t_date_to.value ? normalizeDateForApi(t_date_to.value) : null;
-          if (!tripDate) { show("Zadaj dátum jazdy vo formáte dd.mm.rrrr."); return; }
+          const tripDate = t_date.value;
+          const tripEndDate = t_date_to.value || null;
+          if (!tripDate) { show("Vyber dátum jazdy."); return; }
           const customerId = t_customer.value ? Number(t_customer.value) : null;
           const result = await callApi("/trips", "POST", {
             month_plan_id: planId,
@@ -1347,8 +1345,8 @@
         try {
           const odometer = r_odo.value ? Number(r_odo.value) : null;
           const vehicleId = Number(r_vehicle.value || 0);
-          const refuelDate = normalizeDateForApi(r_date.value);
-          if (!refuelDate) { show("Zadaj dátum tankovania vo formáte dd.mm.rrrr."); return; }
+          const refuelDate = r_date.value;
+          if (!refuelDate) { show("Vyber dátum tankovania."); return; }
           const result = await callApi("/refuels", "POST", {
             vehicle_id: vehicleId,
             refuel_date: refuelDate,
@@ -1539,8 +1537,8 @@
           <label>Zákazník</label>
           <select id="edit_trip_customer"><option value="">-- bez zákazníka --</option>${tripCustomers.map(c => `<option value="${c.id}" ${c.id === row.customer_id ? "selected" : ""}>${escapeAttr(c.name)} (${escapeAttr(c.distance_from_base_km)} km)</option>`).join("")}</select>
           <div class="row">
-            <div><label>Dátum</label><input id="edit_trip_date" value="${escapeAttr(formatDateSk(row.trip_date))}" /></div>
-            <div><label>Dátum do</label><input id="edit_trip_date_to" value="${escapeAttr(formatDateSk(row.trip_end_date || ""))}" /></div>
+            <div><label>Dátum</label><input id="edit_trip_date" type="date" value="${escapeAttr(isoDatePart(row.trip_date))}" /></div>
+            <div><label>Dátum do</label><input id="edit_trip_date_to" type="date" value="${escapeAttr(isoDatePart(row.trip_end_date))}" /></div>
           </div>
           <label>Štart adresa</label><input id="edit_trip_start" value="${escapeAttr(row.start_address)}" />
           <label>Cieľ adresa</label><input id="edit_trip_end" value="${escapeAttr(row.end_address)}" />
@@ -1548,10 +1546,11 @@
           <label>Účel / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
         `, async () => {
           try {
+            if (!document.getElementById("edit_trip_date").value) { show("Vyber dátum."); return; }
             show(await callApi(`/trips/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_trip_plan").value),
-              trip_date: normalizeDateForApi(document.getElementById("edit_trip_date").value),
-              trip_end_date: document.getElementById("edit_trip_date_to").value ? normalizeDateForApi(document.getElementById("edit_trip_date_to").value) : null,
+              trip_date: document.getElementById("edit_trip_date").value,
+              trip_end_date: document.getElementById("edit_trip_date_to").value || null,
               customer_id: document.getElementById("edit_trip_customer").value ? Number(document.getElementById("edit_trip_customer").value) : null,
               start_address: document.getElementById("edit_trip_start").value,
               end_address: document.getElementById("edit_trip_end").value,
@@ -1583,7 +1582,7 @@
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
           <select id="edit_refuel_plan">${plansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
-          <label>Dátum</label><input id="edit_refuel_date" value="${escapeAttr(formatDateSk(row.refuel_date))}" />
+          <label>Dátum</label><input id="edit_refuel_date" type="date" value="${escapeAttr(isoDatePart(row.refuel_date))}" />
           <label>Litre</label><input id="edit_refuel_liters" type="number" step="0.1" value="${escapeAttr(row.liters)}" />
           <label>Cena tankovania (EUR)</label><input id="edit_refuel_price" type="number" step="0.01" value="${escapeAttr(row.total_price_eur)}" />
           <label>Mesto tankovania</label><input id="edit_refuel_city" value="${escapeAttr(row.location_city)}" />
@@ -1591,9 +1590,10 @@
           <label>Tachometer</label><input id="edit_refuel_odo" type="number" value="${escapeAttr(row.odometer_km)}" />
         `, async () => {
           try {
+            if (!document.getElementById("edit_refuel_date").value) { show("Vyber dátum tankovania."); return; }
             show(await callApi(`/refuels/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_refuel_plan").value),
-              refuel_date: normalizeDateForApi(document.getElementById("edit_refuel_date").value),
+              refuel_date: document.getElementById("edit_refuel_date").value,
               liters: Number(document.getElementById("edit_refuel_liters").value),
               total_price_eur: document.getElementById("edit_refuel_price").value ? Number(document.getElementById("edit_refuel_price").value) : null,
               location_city: document.getElementById("edit_refuel_city").value || null,
