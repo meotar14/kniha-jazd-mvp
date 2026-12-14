@@ -119,3 +119,45 @@ def test_b4_zero_km_customer_among_normal_ones_never_gets_a_zero_km_trip(client,
     trips = db.query(models.Trip).filter(models.Trip.month_plan_id == seed["plan_id"]).all()
     assert trips and all(t.distance_km > 0 for t in trips)
     assert all(t.customer_id != tiny for t in trips)
+
+
+def test_generate_warns_when_month_total_is_over_the_target_and_changes_nothing(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 70, km=10.0)  # 700 km, target 600
+    before = _trips(client, seed["plan_id"])
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["generated_trips"] == 0
+    assert body["warning"] and "700" in body["warning"] and "600" in body["warning"] and "viac" in body["warning"]
+    assert "zmaz" not in body["warning"].lower() and "znova" not in body["warning"].lower()  # no delete-and-regenerate advice
+    assert _trips(client, seed["plan_id"]) == before
+
+
+def test_generate_warns_when_month_total_stays_under_the_target(client, seed, db):
+    from helpers import add_manual_trips
+
+    for cid in seed["customer_ids"]:
+        db.get(models.Customer, cid).active_for_generation = False
+    db.commit()
+    add_manual_trips(client, seed["plan_id"], 5, km=10.0)  # 50 km, nothing can be generated
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    body = r.json()
+    assert body["generated_trips"] == 0
+    assert body["warning"] and "50" in body["warning"] and "600" in body["warning"] and "menej" in body["warning"]
+
+
+def test_generate_without_km_difference_has_no_km_warning(client, seed):
+    # the seed has no refuels, so the existing fuel warning may be present; the km warning must not be
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" not in warning
+
+
+def test_generate_keeps_the_fuel_warning_next_to_the_km_warning(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 70, km=10.0)
+    client.post("/refuels", json={"month_plan_id": seed["plan_id"], "refuel_date": "2026-03-10", "liters": 500.0})
+    w = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"]
+    assert "spotrebou" in w and "viac" in w
