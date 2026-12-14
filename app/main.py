@@ -11,7 +11,9 @@ from typing import Literal
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +26,86 @@ from .version import APP_CONTACTS, APP_VERSION
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 TRIPS_TEMPLATE_XLSX = Path(__file__).parent / "templates" / "kniha_jazd_template.xlsx"
+
+
+def _plural_sk(n: int, one: str, few: str, many: str) -> str:
+    """Slovak plural form for a count: 1 znak, 2 až 4 znaky (not 12 to 14), otherwise znakov."""
+    n = abs(int(n))
+    if n == 1:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
+def _limit_sk(value) -> str:
+    """A limit from the error context for a Slovak sentence: decimal comma, no trailing zeros (0,5 / 12)."""
+    text = f"{round(float(value), 2):.2f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+_INVALID_VALUE_SK = "Neplatná hodnota."
+_SK_LETTERS = set("áäčďéíĺľňóôŕšťúýžÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ")
+
+
+def _translate_validation_error(error: dict) -> str:
+    """Slovak text for one Pydantic error (only `msg` is replaced; type, loc and the rest stay as they are).
+    Types reachable from the app's schemas and Query/Path/Form parameters are mapped; any other type gets a generic text."""
+    kind = error.get("type", "")
+    ctx = error.get("ctx") or {}
+    if kind == "missing":
+        return "Hodnota je povinná."
+    if kind == "string_too_short":
+        n = int(ctx.get("min_length", 0))
+        return f"Hodnota musí mať aspoň {n} {_plural_sk(n, 'znak', 'znaky', 'znakov')}."
+    if kind == "string_too_long":
+        n = int(ctx.get("max_length", 0))
+        return f"Hodnota môže mať najviac {n} {_plural_sk(n, 'znak', 'znaky', 'znakov')}."
+    if kind == "too_short":
+        n = int(ctx.get("min_length", 0))
+        return f"Zoznam musí mať aspoň {n} {_plural_sk(n, 'položku', 'položky', 'položiek')}."
+    if kind == "too_long":
+        n = int(ctx.get("max_length", 0))
+        return f"Zoznam môže mať najviac {n} {_plural_sk(n, 'položku', 'položky', 'položiek')}."
+    if kind == "greater_than" and "gt" in ctx:
+        return f"Hodnota musí byť väčšia ako {_limit_sk(ctx['gt'])}."
+    if kind == "greater_than_equal" and "ge" in ctx:
+        return f"Hodnota musí byť aspoň {_limit_sk(ctx['ge'])}."
+    if kind == "less_than" and "lt" in ctx:
+        return f"Hodnota musí byť menšia ako {_limit_sk(ctx['lt'])}."
+    if kind == "less_than_equal" and "le" in ctx:
+        return f"Hodnota môže byť najviac {_limit_sk(ctx['le'])}."
+    if kind in ("int_parsing", "int_type", "int_from_float"):
+        return "Zadaj celé číslo."
+    if kind in ("float_parsing", "float_type"):
+        return "Zadaj číslo."
+    if kind in ("bool_parsing", "bool_type"):
+        return "Zadaj áno alebo nie."
+    if kind in ("date_parsing", "date_type", "date_from_datetime_parsing", "date_from_datetime_inexact"):
+        return "Zadaj platný dátum."
+    if kind == "string_type":
+        return "Zadaj text."
+    if kind == "list_type":
+        return "Zadaj zoznam."
+    if kind == "literal_error" and ctx.get("expected"):
+        return f"Povolené hodnoty: {str(ctx['expected']).replace(chr(39), '').replace(' or ', ' alebo ')}."
+    if kind == "json_invalid":
+        return "Údaje nie sú platný JSON."
+    if kind in ("model_attributes_type", "dict_type", "model_type"):
+        return "Zadané údaje majú neplatný tvar."
+    if kind == "value_error":
+        # A validator's own text arrives as "Value error, <text>"; keep it only when it is already Slovak.
+        message = str(error.get("msg", ""))
+        message = message[len("Value error, "):] if message.startswith("Value error, ") else message
+        return message if message and any(ch in _SK_LETTERS for ch in message) else _INVALID_VALUE_SK
+    return _INVALID_VALUE_SK
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc: RequestValidationError) -> JSONResponse:
+    """The FastAPI default response ({"detail": [ {type, loc, msg, input, ctx, url}, ... ]}, status 422) with `msg` in Slovak."""
+    errors = [{**error, "msg": _translate_validation_error(error)} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 MONTH_NAMES_SK = {
     1: "január",
     2: "február",

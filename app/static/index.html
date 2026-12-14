@@ -1602,6 +1602,45 @@
         applyTheme(stored || "light");
       }
 
+      // Label of the field an error belongs to: the first text in `loc` after the source ("body", "query", "path").
+      // An unknown field never shows its English identifier.
+      function fieldLabelSk(loc) {
+        // Slovak labels of the request fields (the labels of the forms).
+        const FIELD_LABELS_SK = {
+        plate_number: "ŠPZ", model: "Model", expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Objem nádrže (l)",
+        default_driver_id: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník", full_name: "Meno", license_number: "Číslo vodičského preukazu",
+        name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
+        holiday_date: "Dátum", vehicle_id: "Vozidlo", driver_id: "Vodič", year: "Rok", month: "Mesiac", base_address: "Základná adresa",
+        start_odometer_km: "Začiatočný stav tachometra (km)", end_odometer_km: "Konečný stav tachometra (km)",
+        private_km_ratio_percent: "Podiel súkromných km (%)", private_km_enabled: "Súkromné km", month_plan_id: "Mesačný plán",
+        refuel_date: "Dátum", liters: "Litre", odometer_km: "Tachometer", total_price_eur: "Cena tankovania (€)", location_city: "Mesto tankovania",
+        is_foreign: "Tankovanie v zahraničí", trip_date: "Dátum", trip_end_date: "Dátum do", customer_id: "Zákazník",
+        start_address: "Štartová adresa", end_address: "Cieľová adresa", distance_km: "Vzdialenosť (km)", note: "Poznámka",
+        company_name: "Názov spoločnosti", company_ico: "IČO", company_logo_url: "URL loga spoločnosti", company_base_address: "Adresa sídla / základne",
+        ids: "Výber", file: "Súbor", sections: "Sekcie",
+      };
+        const parts = Array.isArray(loc) ? loc.slice(1).filter(x => typeof x === "string") : [];
+        const key = parts.length ? parts[0] : "";
+        return Object.prototype.hasOwnProperty.call(FIELD_LABELS_SK, key) ? FIELD_LABELS_SK[key] : "Pole formulára";
+      }
+
+      // One Slovak sentence per error of the default FastAPI list-shaped `detail` ("Štartová adresa: hodnota musí mať aspoň 3 znaky.").
+      function validationDetailText(detail) {
+        return detail.map(item => {
+          if (!item || typeof item !== "object") return String(item);
+          const msg = typeof item.msg === "string" && item.msg ? item.msg : "Neplatná hodnota.";
+          return `${fieldLabelSk(item.loc)}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`;
+        }).join(" ");
+      }
+
+      // Error text of the upload calls (logo, customer CSV, backup) that do not go through callApi.
+      function uploadErrorText(status, payload) {
+        if (payload && typeof payload === "object" && payload.detail) {
+          return `Chyba ${status}: ${Array.isArray(payload.detail) ? validationDetailText(payload.detail) : payload.detail}`;
+        }
+        return JSON.stringify(payload);
+      }
+
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
@@ -1611,7 +1650,7 @@
         try { payload = JSON.parse(text); } catch (_) {}
         if (!res.ok) {
           if (payload && typeof payload === "object" && payload.detail) {
-            const detail = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail);
+            const detail = typeof payload.detail === "string" ? payload.detail : Array.isArray(payload.detail) ? validationDetailText(payload.detail) : JSON.stringify(payload.detail);
             throw new Error(`Chyba ${res.status}: ${detail}`);
           }
           throw new Error(`Chyba ${res.status}: ${typeof payload === "string" ? payload : JSON.stringify(payload)}`);
@@ -2090,7 +2129,7 @@
           form.append("file", fileInput.files[0]);
           const res = await fetch("/settings/logo", { method: "POST", body: form });
           const payload = await res.json();
-          if (!res.ok) throw new Error(JSON.stringify(payload));
+          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
           settingsCache = payload;
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
@@ -2124,7 +2163,7 @@
           sections.forEach(section => form.append("sections", section));
           const res = await fetch("/backup/import", { method: "POST", body: form });
           const payload = await res.json();
-          if (!res.ok) throw new Error(payload.detail ? `Chyba ${res.status}: ${payload.detail}` : JSON.stringify(payload));
+          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
           show(payload);
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
@@ -2159,7 +2198,7 @@
           if (import_dist_col.value) form.append("distance_column", import_dist_col.value);
           const res = await fetch("/customers/import-csv", { method: "POST", body: form });
           const payload = await res.json();
-          if (!res.ok) throw new Error(JSON.stringify(payload));
+          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
           show(payload);
           await loadCustomers();
         } catch (e) { showError(e); }
