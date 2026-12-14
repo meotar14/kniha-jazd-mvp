@@ -2161,7 +2161,7 @@ def generate_month_trips(
     km_difference = round(total_km - target_km, 1)
     if abs(km_difference) >= 0.1:
         km_warning = (
-            f"Spolu km za mesiac: {total_km:g}, cielovy stav tachometra: {target_km:g} km "
+            f"Spolu km za mesiac: {total_km:g}, plan na mesiac: {target_km:g} km "
             f"({'viac' if km_difference > 0 else 'menej'} o {abs(km_difference):g} km)."
         )
         warning = f"{warning} {km_warning}" if warning else km_warning

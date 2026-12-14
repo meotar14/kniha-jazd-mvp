@@ -166,3 +166,15 @@ def test_item11_corrupt_or_wrong_typed_stored_json_gives_the_default():
 const localStorage = { getItem(k) { return data[k] ?? null; }, setItem() {} };""",
     )
     assert out == {"bad": ["d"], "wrong": ["d"], "good": ["a", "b"], "missing": ["d"]}
+
+
+def test_item9_edit_dialog_round_trip_iso_to_slovak_and_back():
+    """The edit dialogs for trips and refuels show formatDateSk(value) in the input and send normalizeDateForApi(input)."""
+    out = _run(
+        ["formatDateSk", "normalizeDateForApi"],
+        """
+        const dates = ["2026-03-02", "2027-12-31", "2026-01-09"];
+        console.log(JSON.stringify(dates.map(d => normalizeDateForApi(formatDateSk(d)) === d)));
+        """,
+    )
+    assert out == [True, True, True]
