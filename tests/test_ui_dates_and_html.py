@@ -106,3 +106,63 @@ def test_item10_cells_that_carry_markup_on_purpose_keep_working():
 def test_item10_empty_table_is_unchanged():
     out = _run(TABLE_FUNCS, """console.log(JSON.stringify({ html: tableHtml(["id"], [], null, null) }));""", TABLE_STUBS)
     assert "Ziadne data" in out["html"]
+
+
+# ---- item 11: localStorage must never break the page ---------------------------------------------------------------
+
+THROWING_STORAGE = """
+const localStorage = {
+  getItem() { throw new Error("SecurityError: storage blocked"); },
+  setItem() { throw new Error("QuotaExceededError"); },
+};
+"""
+
+
+def test_item11_no_unguarded_localstorage_calls_in_the_page():
+    import re
+
+    from ui_helpers import inline_script
+
+    script = inline_script()
+    # only the helper functions may touch localStorage directly
+    allowed = ["storageGetJson", "storageGetText", "storageSet"]
+    from ui_helpers import extract_function
+
+    stripped = script
+    for name in allowed:
+        code = extract_function(script, name)
+        assert code, f"helper {name} missing"
+        stripped = stripped.replace(code, "")
+    assert "localStorage" not in stripped, [m.group(0) for m in re.finditer(r".*localStorage.*", stripped)]
+
+
+def test_item11_blocked_storage_gives_defaults():
+    out = _run(
+        ["storageGetJson", "storageGetText", "storageSet"],
+        """
+        console.log(JSON.stringify({
+          a: storageGetJson("tripColumnOrder", ["id"]),
+          b: storageGetText("theme", null),
+          c: storageSet("theme", "dark"),
+        }));
+        """,
+        THROWING_STORAGE,
+    )
+    assert out == {"a": ["id"], "b": None, "c": False}
+
+
+def test_item11_corrupt_or_wrong_typed_stored_json_gives_the_default():
+    out = _run(
+        ["storageGetJson", "storageGetText", "storageSet"],
+        """
+        console.log(JSON.stringify({
+          bad: storageGetJson("bad", ["d"], Array.isArray),
+          wrong: storageGetJson("wrong", ["d"], Array.isArray),
+          good: storageGetJson("good", ["d"], Array.isArray),
+          missing: storageGetJson("missing", ["d"], Array.isArray),
+        }));
+        """,
+        """const data = { bad: "{not json", wrong: "42", good: '["a","b"]' };
+const localStorage = { getItem(k) { return data[k] ?? null; }, setItem() {} };""",
+    )
+    assert out == {"bad": ["d"], "wrong": ["d"], "good": ["a", "b"], "missing": ["d"]}

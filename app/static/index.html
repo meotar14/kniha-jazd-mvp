@@ -459,8 +459,38 @@
       let settingsCache = null;
       let metaCache = null;
       const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "generated", "note"];
-      let tripColumnOrder = JSON.parse(localStorage.getItem("tripColumnOrder") || "null") || [...allTripColumns];
-      let hiddenTripColumns = new Set(JSON.parse(localStorage.getItem("hiddenTripColumns") || "[]"));
+      // Browser storage can throw (private mode, blocked storage) or hold garbage: always fall back to a default.
+      function storageGetText(key, fallback = null) {
+        try {
+          const value = localStorage.getItem(key);
+          return value === null || value === undefined ? fallback : value;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function storageGetJson(key, fallback, isValid = null) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw === null || raw === undefined) return fallback;
+          const parsed = JSON.parse(raw);
+          return !isValid || isValid(parsed) ? parsed : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function storageSet(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      let tripColumnOrder = storageGetJson("tripColumnOrder", null, Array.isArray) || [...allTripColumns];
+      let hiddenTripColumns = new Set(storageGetJson("hiddenTripColumns", [], Array.isArray));
       const selectedIds = {
         vehicles: new Set(),
         drivers: new Set(),
@@ -512,7 +542,7 @@
 
       function applyTheme(theme) {
         document.body.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
-        localStorage.setItem("theme", theme === "dark" ? "dark" : "light");
+        storageSet("theme", theme === "dark" ? "dark" : "light");
       }
 
       function toggleTheme() {
@@ -521,7 +551,7 @@
       }
 
       function initTheme() {
-        const stored = localStorage.getItem("theme");
+        const stored = storageGetText("theme");
         applyTheme(stored || "light");
       }
 
@@ -651,8 +681,8 @@
       }
 
       function saveTripColumnPrefs() {
-        localStorage.setItem("tripColumnOrder", JSON.stringify(tripColumnOrder));
-        localStorage.setItem("hiddenTripColumns", JSON.stringify(Array.from(hiddenTripColumns)));
+        storageSet("tripColumnOrder", JSON.stringify(tripColumnOrder));
+        storageSet("hiddenTripColumns", JSON.stringify(Array.from(hiddenTripColumns)));
       }
 
       function visibleTripColumns() {
