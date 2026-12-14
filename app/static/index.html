@@ -28,13 +28,13 @@
         --group: #f3f1ea;
         --shadow: 0 2px 14px rgba(0, 45, 114, 0.07);
         /* measured on the reference image (navrh 3, 1487 px wide): title 42, card title 30, body 17-19, labels 15-17, row pitch 55, button 46, top bar 77 */
-        --fs-title: 42px;
-        --fs-h2: 30px;
+        --fs-title: 40px;
+        --fs-h2: 28px;
         --fs-h3: 22px;
         --fs-body: 17px;
         --fs-label: 15px;
         --fs-small: 14px;
-        --pad-card: 24px;
+        --pad-card: 22px;
         --radius: 16px;
         --radius-ctl: 10px;
         color-scheme: light;
@@ -114,13 +114,20 @@
       #theme_toggle { width: 46px; height: 46px; min-height: 0; padding: 0; margin: 0; }
       .tab-panel { display: none; }
       .tab-panel.active { display: block; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
       .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad-card); box-shadow: var(--shadow); position: relative; }
       label { display: block; font-size: var(--fs-label); font-weight: 500; color: var(--muted); margin-bottom: 6px; }
       input, select, button {
         width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-ctl); border: 1px solid var(--btn-line);
         margin-bottom: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px;
       }
+      input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; padding: 0; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--ink); }
+      label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 4px; color: var(--ink); }
+      input[type="file"]::file-selector-button { font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: 8px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
+      select { -webkit-appearance: none; appearance: none; padding-right: 38px; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002d72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+      body[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ecd0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+      .ctl select, body[data-theme="dark"] .ctl select { background-image: none; padding-right: 22px; }
       button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--btn-line); color: var(--ink); background: var(--card); font-weight: 700; cursor: pointer; }
       button:hover { background: var(--panel); }
       button.btn-primary, .btn-primary, #t_save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -138,8 +145,11 @@
       .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
       .toolbar > * { margin-bottom: 0; }
       .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; margin-top: 12px; }
-      table { width: 100%; border-collapse: collapse; font-size: 15px; }
-      th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 10px 12px; white-space: nowrap; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
+      td:has(> span[title^="odhad paliva"]) { white-space: normal; min-width: 210px; }
+      .table-wrap:has(> table:empty) { display: none; }
+      table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
       .actions { display: flex; gap: 8px; }
       .actions-col { position: sticky; right: 0; background: var(--panel); z-index: 2; }
@@ -205,12 +215,12 @@
       .list-filter .muted { margin: 0; }
       .group-row { display: flex; justify-content: space-between; align-items: center; background: var(--group); border-radius: 10px; padding: 10px 16px; font-weight: 800; font-size: 20px; margin-top: 10px; }
       .group-row span:last-child { font-weight: 500; color: var(--muted); font-size: 16px; }
-      .rec { display: grid; grid-template-columns: 28px 112px minmax(0, 1fr) 128px 112px 92px; gap: 12px; align-items: center; padding: 14px 16px; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
+      .rec { display: grid; grid-template-columns: 28px 112px minmax(0, 1fr) 128px 112px 92px; gap: 12px; align-items: center; padding: 10px 16px; min-height: 52px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
       .rec:hover { background: var(--panel); }
-      .rec .what { min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
+      .rec .what { min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
       .rec .what small { display: block; color: var(--muted); font-size: var(--fs-small); }
       .rec .chips { display: contents; }
-      .rec .num { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 19px; }
+      .rec .num { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; }
       .rec .plain { font-variant-numeric: tabular-nums; }
       .rec svg { width: 24px; height: 24px; stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       .rec .date { font-size: 17px; }
@@ -281,12 +291,12 @@
       .summary-col, .month-main { min-width: 0; }
       .summary h3 { margin: 0; font-size: var(--fs-h2); font-weight: 800; }
       .summary .period { margin: 4px 0 16px; font-size: 19px; color: var(--ink); }
-      .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; font-size: 17px; }
+      .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 16px; }
       .kv dt { color: var(--ink); margin: 0; }
-      .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 19px; }
+      .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 18px; }
       .kv.sub { padding-left: 14px; font-size: 16px; color: var(--muted); }
       .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 500; font-size: 17px; }
-      .kv-group { margin: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+      .kv-group { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
       .kv-group:first-of-type { border-top: 0; padding-top: 0; }
       .diff-row { border-radius: 10px; padding: 10px 14px; margin: 6px 0; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
       .diff-row.ok { background: var(--ok-bg); color: var(--ok); }
@@ -1983,8 +1993,8 @@
         if (!settingsCache) return;
         const company = settingsCache.company_name || "Firemný režim";
         const icoPart = settingsCache.company_ico ? ` | IČO: ${settingsCache.company_ico}` : "";
-        company_label.textContent = `${company}${icoPart}`;
-        company_label.title = company_label.textContent;
+        company_label.textContent = company;   // one short line; the IČO is in the title so the full text stays reachable
+        company_label.title = `${company}${icoPart}`;
         applyBrandLogo(settingsCache.company_logo_url);
       }
 
