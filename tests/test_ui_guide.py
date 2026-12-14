@@ -83,6 +83,7 @@ const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
 let guideSyncing = false;
 let guideMirroredPlan;
 let guideReady = true;
+let guideUserChanged = false;
 let activeModalId = null;
 const stored = {};
 function storageSet(k, v) { stored[k] = v; return true; }

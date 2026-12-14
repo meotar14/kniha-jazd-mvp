@@ -33,7 +33,7 @@ const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl();
 let vehiclesCache = [], allPlansCache = [], driversCache = [{ id: 1 }];
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
 const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
-let guideSyncing = false, guideReady = false, guideMirroredPlan, activeModalId = null;
+let guideSyncing = false, guideUserChanged = false, guideReady = false, guideMirroredPlan, activeModalId = null;
 const stored = {}; let storedBeforeReady = null;
 function storageSet(k, v) { stored[k] = v; return true; }
 function storageGetJson(k, f) { return k in stored ? JSON.parse(stored[k]) : f; }
@@ -564,3 +564,52 @@ def test_the_row_label_carries_the_chips_the_extra_text_and_the_fuel_estimate():
     """)["html"]
     label = re.search(r'aria-label="([^"]*)"', html).group(1)
     assert "Služobná" in label and "Ručná" in label and "Beta" in label and "Servis" in label
+
+
+def test_a_context_the_user_changed_during_the_boot_is_kept():
+    stubs = SYNC_STUBS.replace("async function loadDrivers() {", "async function loadDrivers() { guideCtx.vehicleId = 1; guideCtx.year = 2026; guideCtx.month = 3; guideUserChanged = true; ")
+    out = run_node(stubs, CTX_FUNCS, """
+      await bootstrap();
+      console.log(JSON.stringify({ v: guideCtx.vehicleId, y: guideCtx.year, m: guideCtx.month, storedBeforeReady, stored: stored.guideContext }));
+    """)
+    assert (out["v"], out["y"], out["m"]) == (1, 2026, 3)           # not replaced by the latest plan (vehicle 2, May)
+    assert out["storedBeforeReady"] == "{}" and json.loads(out["stored"]) == {"vehicleId": 1, "year": 2026, "month": 3}
+
+
+def test_the_selectors_and_arrows_mark_the_context_as_user_changed():
+    from ui_helpers import extract_function, inline_script
+    for name in ("onContextChange", "onContextPlanChange", "shiftContextMonth"):
+        assert "guideUserChanged = true" in extract_function(inline_script(), name), name
+
+
+def test_a_clicked_month_row_opens_from_the_month_data_not_an_older_cache_copy():
+    out = run_node("""
+const monthData = { trips: [{ id: 5, distance_km: 200 }], refuels: [{ id: 6, liters: 9 }] };
+const given = [];
+function editTrip(id, row) { given.push(["trip", id, row && row.distance_km]); }
+function editRefuel(id, row) { given.push(["refuel", id, row && row.liters]); }
+""", ["openRecord"], "openRecord('trip', 5); openRecord('refuel', 6); openRecord('trip', 99); console.log(JSON.stringify(given));")
+    assert out == [["trip", 5, 200], ["refuel", 6, 9], ["trip", 99, None]]
+
+
+def test_the_edit_dialogs_prefer_the_row_they_are_given():
+    out = run_node("""
+let captured = null;
+function openFormModal(title, html) { captured = html; }
+const tripsCache = [{ id: 5, month_plan_id: 1, trip_date: "2026-03-02", distance_km: 111 }], refuelsCache = [], allPlansCache = [];
+const monthData = { trips: [], refuels: [] };
+function customersForVehicle() { return []; }
+function escapeAttr(v) { return String(v ?? ""); }
+function isoDatePart(v) { return String(v ?? ""); }
+function showError() {}
+""", ["editTrip"], """
+      await editTrip(5, { id: 5, month_plan_id: 1, trip_date: "2026-03-02", distance_km: 222 });
+      console.log(JSON.stringify({ has222: captured.includes('value="222"'), has111: captured.includes('value="111"') }));
+    """)
+    assert out == {"has222": True, "has111": False}
+
+
+def test_touch_targets_and_the_year_field_are_prepared_for_a_phone():
+    html = _html()
+    assert ".tab-btn { min-height: 44px; }" in html and ".ctl .ctx-step button { width: 44px; height: 44px; }" in html
+    assert "::-webkit-inner-spin-button" in html and "appearance: textfield" in html
