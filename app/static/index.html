@@ -179,7 +179,7 @@
             <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
             <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
             <label>Účel cesty / poznámka</label><input id="t_note" />
-            <button onclick="createTrip()">Uložiť jazdu</button>
+            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
           </div>
           <div class="card">
             <h2>Tankovanie</h2>
@@ -1440,27 +1440,60 @@
         } catch (e) { show(e.message); }
       }
 
+      let tripSaving = false;
+
+      // Back to the defaults after a saved trip. The plan and the date stay as they are (as before this change).
+      function resetTripForm() {
+        t_customer.value = "";
+        t_date_to.value = "";
+        t_dist.value = "";
+        t_start.value = "";
+        t_end.value = "";
+        t_note.value = "";
+        t_roundtrip.checked = true;
+        tripFormAuto.start = "";
+        tripFormAuto.km = null;
+        tripFormAuto.oneWayKm = null;
+        tripFormAuto.source = "";
+        t_estimate_msg.textContent = "";
+        applyTripStartPrefill();
+        updateTripKmSource();
+      }
+
       async function createTrip() {
+        if (tripSaving) return;
+        const planId = Number(t_mid.value || x_mid.value || 0);
+        const tripDate = t_date.value;
+        const tripEndDate = t_date_to.value || null;
+        if (!tripDate) { show("Vyber dátum jazdy."); return; }
+        const customerId = t_customer.value ? Number(t_customer.value) : null;
+        tripSaving = true;
+        t_save.disabled = true;
         try {
-          const planId = Number(t_mid.value || x_mid.value || 0);
-          const tripDate = t_date.value;
-          const tripEndDate = t_date_to.value || null;
-          if (!tripDate) { show("Vyber dátum jazdy."); return; }
-          const customerId = t_customer.value ? Number(t_customer.value) : null;
-          const result = await callApi("/trips", "POST", {
-            month_plan_id: planId,
-            trip_date: tripDate,
-            trip_end_date: tripEndDate,
-            customer_id: customerId,
-            start_address: t_start.value,
-            end_address: t_end.value,
-            distance_km: Number(t_dist.value),
-            note: t_note.value || null,
-          });
-          show(result);
-          flashSaved("Jazda bola uložená.");
-          await loadTripsFiltered();
-        } catch (e) { show(e.message); }
+          let saved = false;
+          try {
+            const result = await callApi("/trips", "POST", {
+              month_plan_id: planId,
+              trip_date: tripDate,
+              trip_end_date: tripEndDate,
+              customer_id: customerId,
+              start_address: t_start.value,
+              end_address: t_end.value,
+              distance_km: Number(t_dist.value),
+              note: t_note.value || null,
+            });
+            saved = true;
+            show(result);
+            flashSaved("Jazda bola uložená.");
+            resetTripForm();
+          } catch (e) { show(e.message); }   // a failed save keeps every value in the form
+          if (saved) {
+            try { await loadTripsFiltered(); } catch (e) { show(e.message); }
+          }
+        } finally {
+          tripSaving = false;
+          t_save.disabled = false;
+        }
       }
 
       async function createRefuel() {

@@ -64,7 +64,7 @@ const allCustomersCache = [
   { id: 1, address: "Alpha Street 1", distance_from_base_km: 10 },
   { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
 ];
-function mkEl(v = "") { return { value: v, checked: false, textContent: "", dataset: {} }; }
+function mkEl(v = "") { return { value: v, checked: false, disabled: false, textContent: "", dataset: {} }; }
 const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
 t_roundtrip.checked = true;
 const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
@@ -175,9 +175,12 @@ async function callApi(path, method = "GET", body = null) {
 const messages = [];
 function show(m) { messages.push(m); }
 function flashSaved() {}
-async function loadTripsFiltered() {}
+let reloads = 0;
+async function loadTripsFiltered() { reloads += 1; }
+const t_save = mkEl();
+let tripSaving = false;
 """
-EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
+EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "applyTripStartPrefill", "resetTripForm", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
 
 
 def _est(scenario):
@@ -317,3 +320,81 @@ def test_load_month_plans_without_a_filter_needs_one_request():
       console.log(JSON.stringify({ all: allPlansCache.map(p => p.id), n: urls.length }));
     """)
     assert out == {"all": [1, 2], "n": 1}
+
+
+# ---- A6 save guard and form reset ----
+
+FILLED = """
+  t_mid.value = "1"; applyTripStartPrefill();
+  t_date.value = "2026-03-02"; t_date_to.value = "2026-03-03"; t_customer.value = "1"; onTripCustomerChange();
+  t_note.value = "Test note"; t_roundtrip.checked = false; recomputeTripKm();
+"""
+
+
+@needs_node
+def test_successful_save_disables_the_button_while_running_then_resets_the_form_and_keeps_plan_and_date():
+    out = _est(FILLED + """
+      let disabledDuringCall = null;
+      const base = callApi;
+      callApi = async (path, method, body) => { if (method === "POST") disabledDuringCall = t_save.disabled; return base(path, method, body); };
+      await createTrip();
+      console.log(JSON.stringify({ disabledDuringCall, disabledAfter: t_save.disabled, reloads,
+        form: { customer: t_customer.value, to: t_date_to.value, dist: t_dist.value, start: t_start.value, end: t_end.value,
+                note: t_note.value, round: t_roundtrip.checked, date: t_date.value, plan: t_mid.value, src: t_dist_source.textContent } }));
+    """)
+    assert out["disabledDuringCall"] is True and out["disabledAfter"] is False and out["reloads"] == 1
+    assert out["form"] == {"customer": "", "to": "", "dist": "", "start": "Base Street 1, Testville", "end": "", "note": "",
+                           "round": True, "date": "2026-03-02", "plan": "1", "src": ""}
+
+
+@needs_node
+def test_a_second_click_while_the_request_runs_does_not_send_a_second_trip():
+    out = _est(FILLED + """
+      let release; const gate = new Promise(r => { release = r; });
+      const base = callApi;
+      callApi = async (path, method, body) => { if (method === "POST") await gate; return base(path, method, body); };
+      const first = createTrip();
+      await createTrip();          // double click
+      release();
+      await first;
+      console.log(JSON.stringify({ posts: calls.filter(c => c.method === "POST").length }));
+    """)
+    assert out["posts"] == 1
+
+
+@needs_node
+def test_failed_save_keeps_every_value_and_enables_the_button_again():
+    out = _est(FILLED + """
+      callApi = async () => { throw new Error("Chyba 400: trip_date must be inside selected month plan"); };
+      await createTrip();
+      console.log(JSON.stringify({ disabled: t_save.disabled, dist: t_dist.value, end: t_end.value, note: t_note.value,
+        round: t_roundtrip.checked, to: t_date_to.value, customer: t_customer.value, last: messages[messages.length - 1], reloads }));
+    """)
+    assert out["disabled"] is False and out["dist"] == "10.0" and out["end"] == "Alpha Street 1" and out["note"] == "Test note"
+    assert out["round"] is False and out["to"] == "2026-03-03" and out["customer"] == "1" and out["reloads"] == 0
+    assert "Chyba 400" in out["last"]
+
+
+@needs_node
+def test_missing_date_sends_nothing_and_leaves_the_button_enabled():
+    out = _est("""
+      t_mid.value = "1";
+      await createTrip();
+      console.log(JSON.stringify({ posts: calls.length, disabled: t_save.disabled }));
+    """)
+    assert out == {"posts": 0, "disabled": False}
+
+
+@needs_node
+def test_a_failing_reload_after_a_saved_trip_does_not_undo_the_reset_and_unlocks_the_button():
+    out = _est(FILLED + """
+      loadTripsFiltered = async () => { throw new Error("Chyba 500: x"); };
+      await createTrip();
+      console.log(JSON.stringify({ disabled: t_save.disabled, dist: t_dist.value, last: messages[messages.length - 1] }));
+    """)
+    assert out["disabled"] is False and out["dist"] == "" and "Chyba 500" in out["last"]
+
+
+def test_save_button_has_an_id_for_the_guard():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert '<button id="t_save" onclick="createTrip()">Uložiť jazdu</button>' in html
