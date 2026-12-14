@@ -82,6 +82,7 @@ const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl",
 const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
 let guideSyncing = false;
 let guideMirroredPlan;
+let guideReady = true;
 let activeModalId = null;
 const stored = {};
 function storageSet(k, v) { stored[k] = v; return true; }
