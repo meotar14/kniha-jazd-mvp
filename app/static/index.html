@@ -67,6 +67,8 @@
       h2 { margin: 0 0 10px; font-size: 1.05rem; }
       .muted { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
       .topnav .muted, .topnav .mini-meta { color: var(--muted); margin: 0; }
+      #header_meta { display: none; }
+      .topnav .ctx-top select { max-width: 260px; }
       .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 auto 0 12px; }
       .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
       .topnav .ctx-top select, .topnav .ctx-top input, .topnav .ctx-top button { margin: 0; width: auto; border-radius: 10px; border: 1px solid var(--ink); font-weight: 700; }
@@ -143,6 +145,48 @@
       }
       .notice.show { display: block; }
       .page-title { margin: 0; font-size: 2rem; font-weight: 800; }
+      .list-card h3 { margin: 0; font-size: 1.35rem; }
+      .list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+      .list-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .list-actions > button { width: auto; margin: 0; }
+      .menu { position: relative; }
+      .menu summary { list-style: none; cursor: pointer; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 14px; font-weight: 700; background: var(--card); }
+      .menu summary::-webkit-details-marker { display: none; }
+      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 250px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+      .menu-items button { margin: 0 0 4px; text-align: left; border: 0; }
+      .list-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+      .list-filter label { margin: 0; } .list-filter select { width: auto; margin: 0; min-width: 200px; }
+      .group-row { display: flex; justify-content: space-between; background: var(--panel); border-radius: 8px; padding: 8px 12px; font-weight: 800; margin-top: 8px; }
+      .group-row span:last-child { font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+      .rec { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+      .rec .what { min-width: 0; overflow-wrap: anywhere; }
+      .rec .what small { display: block; color: var(--muted); }
+      .rec .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .rec .num { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .rec .rec-actions { display: flex; gap: 6px; }
+      .rec svg { width: 20px; height: 20px; stroke: var(--ink); fill: none; stroke-width: 1.8; }
+      .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+      .chip.service { background: #dbe9fb; color: #002d72; }
+      .chip.private { background: #fdeab8; color: #5c3b00; }
+      .chip.origin { background: #ecebe6; color: #3d3d3d; }
+      .chip.refuel { background: #e5e8f0; color: #002d72; }
+      body[data-theme="dark"] .chip.service { background: #1f3a6d; color: #dbe9fb; }
+      body[data-theme="dark"] .chip.private { background: #4d3a0c; color: #fdeab8; }
+      body[data-theme="dark"] .chip.origin { background: #2a3550; color: #e5e8f0; }
+      body[data-theme="dark"] .chip.refuel { background: #2a3550; color: #e5e8f0; }
+      .list-strip { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--panel); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 800; }
+      .list-strip:empty { display: none; }
+      .list-strip a { color: var(--ink); font-weight: 600; }
+      .empty-box { padding: 18px; text-align: center; color: var(--muted); }
+      .action-status { margin: 0 0 10px; min-height: 0; font-weight: 600; }
+      .action-status:empty, .modal-msg:empty { display: none; }
+      .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
+      .modal-msg { margin: 0 0 10px; font-weight: 600; }
+      @media (max-width: 700px) {
+        .rec { grid-template-columns: 24px minmax(0, 1fr) auto; }
+        .rec .chips, .rec .rec-actions { grid-column: 2 / -1; }
+        .rec .date { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
+      }
       .month-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 16px; align-items: start; }
       .summary-col, .month-main { min-width: 0; }
       .summary h3 { margin: 0; font-size: 1.35rem; }
@@ -218,6 +262,7 @@
     </header>
     <div class="wrap" id="main">
       <div id="save_notice" class="notice" role="status">Uložené.</div>
+      <p id="action_status" class="action-status" role="status" aria-live="polite"></p>
 
       <section id="tab-mesiac" class="tab-panel active">
         <div class="page-head">
@@ -241,37 +286,39 @@
           <p class="summary-link"><a href="#" onclick="openMonthStep(1); return false;">Zobraziť všetky mesačné plány</a></p>
         </aside>
         <div class="month-main">
-        <div class="grid">
-          <div class="card">
-            <h2>Ručná jazda</h2>
-            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
-            <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
-            <div class="row">
-              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
-              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
-              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
+        <div class="card list-card" id="step-2">
+          <div class="list-head">
+            <h3>Jazdy a tankovania</h3>
+            <div class="list-actions">
+              <button type="button" id="add_trip_btn" class="btn-primary" onclick="openAddTrip()">+ Pridať jazdu</button>
+              <button type="button" id="add_refuel_btn" onclick="openAddRefuel()">Tankovanie</button>
+              <details class="menu" id="export_menu">
+                <summary>Export ▾</summary>
+                <div class="menu-items" role="menu">
+                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
+                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
+                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
+                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
+                </div>
+              </details>
             </div>
-            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
-            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
-            <label>Štart adresa</label><input id="t_start" />
-            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
-            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
-            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
-            <label>Účel cesty / poznámka</label><input id="t_note" />
-            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
-            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
           </div>
-          <div class="card">
-            <h2>Tankovanie</h2>
-            <label>Vozidlo</label><select id="r_vehicle"></select>
-            <label>Dátum</label><input id="r_date" type="date" />
-            <label>Litre</label><input id="r_liters" type="number" step="0.1" />
-            <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
-            <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
-            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Zahraničie</label>
-            <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
-            <button class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
+          <div class="list-filter">
+            <label for="month_filter">Zobraziť</label>
+            <select id="month_filter" onchange="renderMonthList()">
+              <option value="all">Všetky záznamy</option>
+              <option value="trips">Všetky jazdy</option>
+              <option value="manual">Len ručné jazdy</option>
+              <option value="generated">Len generované služobné</option>
+              <option value="private">Len súkromné</option>
+              <option value="refuels">Len tankovania</option>
+            </select>
+            <span id="month_counts" class="muted" style="margin:0;"></span>
           </div>
+          <div id="month_list" aria-live="polite"></div>
+          <div class="list-strip" id="month_strip"></div>
+        </div>
+        <div class="grid" style="margin-top:14px;">
           <div class="card">
             <h2>Generovanie a report</h2>
             <div hidden><label for="x_mid">Mesačný plán (podľa vozidla a obdobia hore)</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select></div>
@@ -281,22 +328,6 @@
             <button onclick="downloadMonthPlanFullXlsx()">Export mesačného plánu (jazdy+tankovania)</button>
             <button onclick="downloadReportCsv()">Export reportu CSV</button>
             <div id="report_metrics" class="muted"></div>
-          </div>
-          <div class="card">
-            <h2>Nový mesačný plán</h2>
-            <label>Vozidlo</label><select id="m_vid" onchange="handleMonthPlanVehicleChange()"></select>
-            <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
-            <div class="row">
-              <div><label>Rok</label><input id="m_year" type="number" value="2026" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
-              <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
-            </div>
-            <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
-            <div class="row">
-              <div><label>Počiatočné km</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
-              <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
-            </div>
-            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
-            <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
           </div>
         </div>
         </div>
@@ -508,17 +539,82 @@
         </div>
       </section>
 
+      <div class="modal" id="modal_trip" role="dialog" aria-modal="true" aria-labelledby="modal_trip_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_trip_title">Pridať jazdu</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_trip')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_trip_msg" role="status"></p>
+            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
+            <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
+            <div class="row">
+              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
+              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
+              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
+            </div>
+            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
+            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
+            <label>Štart adresa</label><input id="t_start" />
+            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
+            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
+            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
+            <label>Účel cesty / poznámka</label><input id="t_note" />
+            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
+            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
+        </div>
+      </div>
+      <div class="modal" id="modal_refuel" role="dialog" aria-modal="true" aria-labelledby="modal_refuel_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_refuel_title">Tankovanie</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_refuel')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_refuel_msg" role="status"></p>
+            <label>Vozidlo</label><select id="r_vehicle"></select>
+            <label>Dátum</label><input id="r_date" type="date" />
+            <label>Litre</label><input id="r_liters" type="number" step="0.1" />
+            <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
+            <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
+            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Zahraničie</label>
+            <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
+            <button class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
+        </div>
+      </div>
+      <div class="modal" id="modal_plan" role="dialog" aria-modal="true" aria-labelledby="modal_plan_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_plan_title">Nový mesačný plán</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_plan')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_plan_msg" role="status"></p>
+            <label>Vozidlo</label><select id="m_vid" onchange="handleMonthPlanVehicleChange()"></select>
+            <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
+            <div class="row">
+              <div><label>Rok</label><input id="m_year" type="number" value="2026" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+              <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+            </div>
+            <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
+            <div class="row">
+              <div><label>Počiatočné km</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
+              <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
+            </div>
+            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
+            <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
+        </div>
+      </div>
       <details class="log">
         <summary>Technický záznam</summary>
         <div class="output" id="out" role="log">Pripravené.</div>
       </details>
       <p class="footer-brand" id="footer_brand">made by <strong>meotar</strong></p>
-      <div class="modal" id="edit_modal">
+      <div class="modal" id="edit_modal" role="dialog" aria-modal="true" aria-labelledby="edit_modal_title">
         <div class="modal-card">
           <div class="modal-head">
             <h2 id="edit_modal_title">Upraviť</h2>
-            <button class="btn-small" onclick="closeFormModal()">Zavrieť</button>
+            <button class="btn-small" id="edit_modal_close" onclick="closeFormModal()">Zavrieť</button>
           </div>
+          <p class="modal-msg" id="edit_modal_msg" role="status"></p>
           <div id="edit_modal_body"></div>
           <div class="modal-actions">
             <button class="btn-small btn-primary" onclick="submitFormModal()">Uložiť zmeny</button>
@@ -534,6 +630,7 @@
       const editModal = document.getElementById("edit_modal");
       const editModalTitle = document.getElementById("edit_modal_title");
       const editModalBody = document.getElementById("edit_modal_body");
+      const editModal_msg = document.getElementById("edit_modal_msg");
       let modalSubmitHandler = null;
       let vehiclesCache = [];
       let driversCache = [];
@@ -771,6 +868,7 @@
 
       function renderMonthView() {
         renderSummary();
+        renderMonthList();
       }
 
       // Debounced: several loaders finish one after another, one refresh follows.
@@ -781,6 +879,204 @@
 
       function openMonthStep(step) {
         if (step === 1) openTab("jazdy");
+      }
+
+      // ===== Mesačný sprievodca: the merged chronological list of trips and refuels (built here, nothing stored) =====
+      const ICON_TRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 21M17 3l3 18M12 4v3M12 10v4M12 17v3"/></svg>';
+      const ICON_FUEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M3 21h13M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5"/></svg>';
+
+      function formatDateShort(value) {
+        const m = typeof value === "string" ? value.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+        return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : String(value ?? "");
+      }
+
+      function recordsWord(n) {
+        return n === 1 ? "záznam" : (n >= 2 && n <= 4) ? "záznamy" : "záznamov";
+      }
+
+      // Trips and refuels of the plan in one list, oldest first (a trip before a refuel on the same day).
+      function mergeMonthRecords(trips, refuels) {
+        const recs = (trips || []).map(row => ({ kind: "trip", date: String(row.trip_date || ""), row }))
+          .concat((refuels || []).map(row => ({ kind: "refuel", date: String(row.refuel_date || ""), row })));
+        const rank = r => (r.kind === "trip" ? 0 : 1);
+        return recs.sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.row.id - b.row.id);
+      }
+
+      function recordMatchesFilter(rec, filter) {
+        if (filter === "refuels") return rec.kind === "refuel";
+        if (rec.kind === "refuel") return filter === "all";
+        if (filter === "all" || filter === "trips") return true;
+        if (filter === "private") return Boolean(rec.row.is_private);
+        if (filter === "generated") return Boolean(rec.row.generated) && !rec.row.is_private;
+        if (filter === "manual") return !rec.row.generated && !rec.row.is_private;
+        return true;
+      }
+
+      function recordHtml(rec) {
+        const r = rec.row;
+        if (rec.kind === "refuel") {
+          const place = [r.location_city, r.is_foreign ? "zahraničie" : ""].filter(Boolean).join(", ");
+          const odo = r.odometer_km === null || r.odometer_km === undefined ? "" : ` · tachometer ${formatNumberSk(r.odometer_km, 0)} km`;
+          const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatNumberSk(r.total_price_eur, 2)} €`;
+          return `<div class="rec" role="listitem">${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+            + `<span class="what"><strong>Tankovanie</strong> · ${esc(formatNumberSk(r.liters, 1))} l · ${esc(price)}<small>${esc(place)}${esc(odo)}</small></span>`
+            + `<span class="chips"><span class="chip refuel">Tankovanie</span></span><span class="num"></span>`
+            + `<span class="rec-actions"><button class="btn-small" onclick="editRefuel(${Number(r.id)})" aria-label="Upraviť tankovanie ${esc(formatDateShort(rec.date))}">Upraviť</button>`
+            + `<button class="btn-small btn-danger" onclick="deleteRefuel(${Number(r.id)})" aria-label="Zmazať tankovanie ${esc(formatDateShort(rec.date))}">Zmazať</button></span></div>`;
+        }
+        const route = r.is_private ? "Súkromná jazda" : [r.start_address, r.end_address].filter(Boolean).join(" – ") || "Jazda";
+        const extra = [r.customer_name, r.note].filter(Boolean).join(" · ");
+        const range = r.trip_end_date && r.trip_end_date !== r.trip_date ? ` do ${formatDateShort(r.trip_end_date)}` : "";
+        const fuel = formatFuelEstimate(r);
+        const typeChip = r.is_private ? '<span class="chip private">Súkromná</span>' : '<span class="chip service">Služobná</span>';
+        const originChip = `<span class="chip origin">${r.generated ? "Generovaná" : "Ručná"}</span>`;
+        return `<div class="rec" role="listitem">${ICON_TRIP}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+          + `<span class="what">${esc(route)}<small>${esc(extra)}${range ? esc(range) : ""}</small>${fuel ? `<small>${fuel}</small>` : ""}</span>`
+          + `<span class="chips">${typeChip}${originChip}</span><span class="num">${esc(formatKmSk(r.distance_km))}</span>`
+          + `<span class="rec-actions"><button class="btn-small" onclick="editTrip(${Number(r.id)})" aria-label="Upraviť jazdu ${esc(formatDateShort(rec.date))}">Upraviť</button>`
+          + `<button class="btn-small btn-danger" onclick="deleteTrip(${Number(r.id)})" aria-label="Zmazať jazdu ${esc(formatDateShort(rec.date))}">Zmazať</button></span></div>`;
+      }
+
+      // Groups by calendar month of the record date; counts are of the records shown.
+      function monthListHtml(data, filter) {
+        const all = mergeMonthRecords(data.trips, data.refuels);
+        const shown = all.filter(rec => recordMatchesFilter(rec, filter));
+        if (!shown.length) {
+          return all.length
+            ? `<div class="empty-box">Filtru zodpovedá 0 záznamov (v mesiaci je ich ${all.length}).</div>`
+            : `<div class="empty-box">V tomto mesiaci zatiaľ nie sú žiadne záznamy. Pridaj jazdu alebo tankovanie, prípadne vygeneruj jazdy.</div>`;
+        }
+        const groups = [];
+        shown.forEach(rec => {
+          const key = rec.date.slice(0, 7);
+          let g = groups[groups.length - 1];
+          if (!g || g.key !== key) { g = { key, items: [] }; groups.push(g); }
+          g.items.push(rec);
+        });
+        return groups.map(g => {
+          const [y, m] = g.key.split("-");
+          const name = MONTH_NAMES[Number(m) - 1] || g.key;
+          return `<div class="group-row"><span>${esc(name.charAt(0).toUpperCase() + name.slice(1))} ${esc(y)}</span><span>${g.items.length} ${recordsWord(g.items.length)}</span></div>`
+            + `<div role="list">${g.items.map(recordHtml).join("")}</div>`;
+        }).join("");
+      }
+
+      // "N jázd, M tankovaní, spolu K záznamov": trips and all records are different numbers.
+      function monthCountsText(data, filter) {
+        const trips = data.trips.length, refuels = data.refuels.length;
+        const shown = mergeMonthRecords(data.trips, data.refuels).filter(rec => recordMatchesFilter(rec, filter)).length;
+        const base = `Jázd: ${trips}, tankovaní: ${refuels}, záznamov spolu: ${trips + refuels}`;
+        return shown === trips + refuels ? base : `${base}. Zobrazených: ${shown}.`;
+      }
+
+      function monthStripHtml(report) {
+        if (!report) return "";
+        return `<span>${esc(formatKmSk(report.recorded_service_km))} služobné + ${esc(formatKmSk(report.hidden_private_km))} súkromné = ${esc(formatKmSk(report.total_km))}</span>`
+          + `<a href="#" onclick="openMonthStep(3); return false;">Skontrolovať report</a>`;
+      }
+
+      function renderMonthList() {
+        const filter = month_filter.value || "all";
+        if (guideCtx.planId === null) {
+          month_list.innerHTML = `<div class="empty-box">Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.</div>`;
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        if (monthData.planId !== guideCtx.planId || (monthData.loading && !monthData.report && !monthData.error)) {
+          month_list.innerHTML = `<div class="empty-box">Záznamy sa načítavajú…</div>`;
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        if (monthData.error) {
+          month_list.innerHTML = `<div class="empty-box state-error" role="alert">${esc(monthData.error)}<br><button type="button" class="btn-small" onclick="refreshMonthView()">Skúsiť znova</button></div>`;
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        month_list.innerHTML = monthListHtml(monthData, filter);
+        month_counts.textContent = monthCountsText(monthData, filter);
+        month_strip.innerHTML = monthStripHtml(monthData.report);
+      }
+
+      function closeExportMenu() {
+        export_menu.removeAttribute("open");
+      }
+
+      // Forms of the old page stay in the page (same ids, same functions); these open them in a dialog.
+      let activeModalId = null;
+      let modalOpener = null;
+
+      function modalFocusable(id) {
+        return Array.from(document.getElementById(id).querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
+          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+      }
+
+      function openModalById(id, focusId = null) {
+        modalOpener = document.activeElement;
+        activeModalId = id;
+        document.getElementById(id).classList.add("open");
+        const target = (focusId && document.getElementById(focusId)) || modalFocusable(id)[0];
+        if (target) target.focus();
+      }
+
+      function closeModalById(id) {
+        document.getElementById(id).classList.remove("open");
+        const msg = document.getElementById(`${id}_msg`);
+        if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
+        if (activeModalId === id) activeModalId = null;
+        if (modalOpener && typeof modalOpener.focus === "function") modalOpener.focus();
+        modalOpener = null;
+      }
+
+      function modalKeydown(event) {
+        if (!activeModalId) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (activeModalId === "edit_modal") closeFormModal(); else closeModalById(activeModalId);
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const items = modalFocusable(activeModalId);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      document.addEventListener("keydown", modalKeydown);
+
+      function needPlanForAction() {
+        if (guideCtx.planId !== null) return false;
+        announce("Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.", true);
+        return true;
+      }
+
+      function openAddTrip() {
+        if (needPlanForAction()) return;
+        t_mid.value = String(guideCtx.planId);
+        onTripPlanChange();
+        openModalById("modal_trip", "t_date");
+      }
+
+      function openAddRefuel() {
+        if (needPlanForAction()) return;
+        if (guideCtx.vehicleId !== null) r_vehicle.value = String(guideCtx.vehicleId);
+        openModalById("modal_refuel", "r_date");
+      }
+
+      // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
+      function announce(text, isError = false) {
+        const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
+        if (!target) return;
+        target.textContent = text;
+        target.classList.toggle("error", isError || /^Chyba \d+/.test(text));
+      }
+
+      function plainMessage(data) {
+        const text = prettyLog(data);
+        const t = text.trim();
+        return t.startsWith("{") || t.startsWith("[") ? "Hotovo." : text;
       }
 
       // ===== Mesačný sprievodca: pracovný kontext (vozidlo + rok + mesiac -> jeden plán) =====
@@ -936,6 +1232,7 @@
 
       // The plan form always starts from the context (vehicle, year, month); the existing prefills then fill the rest.
       function startNewPlanFromContext() {
+        openModalById("modal_plan", "m_base");
         if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
         if (guideCtx.year !== null) m_year.value = String(guideCtx.year);
         if (guideCtx.month !== null) m_month.value = String(guideCtx.month);
@@ -945,8 +1242,6 @@
         m_base.value = "";
         m_end.value = "";
         handleMonthPlanVehicleChange();
-        m_base.focus();
-        m_base.scrollIntoView({ block: "center" });
       }
 
       function applyTheme(theme) {
@@ -1008,6 +1303,7 @@
 
       function show(data) {
         out.textContent = prettyLog(data);
+        announce(plainMessage(data));
       }
 
       function flashSaved(message) {
@@ -1208,13 +1504,21 @@
         editModalTitle.textContent = title;
         editModalBody.innerHTML = html;
         modalSubmitHandler = onSubmit;
+        editModal_msg.textContent = "";
+        modalOpener = document.activeElement;
+        activeModalId = "edit_modal";
         editModal.classList.add("open");
+        const first = modalFocusable("edit_modal").find(el => el.id !== "edit_modal_close");
+        if (first) first.focus();
       }
 
       function closeFormModal() {
         editModal.classList.remove("open");
         editModalBody.innerHTML = "";
         modalSubmitHandler = null;
+        if (activeModalId === "edit_modal") activeModalId = null;
+        if (modalOpener && typeof modalOpener.focus === "function") modalOpener.focus();
+        modalOpener = null;
       }
 
       async function submitFormModal() {
@@ -1908,6 +2212,7 @@
           syncGenerateOptionsFromPlan();
           applyTripStartPrefill();
           focusContextOnPlan(result);
+          closeModalById("modal_plan");
         } catch (e) { show(e.message); }
       }
 
@@ -1975,7 +2280,7 @@
         const planId = Number(t_mid.value || x_mid.value || 0);
         const customerId = Number(t_customer.value || 0);
         const date = t_date.value;
-        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).some(t =>
+        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).concat(typeof monthData !== "undefined" ? monthData.trips : []).some(t =>
           t.month_plan_id === planId && t.customer_id === customerId && isoDatePart(t.trip_date) === date));
         t_dup_warn.textContent = duplicate ? "Pre tento deň a zákazníka už jazda existuje. Ak je to zámer, jazdu aj tak ulož." : "";
       }
@@ -1999,6 +2304,7 @@
           flashSaved("Tankovanie bolo uložené.");
           if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
           await loadRefuelsByMonth();
+          closeModalById("modal_refuel");
         } catch (e) { show(e.message); }
       }
 
@@ -2167,7 +2473,7 @@
       }
 
       async function editTrip(id) {
-        const row = tripsCache.find(r => r.id === id);
+        const row = tripsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.trips : []).find(r => r.id === id);
         const rowPlan = allPlansCache.find(p => p.id === row.month_plan_id);
         const tripCustomers = customersForVehicle(rowPlan ? rowPlan.vehicle_id : null);
         openFormModal("Upraviť jazdu", `
@@ -2217,7 +2523,7 @@
       }
 
       async function editRefuel(id) {
-        const row = refuelsCache.find(r => r.id === id);
+        const row = refuelsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.refuels : []).find(r => r.id === id);
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
           <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>

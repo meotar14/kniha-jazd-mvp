@@ -264,3 +264,116 @@ def test_a_failed_load_says_so_instead_of_showing_old_numbers():
       console.log(JSON.stringify({ err: monthData.error, report: monthData.report }));
     """)
     assert "nepodarilo načítať" in out["err"] and out["report"] is None
+
+
+# ---- G4: merged chronological list, counts, actions, messages ----
+
+TRIPS = [
+    {"id": 1, "trip_date": "2026-11-03", "start_address": "A", "end_address": "B", "distance_km": 96.0, "generated": False, "is_private": False, "customer_name": "Alfa", "note": None, "fuel_estimate": None},
+    {"id": 2, "trip_date": "2026-11-10", "start_address": "A", "end_address": "C", "distance_km": 182.0, "generated": True, "is_private": False, "customer_name": None, "note": None},
+    {"id": 3, "trip_date": "2026-11-15", "start_address": "", "end_address": "", "distance_km": 24.0, "generated": True, "is_private": True},
+]
+REFUELS = [
+    {"id": 1, "refuel_date": "2026-11-03", "liters": 42.0, "total_price_eur": 64.5, "location_city": "Testov", "is_foreign": False, "odometer_km": None},
+    {"id": 2, "refuel_date": "2026-11-20", "liters": 38.5, "total_price_eur": None, "location_city": "", "is_foreign": True, "odometer_km": 48400},
+]
+LIST_FUNCS = ["escapeAttr", "esc", "formatDateSk", "formatSkNumber", "formatFuelEstimate", "formatNumberSk", "formatKmSk", "formatDateShort", "recordsWord",
+              "mergeMonthRecords", "recordMatchesFilter", "recordHtml", "monthListHtml", "monthCountsText", "monthStripHtml"]
+LIST_STUBS = f"""
+const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
+const ICON_TRIP = "<svg-trip/>", ICON_FUEL = "<svg-fuel/>";
+const data = {{ trips: {json.dumps(TRIPS)}, refuels: {json.dumps(REFUELS)} }};
+"""
+
+
+def _list(scenario):
+    return run_node(LIST_STUBS, LIST_FUNCS, scenario)
+
+
+def test_trips_and_refuels_merge_chronologically_with_a_trip_before_a_refuel_on_the_same_day():
+    out = _list("console.log(JSON.stringify(mergeMonthRecords(data.trips, data.refuels).map(r => r.kind + r.row.id)));")
+    assert out == ["trip1", "refuel1", "trip2", "trip3", "refuel2"]
+
+
+def test_filters_select_the_right_kinds():
+    out = _list("""
+      const all = mergeMonthRecords(data.trips, data.refuels);
+      const n = f => all.filter(r => recordMatchesFilter(r, f)).length;
+      console.log(JSON.stringify({ all: n("all"), trips: n("trips"), manual: n("manual"), generated: n("generated"), priv: n("private"), refuels: n("refuels") }));
+    """)
+    assert out == {"all": 5, "trips": 3, "manual": 1, "generated": 1, "priv": 1, "refuels": 2}   # generated excludes the private generated trip
+
+
+def test_counts_name_trips_and_all_records_separately():
+    out = _list("console.log(JSON.stringify({ all: monthCountsText(data, 'all'), manual: monthCountsText(data, 'manual') }));")
+    assert out["all"] == "Jázd: 3, tankovaní: 2, záznamov spolu: 5"
+    assert out["manual"].endswith("Zobrazených: 1.") and "záznamov spolu: 5" in out["manual"]
+
+
+def test_rows_say_type_origin_unit_and_offer_the_existing_actions():
+    html = _list("console.log(JSON.stringify({ html: monthListHtml(data, 'all') }));")["html"]
+    assert "November 2026" in html and "5 záznamov" in html
+    assert "3. 11. 2026" in html and "A – B" in html and "96 km" in html
+    assert 'chip service">Služobná' in html and 'chip private">Súkromná' in html and 'chip origin">Generovaná' in html and 'chip origin">Ručná' in html
+    assert "Súkromná jazda" in html                                  # a private trip never shows addresses
+    assert "42 l" in html and "64,5 €" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price
+    for handler in ("editTrip(1)", "deleteTrip(1)", "editRefuel(2)", "deleteRefuel(2)"):
+        assert handler in html
+
+
+def test_empty_and_filtered_to_nothing_lists_explain_themselves():
+    out = _list("""
+      console.log(JSON.stringify({ empty: monthListHtml({ trips: [], refuels: [] }, 'all'), none: monthListHtml({ trips: data.trips.slice(0, 1), refuels: [] }, 'refuels') }));
+    """)
+    assert "zatiaľ nie sú žiadne záznamy" in out["empty"] and "0 záznamov" in out["none"]
+
+
+def test_strip_shows_the_report_totals_not_a_sum_of_the_shown_rows():
+    out = _list("""
+      console.log(JSON.stringify(monthStripHtml({ recorded_service_km: 1116, hidden_private_km: 124, total_km: 1240 })));
+    """)
+    assert "1 116 km služobné + 124 km súkromné = 1 240 km" in out and "Skontrolovať report" in out
+
+
+def test_edit_dialogs_find_rows_that_only_the_month_view_has():
+    stubs = """
+let captured = null;
+function openFormModal(title, html, onSubmit) { captured = title; }
+const tripsCache = [], refuelsCache = [], allPlansCache = [];
+const monthData = { trips: [{ id: 5, month_plan_id: 1, trip_date: "2026-03-02" }], refuels: [{ id: 6, month_plan_id: 1, refuel_date: "2026-03-03" }] };
+function customersForVehicle() { return []; }
+function escapeAttr(v) { return String(v ?? ""); }
+function isoDatePart(v) { return String(v ?? ""); }
+"""
+    out = run_node(stubs, ["editTrip", "editRefuel"], "await editTrip(5); const a = captured; await editRefuel(6); console.log(JSON.stringify([a, captured]));")
+    assert out == ["Upraviť jazdu", "Upraviť tankovanie"]
+
+
+def test_a_message_goes_into_the_open_dialog_else_the_status_line_and_errors_are_marked():
+    stubs = """
+const action_status = { textContent: "", classList: { on: false, toggle(c, v) { this.on = v; } } };
+const modal_trip_msg = { textContent: "", classList: { on: false, toggle(c, v) { this.on = v; } } };
+let activeModalId = null;
+const document = { getElementById(id) { return id === "modal_trip_msg" ? modal_trip_msg : null; } };
+function prettyLog(d) { return typeof d === "string" ? d : JSON.stringify(d); }
+"""
+    out = run_node(stubs, ["announce", "plainMessage"], """
+      announce("Jazda bola uložená.");
+      const page = { text: action_status.textContent, err: action_status.classList.on };
+      activeModalId = "modal_trip";
+      announce("Chyba 400: zlé", false);
+      const dialog = { text: modal_trip_msg.textContent, err: modal_trip_msg.classList.on, pageUntouched: action_status.textContent };
+      console.log(JSON.stringify({ page, dialog, raw: plainMessage({ a: 1 }) }));
+    """)
+    assert out["page"] == {"text": "Jazda bola uložená.", "err": False}
+    assert out["dialog"] == {"text": "Chyba 400: zlé", "err": True, "pageUntouched": "Jazda bola uložená."}
+    assert out["raw"] == "Hotovo."
+
+
+def test_trip_form_stays_one_form_with_its_old_ids_inside_a_dialog():
+    from ui_helpers import INDEX_HTML
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    start = html.index('id="modal_trip"'); end = html.index('id="modal_refuel"')
+    for field in ("t_mid", "t_customer", "t_date", "t_date_to", "t_dist", "t_roundtrip", "t_start", "t_end", "t_estimate", "t_note", "t_dup_warn", "t_save"):
+        assert f'id="{field}"' in html[start:end], field
+    assert 'id="r_vehicle"' in html[end:html.index('id="modal_plan"')] and 'id="m_vid"' in html[html.index('id="modal_plan"'):]
