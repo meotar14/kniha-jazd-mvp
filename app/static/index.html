@@ -1759,8 +1759,13 @@
         monthPlanBaseTouched = false;
       }
 
+      // The option follows the plan only when the plan changes: a tick the user made for the same plan is never overwritten by a refresh.
+      let generateOptionsPlan = null;
       function syncGenerateOptionsFromPlan() {
-        const selectedPlan = allPlansCache.find(p => p.id === Number(x_mid.value || 0));
+        const id = Number(x_mid.value || 0);
+        if (id === generateOptionsPlan) return;
+        generateOptionsPlan = id;
+        const selectedPlan = allPlansCache.find(p => p.id === id);
         x_private_km.checked = Boolean(selectedPlan && selectedPlan.private_km_enabled);
       }
 
@@ -2586,6 +2591,7 @@
               private_km_ratio_percent: 10.0,
             }));
             closeFormModal();
+            generateOptionsPlan = null;   // the plan's own setting may have changed: let the option read it again
             await loadMonthPlans();
             await loadTripsFiltered();
           } catch (e) { show(e.message); }
