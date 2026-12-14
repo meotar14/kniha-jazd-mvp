@@ -709,10 +709,13 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             )
             row = None if replace_existing else query.first()
             if not row:
-                if replace_existing and customer_unmapped:
-                    # same rule as merge mode: keep the stored link when the file's customer cannot be mapped
+                if replace_existing:
+                    # every incoming trip consumes one stored counterpart of its identity, so the queue stays aligned;
+                    # the stored link is used only when the file's customer cannot be mapped (same rule as merge mode)
                     links = stored_customer_links.get(_trip_identity(plan_id, t, trip_date, trip_end_date))
-                    customer_id = links.pop(0) if links else None
+                    stored_link = links.pop(0) if links else None
+                    if customer_unmapped:
+                        customer_id = stored_link
                 row = models.Trip(
                     month_plan_id=plan_id,
                     trip_date=trip_date,

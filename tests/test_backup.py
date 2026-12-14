@@ -447,3 +447,24 @@ def test_6e_replace_selected_skipped_customer_changes_nothing_and_keeps_the_cust
     assert r.json()["mode"] == "replace_selected" and r.json()["skipped_dependents"]["customers"] == 1, r.json()
     assert _customer_rows(db) == before
     assert table_counts(db)["customers"] == count_before == 4
+
+
+# ---- release 2, correction round 1 ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("file_order", ["mappable_first", "unmappable_first"])
+def test_cr1_b1_identical_stored_trips_each_consume_their_own_link(client, seed, db, file_order):
+    a, b, c = seed["customer_ids"][0], seed["customer_ids"][1], seed["customer_ids"][2]
+    for cust in (a, b):
+        r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-02", "customer_id": cust, "start_address": "Test Start", "end_address": "Test End", "distance_km": 5.0, "note": "same"})
+        assert r.status_code == 200, r.text
+    payload = _export(client, ["trips"])
+    payload["customers"] = [x for x in _export(client, ["customers"])["customers"] if x["id"] == c]
+    t1, t2 = payload["trips"][0], payload["trips"][1]
+    t1["customer_id"] = c       # mappable
+    t2["customer_id"] = 99999   # unmappable
+    payload["trips"] = [t1, t2] if file_order == "mappable_first" else [t2, t1]
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["customers", "trips"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    got = [t.customer_id for t in db.query(models.Trip).filter(models.Trip.note == "same").order_by(models.Trip.id)]
+    assert got == ([c, b] if file_order == "mappable_first" else [a, c]), got
