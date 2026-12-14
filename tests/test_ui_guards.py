@@ -204,3 +204,31 @@ def test_markup_has_no_fixed_default_year():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert not re.search(r'id="(holiday_year|m_year)"[^>]*value="2026"', html)
 
+
+# ---- the forms are cleared after a successful save only ----
+
+@needs_node
+def test_customer_form_is_cleared_after_success_and_kept_after_failure():
+    out = _g("""
+      c_active_gen.checked = true; customer_catalog_vehicle.value = "3";
+      const snap = () => [c_name.value, c_addr.value, c_dist.value, c_active_gen.checked, customer_catalog_vehicle.value];
+      failNext = true; await createCustomer(); const failed = snap();
+      await createCustomer(); const ok = snap();
+      console.log(JSON.stringify({ failed, ok }));
+    """)
+    assert out["failed"] == ["Alpha", "Street 1", "5", True, "3"]
+    assert out["ok"] == ["", "", "", True, "3"]
+
+
+@needs_node
+def test_refuel_form_is_cleared_after_success_and_kept_after_failure():
+    out = _g("""
+      r_foreign.checked = true;
+      const snap = () => [r_liters.value, r_price.value, r_city.value, r_odo.value, r_foreign.checked, r_vehicle.value, r_date.value];
+      r_odo.value = "48350";
+      failNext = true; await createRefuel(); const failed = snap();
+      await createRefuel(); const ok = snap();
+      console.log(JSON.stringify({ failed, ok }));
+    """)
+    assert out["failed"] == ["40", "60", "X", "48350", True, "1", "2026-03-09"]
+    assert out["ok"] == ["", "", "", "", False, "1", "2026-03-09"]
