@@ -10,11 +10,11 @@ pytestmark = needs_node
 
 # entity key, bulk function, cache variable, endpoint, noun in the confirm text
 CASES = [
-    ("vehicles", "bulkDeleteVehicles", "vehiclesCache", "/vehicles/bulk-delete", "áut"),
-    ("drivers", "bulkDeleteDrivers", "driversCache", "/drivers/bulk-delete", "vodičov"),
-    ("customers", "bulkDeleteCustomers", "customersCache", "/customers/bulk-delete", "zákazníkov"),
-    ("plans", "bulkDeletePlans", "plansCache", "/month-plans/bulk-delete", "plánov"),
-    ("refuels", "bulkDeleteRefuels", "refuelsCache", "/refuels/bulk-delete", "tankovaní"),
+    ("vehicles", "bulkDeleteVehicles", "vehiclesCache", "/vehicles/bulk-delete", "vybrané autá"),
+    ("drivers", "bulkDeleteDrivers", "driversCache", "/drivers/bulk-delete", "vybraných vodičov"),
+    ("customers", "bulkDeleteCustomers", "customersCache", "/customers/bulk-delete", "vybraných zákazníkov"),
+    ("plans", "bulkDeletePlans", "plansCache", "/month-plans/bulk-delete", "vybrané plány"),
+    ("refuels", "bulkDeleteRefuels", "refuelsCache", "/refuels/bulk-delete", "vybrané tankovania"),
 ]
 
 STUBS = """
@@ -50,7 +50,7 @@ def test_item12_only_visible_rows_are_sent_and_the_confirm_text_says_how_many(ca
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[3]], out
     assert out["posts"][0]["path"] == endpoint
-    assert out["confirms"] == [f"Zmazať 1 vybraných {noun}? (2 vybraných {noun} mimo aktuálneho zoznamu sa nezmaže.)"], out
+    assert out["confirms"] == [f"Zmazať {noun} (počet: 1)? (Mimo aktuálneho zoznamu sa nezmaže: 2.)"], out
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c[0] for c in CASES])
@@ -66,7 +66,7 @@ def test_item12_nothing_hidden_means_plain_confirm_text(case):
         """,
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[1, 2]], out
-    assert out["confirms"] == [f"Zmazať 2 vybraných {noun}?"], out
+    assert out["confirms"] == [f"Zmazať {noun} (počet: 2)?"], out
     assert out["left"] == []
 
 
