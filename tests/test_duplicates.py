@@ -68,8 +68,8 @@ def test_duplicate_month_plan_is_409(client, seed):
 def test_duplicates_are_409_even_without_unique_constraints(client_no_uniques):
     """Explicit lookup must fire on its own, not only through IntegrityError."""
     client, factory = client_no_uniques
-    d = client.post("/drivers", json={"full_name": "D", "license_number": "TEST-LIC-001"})
-    v = client.post("/vehicles", json={"plate_number": "TEST-001", "model": "M", "expected_consumption_l_per_100km": 5.0, "tank_capacity_l": 40.0})
+    d = client.post("/drivers", json={"full_name": "Test Dd", "license_number": "TEST-LIC-001"})
+    v = client.post("/vehicles", json={"plate_number": "TEST-001", "model": "Test M", "expected_consumption_l_per_100km": 5.0, "tank_capacity_l": 40.0})
     assert d.status_code == 200 and v.status_code == 200
     mp = {"vehicle_id": v.json()["id"], "driver_id": d.json()["id"], "year": 2026, "month": 3, "base_address": "Test Base Street 1", "start_odometer_km": 1, "end_odometer_km": 2}
     assert client.post("/month-plans", json=mp).status_code == 200
