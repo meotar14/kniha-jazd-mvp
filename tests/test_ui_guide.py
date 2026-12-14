@@ -446,7 +446,7 @@ t_roundtrip t_save t_start trip_column_select trip_filter_driver trip_filter_mod
 trips_fuel_summary trips_table v_cons v_custom_catalog v_default_driver v_model v_plate v_tank vehicles_consumption_table vehicles_table x_mid x_private_km""".split()
 NEW_PAGE_IDS = """ctx_vehicle ctx_month ctx_year ctx_plan ctx_plan_wrap ctx_state ctx_prev ctx_next summary_body summary_generate generate_btn generate_msg month_filter
 month_counts month_list month_strip export_menu action_status today_line plan_detail edit_plan_btn report_detail stepper step-1 step-2 step-3 step-4
-modal_trip modal_refuel modal_plan modal_trip_msg modal_refuel_msg modal_plan_msg edit_modal_msg edit_modal_close tab-mesiac tab-jazdy tab-evidencia tab-nastavenia""".split()
+modal_trip modal_refuel modal_plan modal_trip_msg modal_refuel_msg modal_plan_msg edit_modal_msg edit_modal_close tab-mesiac tab-jazdy tab-evidencia tab-nastavenia jazdy_add_trip_btn jazdy_add_refuel_btn jazdy_columns jazdy_bulk""".split()
 
 
 def test_every_id_of_the_old_page_and_every_new_id_exists_once():

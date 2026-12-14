@@ -153,6 +153,9 @@
       .list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
       .list-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
       .list-actions > button { width: auto; margin: 0; }
+      .group-menu { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+      .group-menu > summary { cursor: pointer; padding: 9px 14px; font-weight: 700; }
+      .group-menu > .toolbar { padding: 0 12px 12px; }
       .menu { position: relative; }
       .menu summary { list-style: none; cursor: pointer; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 14px; font-weight: 700; background: var(--card); }
       .menu summary::-webkit-details-marker { display: none; }
@@ -416,7 +419,13 @@
       <section id="tab-jazdy" class="tab-panel">
         <div class="grid">
           <div class="card" style="grid-column:1 / -1;">
-            <h2>Zoznam jázd a tankovaní</h2>
+            <div class="list-head">
+              <h2 style="margin:0;">Zoznam jázd a tankovaní</h2>
+              <div class="list-actions">
+                <button type="button" id="jazdy_add_trip_btn" class="btn-primary" onclick="openAddTrip()">+ Pridať jazdu</button>
+                <button type="button" id="jazdy_add_refuel_btn" onclick="openAddRefuel()">Tankovanie</button>
+              </div>
+            </div>
             <div class="toolbar">
               <select id="trip_filter_plan">
                 <option value="">Všetky plány</option>
@@ -435,18 +444,24 @@
               <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd CSV</button>
               <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd Excel</button>
             </div>
-            <div class="toolbar">
-              <select id="trip_column_select"></select>
-              <button onclick="moveTripColumn(-1)">Posun stĺpec vľavo</button>
-              <button onclick="moveTripColumn(1)">Posun stĺpec vpravo</button>
-              <button onclick="toggleTripColumnVisibility()">Skryť/Zobraziť stĺpec</button>
-            </div>
-            <div class="toolbar">
-              <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
-              <select id="list_mid_refuels"></select>
-              <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
-              <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
-            </div>
+            <details class="group-menu" id="jazdy_columns">
+              <summary>Stĺpce</summary>
+              <div class="toolbar">
+                <select id="trip_column_select"></select>
+                <button onclick="moveTripColumn(-1)">Posun stĺpec vľavo</button>
+                <button onclick="moveTripColumn(1)">Posun stĺpec vpravo</button>
+                <button onclick="toggleTripColumnVisibility()">Skryť/Zobraziť stĺpec</button>
+              </div>
+            </details>
+            <details class="group-menu" id="jazdy_bulk">
+              <summary>Hromadné akcie</summary>
+              <div class="toolbar">
+                <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
+                <select id="list_mid_refuels"></select>
+                <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
+                <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
+              </div>
+            </details>
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>

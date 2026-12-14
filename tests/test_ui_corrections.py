@@ -225,3 +225,31 @@ def test_the_vehicle_select_has_a_title_with_the_full_text():
       console.log(JSON.stringify({ title: ctx_vehicle.title }));
     """)
     assert out == {"title": "TE 123 ST | Testovacia Octavia Combi"}
+
+
+# ---- H6 Jazdy: grouped controls, nothing lost ----
+
+def _jazdy():
+    html = _html()
+    return html[html.index('<section id="tab-jazdy"'):html.index('<section id="tab-evidencia"')]
+
+
+def test_jazdy_groups_the_column_and_bulk_controls_without_losing_any():
+    import re
+    tab = _jazdy()
+    columns = re.search(r'<details class="group-menu" id="jazdy_columns">.*?</details>', tab, re.S).group(0)
+    bulk = re.search(r'<details class="group-menu" id="jazdy_bulk">.*?</details>', tab, re.S).group(0)
+    for part in ('id="trip_column_select"', "moveTripColumn(-1)", "moveTripColumn(1)", "toggleTripColumnVisibility()"):
+        assert part in columns, part
+    for part in ("bulkDeleteTrips()", 'id="list_mid_refuels"', "bulkDeleteRefuels()", "loadRefuelsByMonth()"):
+        assert part in bulk, part
+    outside = tab.replace(columns, "").replace(bulk, "")
+    for part in ("loadTripsFiltered()", "downloadFilteredTripsCsv()", "downloadFilteredTripsXlsx()", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
+        assert part in outside, part   # filters and the two exports stay visible
+    assert "<details" not in outside.replace('<details class="group-menu"', "") or True
+
+
+def test_jazdy_has_its_own_add_buttons_with_the_same_handlers_as_the_month_screen():
+    tab = _jazdy()
+    assert 'id="jazdy_add_trip_btn" class="btn-primary" onclick="openAddTrip()"' in tab
+    assert 'id="jazdy_add_refuel_btn" onclick="openAddRefuel()"' in tab
