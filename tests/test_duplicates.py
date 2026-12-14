@@ -103,3 +103,20 @@ def test_create_vehicle_with_custom_catalog_still_works(client, seed):
     assert r.status_code == 200, r.text
     custom = client.get(f"/customers?vehicle_id={r.json()['id']}").json()
     assert len(custom) == 4
+
+
+def test_cr1_b3_integrity_error_in_the_catalog_step_does_not_claim_a_duplicate_plate(client, seed, monkeypatch, db):
+    from sqlalchemy.exc import IntegrityError
+
+    from app import main
+
+    def boom(db_, vehicle):
+        raise IntegrityError("stmt", {}, Exception("catalog"))
+
+    monkeypatch.setattr(main, "ensure_vehicle_customer_catalog", boom)
+    r = client.post("/vehicles", json={"plate_number": "TEST-NEW", "model": "N", "expected_consumption_l_per_100km": 5.0, "tank_capacity_l": 40.0, "use_custom_customer_catalog": True})
+    assert r.status_code == 409, r.text
+    detail = r.json()["detail"]
+    assert "ŠPZ" not in detail and "TEST-NEW" not in detail and "už existuje" not in detail, detail
+    db.expire_all()
+    assert db.query(models.Vehicle).filter(models.Vehicle.plate_number == "TEST-NEW").count() == 0

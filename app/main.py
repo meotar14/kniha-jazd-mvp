@@ -1413,11 +1413,15 @@ def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)
     db.add(vehicle)
     try:
         db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
+    try:
         ensure_vehicle_customer_catalog(db, vehicle)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise duplicate from exc
+        raise HTTPException(status_code=409, detail="Vozidlo sa nepodarilo uložiť, koliduje s existujúcimi údajmi") from exc
     db.refresh(vehicle)
     return {"id": vehicle.id, "plate_number": vehicle.plate_number}
 
