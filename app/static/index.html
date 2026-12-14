@@ -1110,10 +1110,9 @@
         return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : String(value ?? "");
       }
 
+      // Only 1 and 2 to 4 themselves are special; 0, 5+, 11 to 14 and 21, 22, 24 ... take the genitive plural.
       function tripsWord(n) {
-        const m100 = n % 100, m10 = n % 10;
-        if (n === 1) return "jazda";
-        return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? "jazdy" : "jázd";
+        return n === 1 ? "jazda" : (n >= 2 && n <= 4) ? "jazdy" : "jázd";
       }
 
       function recordsWord(n) {
@@ -1602,11 +1601,8 @@
         applyTheme(stored || "light");
       }
 
-      // Label of the field an error belongs to: the first text in `loc` after the source ("body", "query", "path").
-      // An unknown field never shows its English identifier.
-      function fieldLabelSk(loc) {
-        // Slovak labels of the request fields (the labels of the forms).
-        const FIELD_LABELS_SK = {
+      // Slovak labels of the request fields (the labels of the forms), for the 422 messages of the server.
+      const FIELD_LABELS_SK = {
         plate_number: "ŠPZ", model: "Model", expected_consumption_l_per_100km: "Spotreba (l/100\u00a0km)", tank_capacity_l: "Objem nádrže (l)",
         default_driver_id: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník", full_name: "Meno", license_number: "Číslo vodičského preukazu",
         name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
@@ -1615,13 +1611,17 @@
         private_km_ratio_percent: "Podiel súkromných km (%)", private_km_enabled: "Súkromné km", month_plan_id: "Mesačný plán",
         refuel_date: "Dátum", liters: "Litre", odometer_km: "Tachometer", total_price_eur: "Cena tankovania (€)", location_city: "Mesto tankovania",
         is_foreign: "Tankovanie v zahraničí", trip_date: "Dátum", trip_end_date: "Dátum do", customer_id: "Zákazník",
-        start_address: "Štartová adresa", end_address: "Cieľová adresa", distance_km: "Vzdialenosť (km)", note: "Poznámka",
+        start_address: "Štartová adresa", end_address: "Cieľová adresa", distance_km: "Vzdialenosť (km)", note: "Účel cesty / poznámka",
         company_name: "Názov spoločnosti", company_ico: "IČO", company_logo_url: "URL loga spoločnosti", company_base_address: "Adresa sídla / základne",
         ids: "Výber", file: "Súbor", sections: "Sekcie",
       };
+
+      // Label of the field an error belongs to: the first text in `loc` after the source ("body", "query", "path").
+      // "" when `loc` names no field (["body"], ["body", 0]); an unknown field never shows its English identifier.
+      function fieldLabelSk(loc) {
         const parts = Array.isArray(loc) ? loc.slice(1).filter(x => typeof x === "string") : [];
-        const key = parts.length ? parts[0] : "";
-        return Object.prototype.hasOwnProperty.call(FIELD_LABELS_SK, key) ? FIELD_LABELS_SK[key] : "Pole formulára";
+        if (!parts.length) return "";
+        return Object.prototype.hasOwnProperty.call(FIELD_LABELS_SK, parts[0]) ? FIELD_LABELS_SK[parts[0]] : "Pole formulára";
       }
 
       // One Slovak sentence per error of the default FastAPI list-shaped `detail` ("Štartová adresa: hodnota musí mať aspoň 3 znaky.").
@@ -1629,32 +1629,39 @@
         return detail.map(item => {
           if (!item || typeof item !== "object") return String(item);
           const msg = typeof item.msg === "string" && item.msg ? item.msg : "Neplatná hodnota.";
-          return `${fieldLabelSk(item.loc)}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`;
+          const label = fieldLabelSk(item.loc);
+          return label ? `${label}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}` : msg;
         }).join(" ");
       }
 
-      // Error text of the upload calls (logo, customer CSV, backup) that do not go through callApi.
-      function uploadErrorText(status, payload) {
+      // The body of a response: parsed JSON, otherwise the text itself (a proxy error page is not JSON).
+      async function readApiPayload(res) {
+        const text = await res.text();
+        try { return JSON.parse(text); } catch (_) { return text; }
+      }
+
+      // Error text of a failed call, one rule for callApi and the uploads: "Chyba <status>: <text>".
+      // string detail as is; non-empty list -> one Slovak sentence per error; empty list or object -> JSON;
+      // a body that is not JSON: short plain text as is, anything else (HTML of a proxy) a Slovak sentence.
+      function apiErrorText(status, payload) {
         if (payload && typeof payload === "object" && payload.detail) {
-          return `Chyba ${status}: ${Array.isArray(payload.detail) ? validationDetailText(payload.detail) : payload.detail}`;
+          const d = payload.detail;
+          const text = typeof d === "string" ? d : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
+          return `Chyba ${status}: ${text}`;
         }
-        return JSON.stringify(payload);
+        if (typeof payload === "string") {
+          const t = payload.trim();
+          return `Chyba ${status}: ${t && t.length <= 120 && !t.startsWith("<") ? t : "Server vrátil neočakávanú odpoveď."}`;
+        }
+        return `Chyba ${status}: ${JSON.stringify(payload)}`;
       }
 
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
         const res = await fetch(path, cfg);
-        const text = await res.text();
-        let payload = text;
-        try { payload = JSON.parse(text); } catch (_) {}
-        if (!res.ok) {
-          if (payload && typeof payload === "object" && payload.detail) {
-            const detail = typeof payload.detail === "string" ? payload.detail : Array.isArray(payload.detail) ? validationDetailText(payload.detail) : JSON.stringify(payload.detail);
-            throw new Error(`Chyba ${res.status}: ${detail}`);
-          }
-          throw new Error(`Chyba ${res.status}: ${typeof payload === "string" ? payload : JSON.stringify(payload)}`);
-        }
+        const payload = await readApiPayload(res);
+        if (!res.ok) throw new Error(apiErrorText(res.status, payload));
         return payload;
       }
 
@@ -2128,8 +2135,8 @@
           const form = new FormData();
           form.append("file", fileInput.files[0]);
           const res = await fetch("/settings/logo", { method: "POST", body: form });
-          const payload = await res.json();
-          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
+          const payload = await readApiPayload(res);
+          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
           settingsCache = payload;
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
@@ -2162,8 +2169,8 @@
           form.append("replace_existing", backup_replace.checked ? "true" : "false");
           sections.forEach(section => form.append("sections", section));
           const res = await fetch("/backup/import", { method: "POST", body: form });
-          const payload = await res.json();
-          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
+          const payload = await readApiPayload(res);
+          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
           show(payload);
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
@@ -2197,8 +2204,8 @@
           if (import_addr_col.value) form.append("address_column", import_addr_col.value);
           if (import_dist_col.value) form.append("distance_column", import_dist_col.value);
           const res = await fetch("/customers/import-csv", { method: "POST", body: form });
-          const payload = await res.json();
-          if (!res.ok) throw new Error(uploadErrorText(res.status, payload));
+          const payload = await readApiPayload(res);
+          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
           show(payload);
           await loadCustomers();
         } catch (e) { showError(e); }

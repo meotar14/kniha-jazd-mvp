@@ -607,7 +607,7 @@ def test_exports_follow_the_context_plan_after_a_switch_and_never_open_without_a
 def test_trips_word_declines_jazda_jazdy_jazd():
     out = run_node("", ["tripsWord"], "console.log(JSON.stringify([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 24, 25, 100, 112].map(n => `${n} ${tripsWord(n)}`)));")
     assert out == ["0 jázd", "1 jazda", "2 jazdy", "4 jazdy", "5 jázd", "11 jázd", "12 jázd", "14 jázd",
-                   "21 jázd", "22 jazdy", "24 jazdy", "25 jázd", "100 jázd", "112 jázd"]
+                   "21 jázd", "22 jázd", "24 jázd", "25 jázd", "100 jázd", "112 jázd"]
 
 
 @needs_node

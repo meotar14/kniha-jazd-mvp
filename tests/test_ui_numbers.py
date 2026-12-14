@@ -50,3 +50,30 @@ def test_display_strings_keep_a_number_and_its_unit_together():
 def test_km_and_refuel_row_use_no_break_spaces():
     out = run_node("", ["formatNumberSk", "formatKmSk"], "console.log(JSON.stringify([formatKmSk(96.5), formatKmSk(1240)]))")
     assert out == ["96,5 km", "1 240 km"]
+
+
+@needs_node
+def test_page_plural_helpers_follow_the_slovak_rule_for_compound_numerals():
+    """1 -> singular, 2 to 4 -> few, everything else (0, 5+, 11 to 14, 21, 22, 24, 101 ...) -> genitive plural."""
+    out = run_node(
+        "",
+        ["tripsWord", "recordsWord"],
+        """
+        const ns = [0, 1, 2, 3, 4, 5, 11, 12, 14, 21, 22, 24, 25, 32, 101, 102];
+        console.log(JSON.stringify({ trips: ns.map(tripsWord), records: ns.map(recordsWord) }));
+        """,
+    )
+    ns = [0, 1, 2, 3, 4, 5, 11, 12, 14, 21, 22, 24, 25, 32, 101, 102]
+    pick = lambda n, one, few, many: one if n == 1 else few if 2 <= n <= 4 else many
+    assert out["trips"] == [pick(n, "jazda", "jazdy", "jázd") for n in ns]
+    assert out["records"] == [pick(n, "záznam", "záznamy", "záznamov") for n in ns]
+
+
+@needs_node
+def test_generation_sentence_for_22_trips_says_jazd():
+    out = run_node(
+        "",
+        ["formatNumberSk", "tripsWord", "prettyLog"],
+        """console.log(JSON.stringify(prettyLog({ generated_trips: 22, generated_km: 600, recorded_service_km: 100, hidden_private_km: 10, total_km_including_private: 700, target_km: 700 })));""",
+    )
+    assert out.startswith("Generovanie hotové: 22 jázd, ")

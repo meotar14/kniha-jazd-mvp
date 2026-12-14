@@ -173,8 +173,8 @@ def test_cr1_b2_a_difference_of_0_2_km_does_not_warn_but_1_0_km_does(client, see
     assert "Spolu km" not in warning  # 600.2 vs 600: inside the generator's own tolerance
     r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-04", "start_address": "Test Start", "end_address": "Test End", "distance_km": 0.8})
     warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
-    assert "Spolu km" in warning and "viac o 1 km" in warning, warning
-    assert "plán na mesiac: 600 km" in warning, warning  # Slovak text with diacritics
+    assert "Spolu km" in warning and "viac o 1\u00a0km" in warning, warning
+    assert "plán na mesiac: 600\u00a0km" in warning, warning  # Slovak text with diacritics
     from app.main import _num_sk
 
     assert [_num_sk(612.4), _num_sk(700.0), _num_sk(0.25)] == ["612,4", "700", "0,25"]

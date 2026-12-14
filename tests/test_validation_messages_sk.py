@@ -9,7 +9,7 @@ CASES = [
     ("missing", "post", "/drivers", {}, "missing", ["body", "full_name"], "Hodnota je povinná."),
     ("string_too_short", "post", "/drivers", {"full_name": "a", "license_number": "AB-1"}, "string_too_short", ["body", "full_name"], "Hodnota musí mať aspoň 2 znaky."),
     ("string_too_short_one", "post", "/holidays", {"holiday_date": "2026-01-01", "name": ""}, "string_too_short", ["body", "name"], "Hodnota musí mať aspoň 1 znak."),
-    ("string_too_long", "post", "/vehicles", {"plate_number": "X" * 33, "model": "m", "expected_consumption_l_per_100km": 5, "tank_capacity_l": 40}, "string_too_long", ["body", "plate_number"], "Hodnota môže mať najviac 32 znaky."),
+    ("string_too_long", "post", "/vehicles", {"plate_number": "X" * 33, "model": "m", "expected_consumption_l_per_100km": 5, "tank_capacity_l": 40}, "string_too_long", ["body", "plate_number"], "Hodnota môže mať najviac 32 znakov."),
     ("greater_than", "post", "/vehicles", {"plate_number": "AB-1", "model": "m", "expected_consumption_l_per_100km": 0, "tank_capacity_l": 40}, "greater_than", ["body", "expected_consumption_l_per_100km"], "Hodnota musí byť väčšia ako 0."),
     ("greater_than_equal", "post", "/month-plans", {"vehicle_id": 1, "driver_id": 1, "year": 2026, "month": 3, "base_address": "Adresa 1", "start_odometer_km": -1}, "greater_than_equal", ["body", "start_odometer_km"], "Hodnota musí byť aspoň 0."),
     ("less_than_equal", "post", "/month-plans", {"vehicle_id": 1, "driver_id": 1, "year": 2026, "month": 13, "base_address": "Adresa 1"}, "less_than_equal", ["body", "month"], "Hodnota môže byť najviac 12."),
@@ -20,7 +20,7 @@ CASES = [
     ("float_type", "post", "/customers", {"name": "N", "address": "Adresa 1", "distance_from_base_km": None}, "float_type", ["body", "distance_from_base_km"], "Zadaj číslo."),
     ("int_type", "post", "/vehicles/bulk-delete", {"ids": [None]}, "int_type", ["body", "ids", 0], "Zadaj celé číslo."),
     ("bool_parsing", "post", "/vehicles", {"plate_number": "AB-1", "model": "m", "expected_consumption_l_per_100km": 5, "tank_capacity_l": 40, "use_custom_customer_catalog": "možno"}, "bool_parsing", ["body", "use_custom_customer_catalog"], "Zadaj áno alebo nie."),
-    ("date_parsing", "post", "/holidays", {"holiday_date": "nie je dátum", "name": "Sviatok"}, "date_from_datetime_parsing", ["body", "holiday_date"], "Zadaj platný dátum."),
+    ("date_from_datetime_parsing", "post", "/holidays", {"holiday_date": "nie je dátum", "name": "Sviatok"}, "date_from_datetime_parsing", ["body", "holiday_date"], "Zadaj platný dátum."),
     ("string_type", "post", "/drivers", {"full_name": 5, "license_number": "AB-1"}, "string_type", ["body", "full_name"], "Zadaj text."),
     ("too_short", "post", "/vehicles/bulk-delete", {"ids": []}, "too_short", ["body", "ids"], "Zoznam musí mať aspoň 1 položku."),
     ("list_type", "post", "/vehicles/bulk-delete", {"ids": "x"}, "list_type", ["body", "ids"], "Zadaj zoznam."),
@@ -33,8 +33,6 @@ CASES = [
 def _request(client, method, url, body):
     if method == "get":
         return client.get(url)
-    if isinstance(body, str):
-        return client.post(url, json=body)
     return client.post(url, json=body)
 
 
@@ -78,22 +76,58 @@ def test_no_english_validation_text_reaches_the_user(client, seed):
 
 
 def test_slovak_plural_forms_of_characters_and_items():
+    """Only 1, 2, 3, 4 themselves take a special form; 11 to 14, 21, 22, 24, 32, 101 ... take the genitive plural."""
     from app.main import _plural_sk, _translate_validation_error
 
     word = lambda n: _plural_sk(n, "znak", "znaky", "znakov")
-    assert [word(n) for n in (0, 1, 2, 3, 4, 5, 11, 12, 14, 15, 21, 22, 24, 25, 100, 101, 102)] == [
-        "znakov", "znak", "znaky", "znaky", "znaky", "znakov", "znakov", "znakov", "znakov", "znakov", "znakov", "znaky", "znaky", "znakov", "znakov", "znakov", "znaky"]
+    expected = {0: "znakov", 1: "znak", 2: "znaky", 3: "znaky", 4: "znaky", 5: "znakov", 11: "znakov", 12: "znakov", 14: "znakov",
+                15: "znakov", 21: "znakov", 22: "znakov", 24: "znakov", 25: "znakov", 32: "znakov", 64: "znakov", 100: "znakov", 101: "znakov", 102: "znakov"}
+    assert {n: word(n) for n in expected} == expected
     short = lambda n: _translate_validation_error({"type": "string_too_short", "ctx": {"min_length": n}, "msg": "x"})
     assert short(1) == "Hodnota musí mať aspoň 1 znak."
     assert short(3) == "Hodnota musí mať aspoň 3 znaky."
     assert short(5) == "Hodnota musí mať aspoň 5 znakov."
-    assert short(22) == "Hodnota musí mať aspoň 22 znaky."
+    assert short(21) == "Hodnota musí mať aspoň 21 znakov."
+    assert short(22) == "Hodnota musí mať aspoň 22 znakov."
     long_ = lambda n: _translate_validation_error({"type": "string_too_long", "ctx": {"max_length": n}, "msg": "x"})
     assert long_(256) == "Hodnota môže mať najviac 256 znakov."
+    assert long_(64) == "Hodnota môže mať najviac 64 znakov."
     assert long_(1) == "Hodnota môže mať najviac 1 znak."
     items = lambda n: _translate_validation_error({"type": "too_short", "ctx": {"min_length": n, "field_type": "List", "actual_length": 0}, "msg": "x"})
-    assert [items(n) for n in (1, 2, 5)] == [
-        "Zoznam musí mať aspoň 1 položku.", "Zoznam musí mať aspoň 2 položky.", "Zoznam musí mať aspoň 5 položiek."]
+    assert [items(n) for n in (1, 2, 5, 22)] == [
+        "Zoznam musí mať aspoň 1 položku.", "Zoznam musí mať aspoň 2 položky.", "Zoznam musí mať aspoň 5 položiek.", "Zoznam musí mať aspoň 22 položiek."]
+
+
+def test_real_limits_of_the_schemas_read_correctly(client, seed):
+    r = client.post("/vehicles", json={"plate_number": "X" * 33, "model": "m", "expected_consumption_l_per_100km": 5, "tank_capacity_l": 40})
+    assert r.json()["detail"][0]["msg"] == "Hodnota môže mať najviac 32 znakov."
+    r = client.post("/drivers", json={"full_name": "Meno Priezvisko", "license_number": "L" * 65})
+    assert r.json()["detail"][0]["msg"] == "Hodnota môže mať najviac 64 znakov."
+
+
+def test_a_broken_error_never_turns_a_422_into_a_500():
+    from app.main import _translate_validation_error
+
+    for bad in (
+        {"type": "greater_than", "ctx": {"gt": "abc"}, "msg": "x"},
+        {"type": "string_too_short", "ctx": {"min_length": "many"}, "msg": "x"},
+        {"type": "string_too_long", "ctx": None, "msg": "x"},
+        {"type": "too_short", "ctx": {"min_length": None}, "msg": "x"},
+        {"type": "less_than_equal", "ctx": {"le": object()}, "msg": "x"},
+        {"type": "literal_error", "ctx": None, "msg": "x"},
+        {"msg": "no type at all"},
+    ):
+        assert _translate_validation_error(bad) == "Neplatná hodnota."
+
+
+def test_the_handler_survives_a_translation_failure(client, seed, monkeypatch):
+    import app.main as main
+
+    monkeypatch.setattr(main, "_plural_sk", lambda *a, **k: 1 / 0)
+    r = client.post("/drivers", json={"full_name": "a", "license_number": "AB-1"})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["msg"] == "Neplatná hodnota."
+    assert r.json()["detail"][0]["loc"] == ["body", "full_name"]
 
 
 def test_limits_use_a_decimal_comma():
@@ -111,12 +145,11 @@ def test_unknown_types_fall_back_to_a_generic_slovak_text():
     assert _translate_validation_error({"type": "string_pattern_mismatch", "ctx": {"pattern": "x"}, "msg": "English"}) == "Neplatná hodnota."
 
 
-def test_value_error_prefix_is_stripped_and_slovak_text_is_kept():
+def test_types_without_a_route_and_validator_errors_use_the_generic_text():
     from app.main import _translate_validation_error
 
-    assert _translate_validation_error({"type": "value_error", "msg": "Value error, Dátum do nesmie byť skôr ako dátum jazdy"}) == "Dátum do nesmie byť skôr ako dátum jazdy"
-    assert _translate_validation_error({"type": "value_error", "msg": "Value error, end must be after start"}) == "Neplatná hodnota."
-    assert _translate_validation_error({"type": "assertion_error", "msg": "Assertion failed, nope"}) == "Neplatná hodnota."
+    for kind in ("value_error", "assertion_error", "too_long", "less_than", "date_from_datetime_inexact", "dict_type", "model_type"):
+        assert _translate_validation_error({"type": kind, "ctx": {"lt": 1, "max_length": 2}, "msg": "Value error, Dátum do nesmie byť skôr"}) == "Neplatná hodnota."
 
 
 def test_http_exceptions_of_the_app_are_unchanged(client, seed):
@@ -128,6 +161,8 @@ def test_http_exceptions_of_the_app_are_unchanged(client, seed):
 
 # ---- the page ----
 
+PAGE_FUNCS = ["FIELD_LABELS_SK", "fieldLabelSk", "validationDetailText", "apiErrorText", "readApiPayload", "callApi"]
+
 STUB_FETCH = """
 let reply;
 const fetch = async () => ({ ok: false, status: 422, text: async () => JSON.stringify(reply) });
@@ -138,7 +173,7 @@ const fetch = async () => ({ ok: false, status: 422, text: async () => JSON.stri
 def test_page_composes_one_slovak_sentence_per_error_for_a_list_detail():
     out = run_node(
         STUB_FETCH,
-        ["fieldLabelSk", "validationDetailText", "callApi"],
+        PAGE_FUNCS,
         """
         reply = { detail: [
           { type: "string_too_short", loc: ["body", "start_address"], msg: "Hodnota musí mať aspoň 3 znaky.", input: "ab", ctx: { min_length: 3 }, url: "u" },
@@ -162,7 +197,7 @@ def test_page_composes_one_slovak_sentence_per_error_for_a_list_detail():
 def test_page_never_shows_a_bare_english_identifier_for_an_unknown_field():
     out = run_node(
         STUB_FETCH,
-        ["fieldLabelSk", "validationDetailText", "callApi"],
+        PAGE_FUNCS,
         """
         reply = { detail: [ { type: "missing", loc: ["body", "some_new_field"], msg: "Hodnota je povinná." } ] };
         let message = "";
@@ -178,7 +213,7 @@ def test_page_never_shows_a_bare_english_identifier_for_an_unknown_field():
 def test_page_keeps_string_details_and_the_error_prefix():
     out = run_node(
         STUB_FETCH,
-        ["fieldLabelSk", "validationDetailText", "callApi"],
+        PAGE_FUNCS,
         """
         reply = { detail: "Vozidlo sa nenašlo" };
         let message = "";
@@ -187,3 +222,74 @@ def test_page_keeps_string_details_and_the_error_prefix():
         """,
     )
     assert out["message"] == "Chyba 422: Vozidlo sa nenašlo"
+
+
+@needs_node
+def test_page_sentence_has_no_field_prefix_when_loc_names_no_field_and_note_has_its_form_label():
+    out = run_node(
+        STUB_FETCH,
+        PAGE_FUNCS,
+        """
+        const run = async (detail) => { reply = { detail }; try { await callApi("/x", "POST", { a: 1 }); } catch (e) { return e.message; } };
+        console.log(JSON.stringify([
+          await run([{ type: "json_invalid", loc: ["body"], msg: "Údaje nie sú platný JSON." }]),
+          await run([{ type: "int_type", loc: ["body", 0], msg: "Zadaj celé číslo." }]),
+          await run([{ type: "string_too_long", loc: ["body", "note"], msg: "Hodnota môže mať najviac 256 znakov." }]),
+          await run([]),
+          await run({ code: 7 }),
+        ]));
+        """,
+    )
+    assert out == [
+        "Chyba 422: Údaje nie sú platný JSON.",
+        "Chyba 422: Zadaj celé číslo.",
+        "Chyba 422: Účel cesty / poznámka: hodnota môže mať najviac 256 znakov.",
+        "Chyba 422: []",
+        'Chyba 422: {"code":7}',
+    ]
+
+
+UPLOAD_STUBS = """
+let shown = null, failed = null;
+const fileInput = { files: [{ name: "logo.png" }] };
+const document = { getElementById: () => fileInput };
+class FormData { append() {} }
+const showError = (e) => { failed = String((e && e.message) || e); };
+const show = () => {}; const applySettingsToHeader = () => {};
+const s_company_logo = { value: "" }; let settingsCache = null;
+let fetchReply;
+const fetch = async () => fetchReply;
+"""
+
+
+@needs_node
+def test_upload_with_a_non_json_error_body_gives_a_slovak_error_not_a_syntax_error():
+    out = run_node(
+        UPLOAD_STUBS,
+        PAGE_FUNCS + ["uploadLogo"],
+        """
+        const results = [];
+        for (const [status, body] of [[413, "<html><body><h1>413 Request Entity Too Large</h1></body></html>"], [502, ""], [400, "Too big"],
+                                      [400, JSON.stringify({ detail: "Súbor s logom je prázdny" })],
+                                      [422, JSON.stringify({ detail: [{ type: "missing", loc: ["body", "file"], msg: "Hodnota je povinná." }] })]]) {
+          fetchReply = { ok: false, status, text: async () => body, json: async () => JSON.parse(body) };
+          failed = null;
+          await uploadLogo();
+          results.push(failed);
+        }
+        console.log(JSON.stringify(results));
+        """,
+    )
+    assert out == [
+        "Chyba 413: Server vrátil neočakávanú odpoveď.",
+        "Chyba 502: Server vrátil neočakávanú odpoveď.",
+        "Chyba 400: Too big",
+        "Chyba 400: Súbor s logom je prázdny",
+        "Chyba 422: Súbor: hodnota je povinná.",
+    ]
+
+
+def test_no_page_call_reads_a_response_with_res_json_before_checking_it():
+    from ui_helpers import inline_script
+
+    assert "res.json()" not in inline_script()

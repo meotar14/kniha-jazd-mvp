@@ -33,6 +33,24 @@ def extract_function(source: str, name: str) -> str | None:
     raise ValueError(f"unbalanced braces in {name}")
 
 
+def extract_const(source: str, name: str) -> str | None:
+    """A top-level `const NAME = {...};` block of the page (object literal, brace matching)."""
+    match = re.search(rf"^[ \t]*const\s+{re.escape(name)}\s*=\s*\{{", source, re.M)
+    if not match:
+        return None
+    start = match.end() - 1
+    depth = 0
+    for pos in range(start, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                end = source.index(";", pos)
+                return source[match.start() : end + 1]
+    raise ValueError(f"unbalanced braces in {name}")
+
+
 def inline_script() -> str:
     html = INDEX_HTML.read_text(encoding="utf-8")
     scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
@@ -45,7 +63,7 @@ def run_node(stubs: str, function_names: list[str], scenario: str):
     script = inline_script()
     parts = [stubs]
     for name in function_names:
-        code = extract_function(script, name)
+        code = extract_function(script, name) or extract_const(script, name)
         if not code:
             raise AssertionError(f"function {name} not found in the inline script of index.html")
         parts.append(code)
