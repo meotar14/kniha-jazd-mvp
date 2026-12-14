@@ -377,3 +377,55 @@ def test_trip_form_stays_one_form_with_its_old_ids_inside_a_dialog():
     for field in ("t_mid", "t_customer", "t_date", "t_date_to", "t_dist", "t_roundtrip", "t_start", "t_end", "t_estimate", "t_note", "t_dup_warn", "t_save"):
         assert f'id="{field}"' in html[start:end], field
     assert 'id="r_vehicle"' in html[end:html.index('id="modal_plan"')] and 'id="m_vid"' in html[html.index('id="modal_plan"'):]
+
+
+# ---- G5: steps over the existing views, and generation only by the explicit button ----
+
+def test_generation_is_reachable_only_from_the_explicit_generate_button():
+    import re
+    from ui_helpers import INDEX_HTML, extract_function, inline_script
+    script = inline_script()
+    for name in ("openMonthStep", "openTab", "openEvidence", "syncGuideContext", "onContextChange", "onContextPlanChange", "shiftContextMonth",
+                 "focusContextOnPlan", "openPlanInMonth", "refreshMonthView", "renderMonthView", "renderSummary", "renderStepViews", "scheduleMonthRefresh",
+                 "loadReport", "loadMonthPlans", "loadTripsFiltered", "loadRefuelsByMonth", "bootstrap", "openAddTrip", "openAddRefuel", "startNewPlanFromContext"):
+        code = extract_function(script, name)
+        assert code, name
+        assert "generate" not in code.replace("syncGenerateOptionsFromPlan", "").replace("generateButtonLabel", "").replace("summary_generate", "").replace("generate_btn", ""), name
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    callers = re.findall(r"[^\n]*generateMonth\(\)[^\n]*", html)
+    assert len(callers) == 2 and any('id="generate_btn"' in c for c in callers)   # the button and the function itself
+
+
+def test_steps_only_switch_views_and_never_call_the_api():
+    out = run_node("""
+const views = ["step-1", "step-2", "step-3", "step-4"].map(id => ({ id, on: id === "step-2", classList: { toggle(c, v) { this.owner.on = v; } } }));
+views.forEach(v => { v.classList.owner = v; });
+const buttons = [1, 2, 3, 4].map(n => ({ n, on: n === 2, attr: n === 2, getAttribute() { return String(this.n); }, classList: { toggle(c, v) { this.owner.on = v; } }, setAttribute() { this.attr = true; }, removeAttribute() { this.attr = false; } }));
+buttons.forEach(b => { b.classList.owner = b; });
+const document = { querySelectorAll(sel) { return sel === ".step-view" ? views : buttons; } };
+let tabs = [], apiCalls = 0;
+function openTab(t) { tabs.push(t); }
+async function callApi() { apiCalls += 1; }
+""", ["openMonthStep"], """
+      openMonthStep(3);
+      const a = views.filter(v => v.on).map(v => v.id), b = buttons.filter(x => x.on).map(x => x.n);
+      openMonthStep(1);                                    // any step is reachable from any step, in any order
+      openMonthStep(4);
+      console.log(JSON.stringify({ a, b, last: views.filter(v => v.on).map(v => v.id), tabs, apiCalls }));
+    """)
+    assert out["a"] == ["step-3"] and out["b"] == [3] and out["last"] == ["step-4"] and out["apiCalls"] == 0
+
+
+def test_report_view_lists_every_report_figure_and_never_hides_the_unknown_end():
+    funcs = ["escapeAttr", "esc", "formatNumberSk", "formatKmSk", "summaryModel", "diffRowHtml", "reportDetailHtml"]
+    report = {"target_km": 1280, "total_km": 1240.0, "recorded_service_km": 1116.0, "hidden_private_km": 124.0, "service_target_km": 1152.0,
+              "refueled_l": 80.5, "estimated_fuel_l": 76.8, "fuel_difference_l": 3.7, "average_consumption_l_per_100km": 6.49, "trips_count": 24}
+    out = run_node("", funcs, f"""
+      const plan = {json.dumps(PLAN)}, report = {json.dumps(report)};
+      console.log(JSON.stringify({{ known: reportDetailHtml(summaryModel(plan, report), report),
+        unknown: reportDetailHtml(summaryModel({{ ...plan, end_odometer_km: plan.start_odometer_km }}, {{ ...report, target_km: 0 }}), {{ ...report, target_km: 0 }}) }}));
+    """)
+    known = out["known"]
+    for text in ("1 280 km", "1 240 km", "1 116 km", "124 km", "80,5 l", "76,8 l", "3,7 l", "6,49 l/100 km", "Chýbajúci nájazd"):
+        assert text in known, text
+    assert "nezadaný koncový stav" in out["unknown"] and "zatiaľ nie je zadaný" in out["unknown"] and "Chýbajúci" not in out["unknown"]

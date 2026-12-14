@@ -187,6 +187,17 @@
         .rec .chips, .rec .rec-actions { grid-column: 2 / -1; }
         .rec .date { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
       }
+      .stepper { display: flex; align-items: center; gap: 0; margin: 0 0 18px; }
+      .stepper button { width: auto; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-weight: 400; flex: 0 0 auto; }
+      .stepper button + button::before { content: ""; display: block; width: clamp(16px, 8vw, 150px); height: 1px; background: var(--line); margin-right: 14px; }
+      .stepper button:not(:first-child) { flex: 1 1 auto; justify-content: center; }
+      .stepper .step-no { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--muted); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); background: var(--card); flex: 0 0 auto; }
+      .stepper button.active .step-no { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 800; }
+      .stepper button.active .step-label { font-weight: 800; }
+      .step-view { display: none; } .step-view.active { display: block; }
+      .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+      .export-grid p { margin: 0; }
+      @media (max-width: 700px) { .stepper .step-label { display: none; } .stepper button.active .step-label { display: inline; } .stepper button + button::before { width: 10px; margin-right: 6px; } }
       .month-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 16px; align-items: start; }
       .summary-col, .month-main { min-width: 0; }
       .summary h3 { margin: 0; font-size: 1.35rem; }
@@ -273,6 +284,12 @@
           <p class="today" id="today_line"></p>
         </div>
         <div id="ctx_state" class="ctx-state" role="status" aria-live="polite"></div>
+        <nav class="stepper" id="stepper" aria-label="Kroky mesiaca">
+          <button type="button" data-step="1" onclick="openMonthStep(1)"><span class="step-no">1</span><span class="step-label">Plán</span></button>
+          <button type="button" data-step="2" class="active" aria-current="step" onclick="openMonthStep(2)"><span class="step-no">2</span><span class="step-label">Jazdy a tankovania</span></button>
+          <button type="button" data-step="3" onclick="openMonthStep(3)"><span class="step-no">3</span><span class="step-label">Kontrola</span></button>
+          <button type="button" data-step="4" onclick="openMonthStep(4)"><span class="step-no">4</span><span class="step-label">Export</span></button>
+        </nav>
         <div class="month-layout">
         <aside class="summary-col" aria-label="Súhrn plánu">
           <div class="card summary">
@@ -286,7 +303,7 @@
           <p class="summary-link"><a href="#" onclick="openMonthStep(1); return false;">Zobraziť všetky mesačné plány</a></p>
         </aside>
         <div class="month-main">
-        <div class="card list-card" id="step-2">
+        <div class="step-view active" id="step-2"><div class="card list-card">
           <div class="list-head">
             <h3>Jazdy a tankovania</h3>
             <div class="list-actions">
@@ -317,18 +334,56 @@
           </div>
           <div id="month_list" aria-live="polite"></div>
           <div class="list-strip" id="month_strip"></div>
-        </div>
-        <div class="grid" style="margin-top:14px;">
+        </div></div>
+        <div class="step-view" id="step-1">
+          <div class="card" id="plan_detail_card">
+            <div class="list-head">
+              <h3>Plán</h3>
+              <div class="list-actions">
+                <button type="button" id="edit_plan_btn" onclick="editContextPlan()">Upraviť plán</button>
+                <button type="button" class="btn-primary" onclick="startNewPlanFromContext()">Nový plán</button>
+              </div>
+            </div>
+            <div id="plan_detail"></div>
+          </div>
+          <div class="grid" style="margin-top:14px;">
           <div class="card">
-            <h2>Generovanie a report</h2>
-            <div hidden><label for="x_mid">Mesačný plán (podľa vozidla a obdobia hore)</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select></div>
-            <button onclick="loadReport()">Načítaj report</button>
-            <button onclick="downloadTripsCsv()">Export jázd pre plán CSV</button>
-            <button onclick="downloadTripsXlsx()">Export jázd pre plán Excel</button>
-            <button onclick="downloadMonthPlanFullXlsx()">Export mesačného plánu (jazdy+tankovania)</button>
-            <button onclick="downloadReportCsv()">Export reportu CSV</button>
+            <h2>Zoznam plánov</h2>
+            <div class="toolbar">
+              <select id="plan_filter_vehicle"></select>
+              <select id="plan_filter_driver"></select>
+              <input id="plan_filter_year" type="number" placeholder="Rok" />
+              <input id="plan_filter_month" type="number" placeholder="Mesiac (1-12)" />
+              <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
+              <button onclick="loadMonthPlans()">Filtrovať</button>
+            </div>
+            <div class="table-wrap"><table id="plans_table"></table></div>
+          </div>
+          </div>
+        </div>
+        <div class="step-view" id="step-3">
+          <div class="card">
+            <div class="list-head">
+              <h3>Kontrola</h3>
+              <div class="list-actions"><button type="button" onclick="loadReport(); refreshMonthView()">Načítať report znova</button></div>
+            </div>
+            <div id="report_detail"></div>
             <div id="report_metrics" class="muted"></div>
           </div>
+        </div>
+        <div class="step-view" id="step-4">
+          <div class="card">
+            <h3 style="margin:0 0 6px;">Export</h3>
+            <p class="muted">Exporty patria k plánu, ktorý je vybraný hore (vozidlo, mesiac, prípadne vodič).</p>
+            <div class="export-grid">
+              <div><button type="button" onclick="downloadTripsCsv()">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadTripsXlsx()">Jazdy plánu (Excel)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button><p class="muted">Mesačný plán, jazdy aj tankovania.</p></div>
+              <div><button type="button" onclick="downloadReportCsv()">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
+              <div><button type="button" onclick="openTab('jazdy')">Export podľa filtrov…</button><p class="muted">Jazdy podľa filtrov (CSV, Excel) sú v karte Jazdy.</p></div>
+            </div>
+          </div>
+        </div>
         </div>
         </div>
         </div>
@@ -371,18 +426,6 @@
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
-          </div>
-          <div class="card">
-            <h2>Zoznam plánov</h2>
-            <div class="toolbar">
-              <select id="plan_filter_vehicle"></select>
-              <select id="plan_filter_driver"></select>
-              <input id="plan_filter_year" type="number" placeholder="Rok" />
-              <input id="plan_filter_month" type="number" placeholder="Mesiac (1-12)" />
-              <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
-              <button onclick="loadMonthPlans()">Filtrovať</button>
-            </div>
-            <div class="table-wrap"><table id="plans_table"></table></div>
           </div>
         </div>
       </section>
@@ -869,6 +912,7 @@
       function renderMonthView() {
         renderSummary();
         renderMonthList();
+        renderStepViews();
       }
 
       // Debounced: several loaders finish one after another, one refresh follows.
@@ -877,8 +921,53 @@
         monthRefreshTimer = setTimeout(refreshMonthView, 30);
       }
 
+
+      function planDetailHtml(plan, model) {
+        const kv = (label, value) => `<div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+        return `<dl class="kv-group">${kv("Vozidlo", `${plan.vehicle_plate_number} · ${plan.vehicle_model}`)}${kv("Vodič", plan.driver_name)}`
+          + `${kv("Obdobie", `${plan.month_name} ${plan.year}`)}${kv("Základná adresa", plan.base_address || "–")}</dl>`
+          + `<dl class="kv-group">${kv("Začiatočný stav tachometra", formatKmSk(model.start))}${kv("Konečný stav tachometra", model.endKnown ? formatKmSk(model.end) : "nezadaný")}`
+          + `${kv("Súkromné km mimo evidencie", plan.private_km_enabled ? `zapnuté (${formatNumberSk(plan.private_km_ratio_percent, 0)} %)` : "vypnuté")}</dl>`;
+      }
+
+      // The full monthly report (what the old Report tab showed), in plain labels. Figures come from the report endpoint.
+      function reportDetailHtml(model, report) {
+        if (!report) return `<p class="muted">Report sa načítava…</p>`;
+        const kv = (label, value, cls = "") => `<div class="kv ${cls}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+        const avg = report.average_consumption_l_per_100km;
+        return `<dl class="kv-group">${kv("Cieľový nájazd (plán)", model.endKnown ? formatKmSk(report.target_km) : "nezadaný koncový stav")}`
+          + `${kv("Zaznamenaný nájazd spolu (vrátane súkromných)", formatKmSk(report.total_km))}`
+          + `${kv("Služobné km (evidované)", formatKmSk(report.recorded_service_km), "sub")}${kv("Súkromné km", formatKmSk(report.hidden_private_km), "sub")}`
+          + `${kv("Služobný cieľ po odpočte súkromných km", model.endKnown ? formatKmSk(report.service_target_km) : "–")}</dl>`
+          + diffRowHtml(model)
+          + `<dl class="kv-group">${kv("Natankované", `${formatNumberSk(report.refueled_l, 1)} l`)}${kv("Odhad spotreby podľa plánu", model.endKnown ? `${formatNumberSk(report.estimated_fuel_l, 1)} l` : "–")}`
+          + `${kv("Rozdiel natankované a odhad", model.endKnown ? `${formatNumberSk(report.fuel_difference_l, 1)} l` : "–")}`
+          + `${kv("Priemerná spotreba", avg === null || avg === undefined ? "–" : `${formatNumberSk(avg, 2)} l/100 km`)}${kv("Počet jázd", report.trips_count)}</dl>`;
+      }
+
+      function renderStepViews() {
+        const plan = guideCtx.planId === null ? null : allPlansCache.find(p => p.id === guideCtx.planId);
+        const data = monthData.planId === guideCtx.planId ? monthData : { report: null, error: "" };
+        edit_plan_btn.disabled = !plan;
+        plan_detail.innerHTML = plan ? planDetailHtml(plan, summaryModel(plan, data.report)) : `<p class="muted">Pre vybrané vozidlo a mesiac nie je zvolený plán. Vytvor ho tlačidlom Nový plán.</p>`;
+        if (!plan) report_detail.innerHTML = `<p class="muted">Najprv vyber alebo vytvor mesačný plán.</p>`;
+        else if (data.error) report_detail.innerHTML = `<p class="state-error" role="alert">${esc(data.error)}</p>`;
+        else report_detail.innerHTML = reportDetailHtml(summaryModel(plan, data.report), data.report);
+      }
+
+      function editContextPlan() {
+        if (guideCtx.planId !== null) editPlan(guideCtx.planId);
+      }
+
+      // The four steps only switch which existing view is shown: no stored state, no order, no lock.
       function openMonthStep(step) {
-        if (step === 1) openTab("jazdy");
+        document.querySelectorAll(".step-view").forEach(el => el.classList.toggle("active", el.id === `step-${step}`));
+        document.querySelectorAll("#stepper button").forEach(el => {
+          const on = Number(el.getAttribute("data-step")) === step;
+          el.classList.toggle("active", on);
+          if (on) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
+        });
+        openTab("mesiac");
       }
 
       // ===== Mesačný sprievodca: the merged chronological list of trips and refuels (built here, nothing stored) =====
