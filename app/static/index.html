@@ -137,6 +137,18 @@
         border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
       }
       .notice.show { display: block; }
+      .page-title { margin: 0 0 12px; font-size: 1.35rem; }
+      .ctxbar { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(90px, 0.6fr) auto minmax(180px, 1.4fr); gap: 10px; align-items: end; margin-bottom: 10px; }
+      .ctxbar > div[hidden] { display: none; }
+      .ctxbar label { margin-bottom: 4px; }
+      .ctxbar select, .ctxbar input, .ctxbar button { margin-bottom: 0; }
+      .ctx-step { display: flex; gap: 6px; }
+      .ctx-step button { width: 44px; }
+      .ctx-state { margin: 0 0 12px; }
+      .ctx-state:empty { display: none; }
+      .ctx-state .state-box { border: 1px dashed var(--ink); border-radius: 10px; padding: 12px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+      .ctx-state .state-box p { margin: 0; flex: 1 1 260px; }
+      .ctx-state .state-box button { width: auto; margin: 0; }
       .subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
       .subnav button { width: auto; margin: 0; }
       .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -169,6 +181,18 @@
       <div id="save_notice" class="notice" role="status">Uložené.</div>
 
       <section id="tab-mesiac" class="tab-panel active">
+        <h2 class="page-title">Mesačný prehľad</h2>
+        <div class="ctxbar card" id="ctxbar" role="group" aria-label="Vozidlo a obdobie">
+          <div><label for="ctx_vehicle">Vozidlo</label><select id="ctx_vehicle" onchange="onContextChange()"></select></div>
+          <div><label for="ctx_month">Mesiac</label><select id="ctx_month" onchange="onContextChange()"></select></div>
+          <div><label for="ctx_year">Rok</label><input id="ctx_year" type="number" min="2000" max="2100" onchange="onContextChange()" /></div>
+          <div class="ctx-step">
+            <button type="button" id="ctx_prev" aria-label="Predchádzajúci mesiac" title="Predchádzajúci mesiac" onclick="shiftContextMonth(-1)">‹</button>
+            <button type="button" id="ctx_next" aria-label="Nasledujúci mesiac" title="Nasledujúci mesiac" onclick="shiftContextMonth(1)">›</button>
+          </div>
+          <div id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></div>
+        </div>
+        <div id="ctx_state" class="ctx-state" role="status" aria-live="polite"></div>
         <div class="grid">
           <div class="card">
             <h2>Ručná jazda</h2>
@@ -202,7 +226,7 @@
           </div>
           <div class="card">
             <h2>Generovanie a report</h2>
-            <label>Mesačný plán</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select>
+            <div hidden><label for="x_mid">Mesačný plán (podľa vozidla a obdobia hore)</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select></div>
             <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
             <button class="btn-primary" onclick="generateMonth()">Generuj jazdy (preferuj pracovné dni)</button>
             <button onclick="loadReport()">Načítaj report</button>
@@ -577,6 +601,166 @@
         document.querySelector(`.tab-btn[data-tab='${tabName}']`).classList.add("active");
       }
 
+      // ===== Mesačný sprievodca: pracovný kontext (vozidlo + rok + mesiac -> jeden plán) =====
+      // The context is the ONE place that says which plan is meant. The old plan selects (x_mid, t_mid, list_mid_refuels)
+      // are only mirrors of it so the unchanged functions (generate, report, exports, trip form) read the same plan.
+      const MONTH_NAMES = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+      const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
+      let guideSyncing = false;
+
+      // Plans that belong to the context. One match is the plan; several matches are NEVER resolved silently:
+      // the previous choice is kept only if it still matches, otherwise the user has to choose.
+      function resolveContextPlan(plans, ctx) {
+        const matches = (plans || []).filter(p =>
+          Number(p.vehicle_id) === Number(ctx.vehicleId) && Number(p.year) === Number(ctx.year) && Number(p.month) === Number(ctx.month));
+        if (matches.length === 1) return { matches, planId: matches[0].id, state: "ok" };
+        if (matches.length > 1) {
+          const kept = matches.find(p => p.id === ctx.planId);
+          return { matches, planId: kept ? kept.id : null, state: kept ? "ok" : "choose" };
+        }
+        return { matches, planId: null, state: "missing" };
+      }
+
+      // Start context: the stored one if its vehicle still exists, else the latest plan, else the first vehicle and this month.
+      function pickInitialContext(vehicles, plans, stored, today) {
+        const list = vehicles || [];
+        if (!list.length) return null;
+        const valid = stored && list.some(v => Number(v.id) === Number(stored.vehicleId))
+          && Number.isInteger(stored.year) && Number.isInteger(stored.month) && stored.month >= 1 && stored.month <= 12;
+        if (valid) return { vehicleId: Number(stored.vehicleId), year: stored.year, month: stored.month };
+        const latest = (plans || []).filter(p => list.some(v => Number(v.id) === Number(p.vehicle_id)))
+          .sort((a, b) => (Number(b.year) - Number(a.year)) || (Number(b.month) - Number(a.month)) || (Number(b.id) - Number(a.id)))[0];
+        if (latest) return { vehicleId: Number(latest.vehicle_id), year: Number(latest.year), month: Number(latest.month) };
+        return { vehicleId: Number(list[0].id), year: today.getFullYear(), month: today.getMonth() + 1 };
+      }
+
+      function shiftPeriod(year, month, delta) {
+        const index = year * 12 + (month - 1) + delta;
+        return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+      }
+
+      function contextStateHtml(state, hasVehicles, hasDrivers) {
+        const box = (text, buttonLabel, handler) =>
+          `<div class="state-box"><p>${esc(text)}</p><button type="button" class="btn-primary" onclick="${handler}">${esc(buttonLabel)}</button></div>`;
+        if (!hasVehicles) return box("Zatiaľ nie je zadané žiadne auto. Najprv pridaj auto v Evidencii.", "Pridať auto", "goToEvidence('auta')");
+        if (state === "missing" && !hasDrivers) return box("Pre mesačný plán treba aspoň jedného vodiča. Najprv ho pridaj v Evidencii.", "Pridať vodiča", "goToEvidence('vodici')");
+        if (state === "missing") return box("Pre toto vozidlo a mesiac ešte nie je mesačný plán.", "Vytvoriť plán", "startNewPlanFromContext()");
+        if (state === "choose") return `<div class="state-box"><p>Pre toto vozidlo a mesiac je viac plánov. Vyber správny plán (vodiča); nič sa nevyberie samo.</p></div>`;
+        return "";
+      }
+
+      function goToEvidence(section) {
+        openTab("evidencia");
+        openEvidence(section);
+      }
+
+      function readContextControls() {
+        guideCtx.vehicleId = ctx_vehicle.value ? Number(ctx_vehicle.value) : null;
+        guideCtx.month = Number(ctx_month.value) || guideCtx.month;
+        const year = Number(ctx_year.value);
+        if (Number.isInteger(year) && year >= 2000 && year <= 2100) guideCtx.year = year;
+      }
+
+      function onContextChange() {
+        readContextControls();
+        guideCtx.planId = null;
+        syncGuideContext();
+      }
+
+      function onContextPlanChange() {
+        guideCtx.planId = ctx_plan.value ? Number(ctx_plan.value) : null;
+        syncGuideContext();
+      }
+
+      function shiftContextMonth(delta) {
+        readContextControls();
+        if (guideCtx.year === null || guideCtx.month === null) return;
+        const next = shiftPeriod(guideCtx.year, guideCtx.month, delta);
+        guideCtx.year = next.year;
+        guideCtx.month = next.month;
+        guideCtx.planId = null;
+        syncGuideContext();
+      }
+
+      // Jump the context to a plan (after creating it, or from the plans list).
+      function focusContextOnPlan(plan) {
+        guideCtx.vehicleId = Number(plan.vehicle_id);
+        guideCtx.year = Number(plan.year);
+        guideCtx.month = Number(plan.month);
+        guideCtx.planId = Number(plan.id);
+        syncGuideContext();
+      }
+
+      function openPlanInMonth(planId) {
+        const plan = allPlansCache.find(p => p.id === planId);
+        if (!plan) return;
+        focusContextOnPlan(plan);
+        openTab("mesiac");
+      }
+
+      // Writes the context into the controls and the legacy mirrors. Never loads, never generates.
+      function syncGuideContext() {
+        if (guideSyncing) return;
+        guideSyncing = true;
+        try {
+          if (!vehiclesCache.length) {
+            ctx_vehicle.innerHTML = "";
+          } else {
+            ctx_vehicle.innerHTML = vehiclesCache.map(v => `<option value="${esc(v.id)}">${esc(v.plate_number)} | ${esc(v.model)}</option>`).join("");
+          }
+          const stillThere = guideCtx.vehicleId !== null && vehiclesCache.some(v => v.id === guideCtx.vehicleId);
+          if (!stillThere || guideCtx.year === null || guideCtx.month === null) {
+            const start = pickInitialContext(vehiclesCache, allPlansCache,
+              stillThere ? null : storageGetJson("guideContext", null), new Date());
+            if (start) {
+              if (!stillThere) guideCtx.vehicleId = start.vehicleId;
+              if (guideCtx.year === null || guideCtx.month === null || !stillThere) { guideCtx.year = start.year; guideCtx.month = start.month; }
+            } else {
+              guideCtx.vehicleId = null;
+            }
+          }
+          if (!ctx_month.options.length) {
+            ctx_month.innerHTML = MONTH_NAMES.map((name, i) => `<option value="${i + 1}">${esc(name.charAt(0).toUpperCase() + name.slice(1))}</option>`).join("");
+          }
+          ctx_vehicle.value = guideCtx.vehicleId === null ? "" : String(guideCtx.vehicleId);
+          ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
+          ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
+          const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
+          guideCtx.planId = resolved.planId;
+          ctx_plan_wrap.hidden = resolved.matches.length < 2;
+          ctx_plan.innerHTML = resolved.matches.length < 2 ? "" :
+            `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join("");
+          ctx_plan.value = resolved.planId === null ? "" : String(resolved.planId);
+          ctx_state.innerHTML = contextStateHtml(resolved.state, vehiclesCache.length > 0, driversCache.length > 0);
+          const idText = resolved.planId === null ? "" : String(resolved.planId);
+          const before = t_mid.value;
+          x_mid.value = idText;
+          list_mid_refuels.value = idText;
+          t_mid.value = idText;
+          syncGenerateOptionsFromPlan();
+          if (guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
+          guideSyncing = false;
+          if (before !== t_mid.value) onTripPlanChange();   // refills the customers and the start address for the new plan
+        } finally {
+          guideSyncing = false;
+        }
+      }
+
+      // The plan form always starts from the context (vehicle, year, month); the existing prefills then fill the rest.
+      function startNewPlanFromContext() {
+        if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
+        if (guideCtx.year !== null) m_year.value = String(guideCtx.year);
+        if (guideCtx.month !== null) m_month.value = String(guideCtx.month);
+        monthPlanStartTouched = false;
+        monthPlanBaseTouched = false;
+        m_start.value = "";
+        m_base.value = "";
+        m_end.value = "";
+        handleMonthPlanVehicleChange();
+        m_base.focus();
+        m_base.scrollIntoView({ block: "center" });
+      }
+
       function applyTheme(theme) {
         document.body.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
         storageSet("theme", theme === "dark" ? "dark" : "light");
@@ -888,6 +1072,7 @@
         if (customer_filter_vehicle.options.length) customer_filter_vehicle.options[0].textContent = "Globálny číselník";
         syncGenerateOptionsFromPlan();
         handleMonthPlanVehicleChange();
+        syncGuideContext();
       }
 
       function markMonthPlanStartTouched() {
@@ -1373,7 +1558,7 @@
         render("plans_table", tableHtml(
           ["id", "year", "month_name", "vehicle_plate_number", "driver_name", "month_km", "base_address", "start_odometer_km", "end_odometer_km"],
           plansCache,
-          r => `<button class='btn-small' onclick='editPlan(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deletePlan(${Number(r.id)})'>Zmazať</button>`,
+          r => `<button class='btn-small' onclick='openPlanInMonth(${Number(r.id)})'>Otvoriť v Mesiaci</button><button class='btn-small' onclick='editPlan(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deletePlan(${Number(r.id)})'>Zmazať</button>`,
           "plans"
         ));
         syncSelectors();
@@ -1532,6 +1717,7 @@
           list_mid_refuels.value = String(result.id);
           syncGenerateOptionsFromPlan();
           applyTripStartPrefill();
+          focusContextOnPlan(result);
         } catch (e) { show(e.message); }
       }
 
@@ -1740,7 +1926,7 @@
       }
 
       async function editPlan(id) {
-        const row = plansCache.find(r => r.id === id);
+        const row = plansCache.find(r => r.id === id) || allPlansCache.find(r => r.id === id);
         openFormModal("Upraviť mesačný plán", `
           <label>Vozidlo</label>
           <select id="edit_plan_vehicle">${vehiclesCache.map(v => `<option value="${v.id}" ${v.id === row.vehicle_id ? "selected" : ""}>${escapeAttr(v.plate_number)} | ${escapeAttr(v.model)}</option>`).join("")}</select>
