@@ -2,6 +2,17 @@
 
 Tento dokument je stručný návod pre bežného používateľa aplikácie `kniha-jazd-mvp`.
 
+## 0. Ako je aplikácia rozložená
+
+Hore sú štyri položky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo a mesiac s rokom; tým je určený mesačný plán, s ktorým pracuješ. Ak by pre rovnaké vozidlo a mesiac existovalo viac plánov, zobrazí sa výber plánu (vodiča) a nič sa nevyberie samo.
+
+- `Mesiac` je hlavná obrazovka. Vľavo je súhrn plánu (stavy tachometra, cieľový nájazd, zaznamenané km osobitne služobné a súkromné, rozdiel voči plánu, počet jázd a tankovaní), vpravo chronologický zoznam jázd a tankovaní s tlačidlami `Pridať jazdu`, `Tankovanie` a `Export`. Nad nimi sú kroky `1 Plán`, `2 Jazdy a tankovania`, `3 Kontrola`, `4 Export`; každý krok je dostupný priamo a nie je medzi nimi povinné poradie.
+- `Jazdy` je úplná tabuľka jázd a tankovaní so všetkými filtrami, nastavením stĺpcov, výberom riadkov a hromadným mazaním.
+- `Evidencia` obsahuje `Autá` (aj prehľad priemernej spotreby), `Vodiči` a `Zákazníci`.
+- `Nastavenia` obsahujú firemné údaje, import zákazníkov, sviatky a zálohy.
+
+Formuláre pre novú jazdu, tankovanie a plán sa otvoria v okne po stlačení príslušného tlačidla. Generovanie jázd sa spustí len tlačidlom `Generuj jazdy` v súhrne plánu, nikdy samo pri prepnutí mesiaca. Ak koncový stav tachometra nie je zadaný, súhrn to hovorí a rozdiel voči plánu nehodnotí.
+
 ## 1. Prvé Nastavenie
 
 Po prvom spustení otvor záložku `Nastavenia` a vyplň:
@@ -48,7 +59,7 @@ Ak vzdialenosť nevieš, môžeš použiť tlačidlo na dopočítanie z mapy.
 
 ## 3. Mesačný Plán
 
-V záložke `Plány` vytvor mesačný plán:
+Na `Mesiaci` tlačidlom `Vytvoriť plán` (alebo v kroku `1 Plán` tlačidlom `Nový plán`) vytvor mesačný plán; zoznam plánov s filtrami je v kroku `1 Plán`:
 - vozidlo
 - vodič
 - rok a mesiac
@@ -69,7 +80,7 @@ Tento režim znamená:
 
 ## 4. Tankovania
 
-V záložke `Jazdy` môžeš zapisovať tankovania:
+Na `Mesiaci` tlačidlom `Tankovanie` môžeš zapisovať tankovania:
 - vyber auto
 - zadaj dátum
 - litre
@@ -108,14 +119,14 @@ Rýchle zadanie služobnej cesty:
 
 ### Odhad paliva (len informatívny)
 
-V zozname jázd je stĺpec `odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Ak je posledné tankovanie s nezmyselnou cenou (mimo rozumného rozsahu), ďalšie jazdy ukážu `bez ceny`, kým nepribudne nové použiteľné tankovanie (aplikácia zámerne nepoužije staršie tankovanie). Stĺpec môžeš skryť v nastavení stĺpcov.
+V zozname jázd je stĺpec `Odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Ak je posledné tankovanie s nezmyselnou cenou (mimo rozumného rozsahu), ďalšie jazdy ukážu `bez ceny`, kým nepribudne nové použiteľné tankovanie (aplikácia zámerne nepoužije staršie tankovanie). Stĺpec môžeš skryť v nastavení stĺpcov.
 
 ## 6. Generovanie Jázd
 
-V záložke `Report`:
-1. vyber mesačný plán
+Na `Mesiaci` (vľavo v súhrne plánu):
+1. vyber vozidlo a mesiac
 2. podľa potreby zaškrtni 10 % súkromných km mimo evidencie
-3. klikni `Generuj jazdy`
+3. klikni `Generuj jazdy` (pri chýbajúcich km sa tlačidlo volá `Vygenerovať chýbajúcich N km`); report je v kroku `3 Kontrola`, exporty v kroku `4 Export` alebo v ponuke `Export`
 
 Generátor:
 - preferuje pracovné dni
