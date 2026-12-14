@@ -1,6 +1,8 @@
 import csv
 from copy import copy
 import json
+import threading
+import time
 from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -165,13 +167,13 @@ def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 @app.post("/settings/logo")
-async def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(status_code=400, detail="unsupported logo format")
 
-    content = await file.read()
+    content = file.file.read()
     if not content:
         raise HTTPException(status_code=400, detail="empty logo file")
 
@@ -810,40 +812,82 @@ async def import_backup_json(
     }
 
 
+GEOCODE_CACHE_MAX_ENTRIES = 256
+GEOCODE_PAUSE_SECONDS = 1.0  # the public geocoding service allows about one request per second
+_GEOCODE_CACHE: dict[str, tuple[float, float]] = {}
+_GEOCODE_LOCK = threading.Lock()
+
+
+def _geocode_pause() -> None:
+    """Pause between two geocode calls. Module-level so tests replace it. It sleeps a worker thread only:
+    distance_estimate is a plain def and runs in the threadpool, never on the event loop."""
+    time.sleep(GEOCODE_PAUSE_SECONDS)
+
+
+def _geocode_key(address: str) -> str:
+    return " ".join((address or "").split()).casefold()
+
+
+def _http_get_json(url: str, params: dict, what: str):
+    """GET JSON from an external service; failures become an HTTP status with a Slovak message."""
+    try:
+        with httpx.Client(timeout=15) as client:
+            response = client.get(url, params=params, headers={"User-Agent": "kniha-jazd-mvp/0.2.0"})
+            response.raise_for_status()
+            return response.json()
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail=f"Služba na vyhľadanie {what} neodpovedala včas, skúste to neskôr") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} vrátila chybu {exc.response.status_code}") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} nie je dostupná") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} vrátila neplatnú odpoveď") from exc
+
+
 def geocode_address(address: str) -> tuple[float, float]:
-    with httpx.Client(timeout=15) as client:
-        response = client.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={"q": address, "format": "json", "limit": 1},
-            headers={"User-Agent": "kniha-jazd-mvp/0.2.0"},
-        )
-        response.raise_for_status()
-        data = response.json()
-        if not data:
-            raise HTTPException(status_code=404, detail=f"address not found: {address}")
-        return float(data[0]["lat"]), float(data[0]["lon"])
+    key = _geocode_key(address)
+    with _GEOCODE_LOCK:
+        cached = _GEOCODE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    data = _http_get_json("https://nominatim.openstreetmap.org/search", {"q": address, "format": "json", "limit": 1}, "adresy")
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Adresa sa nenašla: {address}")
+    try:
+        result = (float(data[0]["lat"]), float(data[0]["lon"]))
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Služba na vyhľadanie adresy vrátila neplatnú odpoveď") from exc
+    with _GEOCODE_LOCK:
+        while len(_GEOCODE_CACHE) >= GEOCODE_CACHE_MAX_ENTRIES:
+            _GEOCODE_CACHE.pop(next(iter(_GEOCODE_CACHE)))  # oldest first
+        _GEOCODE_CACHE[key] = result
+    return result
 
 
 @app.get("/distance-estimate")
 def distance_estimate(base_address: str, destination_address: str) -> dict:
+    needs_pause = _geocode_key(base_address) not in _GEOCODE_CACHE and _geocode_key(destination_address) not in _GEOCODE_CACHE
     start_lat, start_lon = geocode_address(base_address)
+    if needs_pause:
+        _geocode_pause()
     end_lat, end_lon = geocode_address(destination_address)
-    with httpx.Client(timeout=15) as client:
-        route_response = client.get(
-            f"https://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}",
-            params={"overview": "false"},
-            headers={"User-Agent": "kniha-jazd-mvp/0.2.0"},
-        )
-        route_response.raise_for_status()
-        route_data = route_response.json()
-        routes = route_data.get("routes") or []
-        if not routes:
-            raise HTTPException(status_code=404, detail="route not found")
+    route_data = _http_get_json(
+        f"https://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}",
+        {"overview": "false"},
+        "trasy",
+    )
+    routes = route_data.get("routes") if isinstance(route_data, dict) else None
+    if not routes:
+        raise HTTPException(status_code=404, detail="Trasa sa nenašla")
+    try:
         one_way_km = routes[0]["distance"] / 1000.0
-        return {
-            "one_way_km": round(one_way_km, 1),
-            "roundtrip_km": round(one_way_km * 2, 1),
-        }
+    except (KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=502, detail="Služba na vyhľadanie trasy vrátila neplatnú odpoveď") from exc
+    return {
+        "one_way_km": round(one_way_km, 1),
+        "roundtrip_km": round(one_way_km * 2, 1),
+    }
 
 
 def serialize_vehicle(vehicle: models.Vehicle) -> dict:
@@ -1516,7 +1560,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 @app.post("/customers/import-csv")
-async def import_customers_csv(
+def import_customers_csv(
     file: UploadFile = File(...),
     name_column: str | None = Form(default=None),
     address_column: str | None = Form(default=None),
@@ -1526,7 +1570,7 @@ async def import_customers_csv(
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="only .csv files are supported")
 
-    content = (await file.read()).decode("utf-8-sig")
+    content = file.file.read().decode("utf-8-sig")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
     delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
