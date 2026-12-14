@@ -322,16 +322,6 @@ def test_fix9b_merge_keeps_customer_link_of_existing_trip_when_customers_section
     assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id == seed["customer_ids"][1], "OBSERVED customer link lost"
 
 
-def test_replace_selected_trips_with_unmappable_customer_currently_lose_the_customer_link(client, seed, db):
-    """CURRENT behaviour, documented not endorsed (release 2): replace mode deletes the plan's trips and re-creates
-    them from the file; a trip whose customer cannot be mapped comes back without its customer."""
-    payload = _trip_customer_setup(client, db, seed)
-    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["customers", "trips"]})
-    assert r.status_code == 200, r.text
-    db.expire_all()
-    assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id is None
-
-
 def test_fix9b_trips_and_refuels_with_unmappable_plan_are_counted_as_skipped(client, seed, db):
     _populate(client, seed)
     payload = _export(client, ["trips", "refuels"])
@@ -341,9 +331,9 @@ def test_fix9b_trips_and_refuels_with_unmappable_plan_are_counted_as_skipped(cli
     assert body["skipped_dependents"]["trips"] == len(payload["trips"]) and body["skipped_dependents"]["refuels"] == 1, body
 
 
-def test_full_restore_from_backup_without_holidays_currently_empties_the_holidays_table(client, seed, db):
-    """CURRENT behaviour, documented not endorsed (release 2 decision): the holidays section is exempt from the
-    completeness check, but a full restore deletes all holidays first and the file has none to restore."""
+def test_full_restore_from_backup_without_holidays_keeps_the_existing_holidays(client, seed, db):
+    """Release 2 (flipped, was ..._currently_empties_the_holidays_table): the holidays section is exempt from the
+    completeness check because older backups lack it, so a full restore must not delete holidays the file never mentions."""
     _populate(client, seed)
     db.execute(text("UPDATE vehicles SET default_driver_id = NULL"))
     db.commit()
@@ -352,7 +342,16 @@ def test_full_restore_from_backup_without_holidays_currently_empties_the_holiday
     precondition(table_counts(db)["holidays"] == 15, "holidays not seeded")
     r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
     assert r.status_code == 200 and r.json()["mode"] == "replace_all", r.text
-    assert table_counts(db)["holidays"] == 0
+    assert table_counts(db)["holidays"] == 15
+
+
+def test_full_restore_with_holidays_in_the_file_still_replaces_them(client, seed, db):
+    _populate(client, seed)
+    payload = _export(client)
+    payload["holidays"] = payload["holidays"][:2]
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200, r.text
+    assert table_counts(db)["holidays"] == 2
 
 
 def test_b3_full_restore_on_the_same_database_with_a_default_driver_set(client, seed, db):
@@ -366,3 +365,85 @@ def test_b3_full_restore_on_the_same_database_with_a_default_driver_set(client, 
     db.expire_all()
     assert db.query(models.Vehicle).one().default_driver_id == seed["driver_id"]
     assert _export(client) == payload
+
+
+# ---- release 2, item 6: settings guard, counts, replace-selected links -------------------------------------------
+
+@pytest.mark.parametrize("empty", [None, {}])
+def test_6a_merge_with_null_or_empty_settings_keeps_the_stored_settings(client, seed, db, empty):
+    payload = _export(client, ["settings", "vehicles"])
+    payload["settings"] = empty
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["settings", "vehicles"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    row = db.query(models.AppSettings).one()
+    assert (row.company_name, row.company_ico, row.company_base_address) == ("Test Company", "00000000", "Test Base Street 1, Testville")
+    assert "settings" in r.json()["sections_skipped"] and "settings" not in r.json()["sections_applied"], r.json()
+
+
+@pytest.mark.parametrize("empty", [None, {}])
+def test_6a_full_restore_with_null_or_empty_settings_keeps_the_stored_settings(client, seed, db, empty):
+    _populate(client, seed)
+    payload = _export(client)
+    payload["settings"] = empty
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200 and r.json()["mode"] == "replace_all", r.text
+    db.expire_all()
+    row = db.query(models.AppSettings).one()
+    assert (row.company_name, row.company_ico, row.company_base_address) == ("Test Company", "00000000", "Test Base Street 1, Testville")
+
+
+def test_6a_non_empty_settings_are_still_applied_in_full_restore(client, seed, db):
+    payload = _export(client)
+    payload["settings"]["company_name"] = "Test Company Two"
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.query(models.AppSettings).one().company_name == "Test Company Two"
+
+
+def test_6c_counts_do_not_include_customers_skipped_as_dependents(client, seed, db):
+    payload = _unmappable_payload(client, None)  # one of the four customers references an unknown vehicle
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["customers"]})
+    body = r.json()
+    assert body["skipped_dependents"]["customers"] == 1, body
+    assert body["customers"] == 3, body
+
+
+def test_6c_counts_do_not_include_month_plans_skipped_as_dependents(client, seed, db):
+    payload = _export(client, ["month_plans"])
+    payload["month_plans"][0]["vehicle_id"] = 777
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["month_plans"]})
+    body = r.json()
+    assert body["skipped_dependents"]["month_plans"] == 1, body
+    assert body["month_plans"] == 0, body
+
+
+def test_6d_replace_selected_trip_with_unmappable_customer_keeps_the_stored_customer_link(client, seed, db):
+    """Release 2 (flipped, was ..._currently_lose_the_customer_link): same rule as merge mode."""
+    payload = _trip_customer_setup(client, db, seed)
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["customers", "trips"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id == seed["customer_ids"][1]
+
+
+def test_6d_replace_selected_trip_with_a_mappable_customer_takes_the_files_link(client, seed, db):
+    payload = _trip_customer_setup(client, db, seed)
+    payload["trips"][0]["customer_id"] = seed["customer_ids"][2]
+    payload["customers"] = _export(client, ["customers"])["customers"]
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["customers", "trips"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.query(models.Trip).filter(models.Trip.note == "linked").one().customer_id == seed["customer_ids"][2]
+
+
+def test_6e_replace_selected_skipped_customer_changes_nothing_and_keeps_the_customer_count(client, seed, db):
+    payload = _unmappable_payload(client, [])
+    before = _customer_rows(db)
+    count_before = table_counts(db)["customers"]
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ["vehicles", "customers"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "replace_selected" and r.json()["skipped_dependents"]["customers"] == 1, r.json()
+    assert _customer_rows(db) == before
+    assert table_counts(db)["customers"] == count_before == 4

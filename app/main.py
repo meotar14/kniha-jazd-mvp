@@ -404,25 +404,31 @@ def _build_backup_payload(db: Session, sections: list[str]) -> dict:
 
 
 def _full_restore_backup(db: Session, payload: dict) -> dict:
-    db.query(models.Holiday).delete()
+    new_settings = payload.get("settings")
+    replace_settings = isinstance(new_settings, dict) and bool(new_settings)  # null or {} keeps the stored settings
+    replace_holidays = "holidays" in payload  # older backups lack it: keep the stored holidays then
+
+    if replace_holidays:
+        db.query(models.Holiday).delete()
     db.query(models.Refuel).delete()
     db.query(models.Trip).delete()
     db.query(models.MonthPlan).delete()
     db.query(models.Customer).delete()
     db.query(models.Vehicle).delete()  # before drivers: vehicles.default_driver_id points at drivers
     db.query(models.Driver).delete()
-    db.query(models.AppSettings).delete()
 
-    s = payload.get("settings") or {}
-    db.add(
-        models.AppSettings(
-            id=1,
-            company_name=(s.get("company_name") or "").strip(),
-            company_ico=(s.get("company_ico") or "").strip(),
-            company_logo_url=s.get("company_logo_url"),
-            company_base_address=s.get("company_base_address"),
+    if replace_settings:
+        s = new_settings
+        db.query(models.AppSettings).delete()
+        db.add(
+            models.AppSettings(
+                id=1,
+                company_name=(s.get("company_name") or "").strip(),
+                company_ico=(s.get("company_ico") or "").strip(),
+                company_logo_url=s.get("company_logo_url"),
+                company_base_address=s.get("company_base_address"),
+            )
         )
-    )
 
     for d in payload.get("drivers", []):
         db.add(models.Driver(id=int(d["id"]), full_name=d["full_name"], license_number=d["license_number"]))
@@ -508,8 +514,13 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
         "month_plans": len(payload.get("month_plans", [])),
         "trips": len(payload.get("trips", [])),
         "refuels": len(payload.get("refuels", [])),
-        "holidays": len(payload.get("holidays", [])),
+        "holidays": len(payload.get("holidays", [])) if replace_holidays else 0,
     }
+
+
+def _trip_identity(plan_id: int, trip: dict, trip_date, trip_end_date) -> tuple:
+    """The fields merge mode uses to recognise 'the same trip', from a backup dict."""
+    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), trip.get("note"))
 
 
 def _merge_backup_sections(db: Session, payload: dict, sections: list[str], replace_existing: bool) -> dict:
@@ -524,10 +535,12 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     # absent sections would then fall into the identity-map branches and the replace-mode deletes below
     # would act on raw ids that belong to another database.
     present = {name for name in sections if name in payload}
+    if not (isinstance(payload.get("settings"), dict) and payload["settings"]):
+        present.discard("settings")  # null or {} would blank the stored settings: treated as absent
     skipped_dependents = {"customers": 0, "month_plans": 0, "trips": 0, "refuels": 0}
 
     if "settings" in sections and "settings" in present:
-        s = payload.get("settings") or {}
+        s = payload["settings"]
         row = ensure_settings_row(db)
         row.company_name = (s.get("company_name") or "").strip()
         row.company_ico = (s.get("company_ico") or "").strip()
@@ -658,10 +671,19 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         if imported_plan_ids:
             db.query(models.Refuel).filter(models.Refuel.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
+    stored_customer_links: dict[tuple, list] = {}  # replace mode: customer links of the trips about to be deleted
     if "trips" in sections and replace_existing:
         imported_plan_ids = [month_plan_id_map.get(int(t["month_plan_id"])) for t in payload.get("trips", [])]
         imported_plan_ids = [plan_id for plan_id in imported_plan_ids if plan_id]
         if imported_plan_ids:
+            stored = (  # plain column rows, not entities: the bulk delete below does not synchronise the session
+                db.query(models.Trip.month_plan_id, models.Trip.trip_date, models.Trip.trip_end_date, models.Trip.distance_km, models.Trip.generated, models.Trip.is_private, models.Trip.note, models.Trip.customer_id)
+                .filter(models.Trip.month_plan_id.in_(imported_plan_ids))
+                .order_by(models.Trip.id.asc())
+                .all()
+            )
+            for old in stored:
+                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), old[6]), []).append(old[7])
             db.query(models.Trip).filter(models.Trip.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
     imported_trips = 0
@@ -686,6 +708,10 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             )
             row = None if replace_existing else query.first()
             if not row:
+                if replace_existing and customer_unmapped:
+                    # same rule as merge mode: keep the stored link when the file's customer cannot be mapped
+                    links = stored_customer_links.get(_trip_identity(plan_id, t, trip_date, trip_end_date))
+                    customer_id = links.pop(0) if links else None
                 row = models.Trip(
                     month_plan_id=plan_id,
                     trip_date=trip_date,
@@ -744,8 +770,8 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         "mode": "replace_selected" if replace_existing else "merge",
         "vehicles": len(payload.get("vehicles", [])) if "vehicles" in sections else 0,
         "drivers": len(payload.get("drivers", [])) if "drivers" in sections else 0,
-        "customers": len(payload.get("customers", [])) if "customers" in sections else 0,
-        "month_plans": len(payload.get("month_plans", [])) if "month_plans" in sections else 0,
+        "customers": len(payload.get("customers", [])) - skipped_dependents["customers"] if "customers" in sections else 0,
+        "month_plans": len(payload.get("month_plans", [])) - skipped_dependents["month_plans"] if "month_plans" in sections else 0,
         "trips": imported_trips,
         "refuels": imported_refuels,
         "holidays": len(payload.get("holidays", [])) if "holidays" in sections else 0,
