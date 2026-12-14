@@ -580,7 +580,7 @@
 
       function formatDateSk(value) {
         if (!value || typeof value !== "string") return value;
-        const isoMatch = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+        const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
         if (isoMatch) {
           const [, y, m, d] = isoMatch;
           return `${d}.${m}.${y}`;
@@ -590,13 +590,10 @@
 
       function normalizeDateForApi(input) {
         if (!input) return input;
-        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(input)) return input;
-        if (/^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(input)) {
-          const [d, m, y] = input.split(".");
-          return `${y}-${m}-${d}`;
-        }
-        if (/^\\d{1,2}\\.\\d{1,2}\\.\\d{4}$/.test(input)) {
-          const [d, m, y] = input.split(".");
+        if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+        const dotted = String(input).trim().match(/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{4})$/);  // 13.12.2026, 1.2.2026, 13. 12. 2026
+        if (dotted) {
+          const [, d, m, y] = dotted;
           return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
         }
         return input;
@@ -643,7 +640,7 @@
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
             if (c.includes("date")) return `<td>${formatDateSk(r[c]) ?? ""}</td>`;
-            if (typeof r[c] === "string" && /^\\d{4}-\\d{2}-\\d{2}/.test(r[c])) return `<td>${formatDateSk(r[c])}</td>`;
+            if (typeof r[c] === "string" && /^\d{4}-\d{2}-\d{2}/.test(r[c])) return `<td>${formatDateSk(r[c])}</td>`;
             if (typeof r[c] === "boolean") return `<td>${r[c] ? "áno" : "nie"}</td>`;
             return `<td>${r[c] ?? ""}</td>`;
           }).join("");
