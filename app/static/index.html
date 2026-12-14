@@ -69,6 +69,7 @@
       .topnav .muted, .topnav .mini-meta { color: var(--muted); margin: 0; }
       #header_meta { display: none; }
       .topnav .ctx-top select { max-width: 260px; }
+      .topnav .ctx-top #ctx_vehicle { max-width: min(340px, 100%); }
       .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 auto 0 12px; }
       .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
       .topnav .ctx-top select, .topnav .ctx-top input, .topnav .ctx-top button { margin: 0; width: auto; border-radius: 10px; border: 1px solid var(--ink); font-weight: 700; }
@@ -99,7 +100,9 @@
       .btn-small { width: auto; margin: 0; padding: 6px 8px; font-size: 0.78rem; }
       button.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
       button.btn-danger:hover { background: var(--danger); filter: brightness(0.92); }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .row > div { min-width: 0; }
+      .row input, .row select { min-width: 0; }
       .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; }
       .table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; }
       table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
@@ -185,8 +188,14 @@
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
       .action-status.error { border-color: var(--danger); }
       .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
-      @media (max-width: 700px) {
+      @media (max-width: 700px), (pointer: coarse) {
         input, select, textarea { font-size: 16px; }
+        .btn-small { min-height: 44px; padding: 10px 14px; }
+        .rec .rec-actions { gap: 10px; }
+        .modal-head button { min-height: 44px; padding: 10px 14px; }
+      }
+      @media (max-width: 700px) {
+        .row { grid-template-columns: minmax(0, 1fr); }
         .rec { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "chips chips chips" "act act act"; row-gap: 6px; }
         .rec > svg { grid-area: icon; }
         .rec .date { grid-area: date; font-size: 0.85rem; color: var(--muted); }
@@ -244,7 +253,7 @@
       .ctx-state .state-box { border: 1px dashed var(--ink); border-radius: 10px; padding: 12px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
       .ctx-state .state-box p { margin: 0; flex: 1 1 260px; }
       .ctx-state .state-box button { width: auto; margin: 0; }
-      @media (max-width: 900px) { .month-layout { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 1180px) { .month-layout { grid-template-columns: minmax(0, 1fr); } }
       .subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
       .subnav button { width: auto; margin: 0; }
       .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -462,7 +471,7 @@
             <label><input id="v_custom_catalog" type="checkbox" style="width:auto;" /> Použiť vlastný číselník zákazníkov pre toto auto</label>
             <button onclick="createVehicle()">Uložiť auto</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
             <button onclick="loadVehicles()">Obnoviť</button>
             <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button>
@@ -481,7 +490,7 @@
             <label>Číslo vodičského</label><input id="d_lic" />
             <button onclick="createDriver()">Uložiť vodiča</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
             <button onclick="loadDrivers()">Obnoviť</button>
             <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button>
@@ -501,7 +510,7 @@
             <label><input id="c_active_gen" type="checkbox" style="width:auto;" checked /> Používať pri automatickom generovaní jázd</label>
             <button onclick="createCustomer()">Uložiť zákazníka</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam zákazníkov</h2>
             <div class="toolbar">
               <select id="customer_filter_vehicle"></select>
@@ -1349,6 +1358,8 @@
             ctx_month.innerHTML = MONTH_NAMES.map((name, i) => `<option value="${i + 1}">${esc(name.charAt(0).toUpperCase() + name.slice(1))}</option>`).join("");
           }
           ctx_vehicle.value = guideCtx.vehicleId === null ? "" : String(guideCtx.vehicleId);
+          const shownVehicle = vehiclesCache.find(v => v.id === guideCtx.vehicleId);
+          ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
           ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
           ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);

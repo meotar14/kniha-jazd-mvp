@@ -196,3 +196,32 @@ def test_create_refuel_announces_after_closing_the_dialog():
     from ui_helpers import extract_function, inline_script
     code = extract_function(inline_script(), "createRefuel")
     assert code.index('closeModalById("modal_refuel")') < code.index("announceRefuelElsewhere(result)")
+
+
+# ---- H5 layout (static: the real look is checked in the browser) ----
+
+def _html():
+    from ui_helpers import INDEX_HTML
+    return INDEX_HTML.read_text(encoding="utf-8")
+
+
+def test_layout_rules_of_the_correction_round_are_in_the_page():
+    html = _html()
+    assert "@media (max-width: 1180px) { .month-layout" in html
+    assert "@media (max-width: 700px), (pointer: coarse)" in html and ".btn-small { min-height: 44px" in html
+    assert ".row > div { min-width: 0; }" in html and "repeat(2, minmax(0, 1fr))" in html
+    assert "#ctx_vehicle { max-width: min(340px, 100%); }" in html
+    for heading in ("Zoznam áut", "Zoznam vodičov", "Zoznam zákazníkov"):
+        assert f'<div class="card" style="grid-column:1 / -1;">\n            <h2>{heading}</h2>' in html
+    assert "span 2" not in html
+
+
+def test_the_vehicle_select_has_a_title_with_the_full_text():
+    out = run_node(SYNC_STUBS, CTX_FUNCS, """
+      guideReady = true;
+      vehiclesCache = [{ id: 2, plate_number: "TE 123 ST", model: "Testovacia Octavia Combi" }];
+      allPlansCache = [{ id: 10, vehicle_id: 2, year: 2026, month: 5, driver_name: "X" }];
+      syncGuideContext();
+      console.log(JSON.stringify({ title: ctx_vehicle.title }));
+    """)
+    assert out == {"title": "TE 123 ST | Testovacia Octavia Combi"}

@@ -485,7 +485,7 @@ def test_mobile_stacks_the_summary_above_the_list_and_dialogs_trap_focus():
     import re
     from ui_helpers import INDEX_HTML, inline_script
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert re.search(r"@media \(max-width: 900px\)\s*\{\s*\.month-layout \{ grid-template-columns: minmax\(0, 1fr\); \}", html)
+    assert re.search(r"@media \(max-width: 1180px\)\s*\{\s*\.month-layout \{ grid-template-columns: minmax\(0, 1fr\); \}", html)
     # the summary column comes before the main column in the markup, so one column puts the summary first
     assert html.index('class="summary-col"') < html.index('class="month-main"')
     script = inline_script()
@@ -543,7 +543,7 @@ def test_inputs_are_16px_on_a_phone_and_the_credit_line_is_not_floating():
     import re
     from ui_helpers import INDEX_HTML
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert re.search(r"@media \(max-width: 700px\)\s*\{\s*input, select, textarea \{ font-size: 16px; \}", html)
+    assert re.search(r"@media \(max-width: 700px\), \(pointer: coarse\)\s*\{\s*input, select, textarea \{ font-size: 16px; \}", html)
     rule = re.search(r"\.footer-brand \{([^}]*)\}", html).group(1)
     assert "fixed" not in rule and "absolute" not in rule
     from ui_helpers import extract_function, inline_script
