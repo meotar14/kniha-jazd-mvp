@@ -358,3 +358,67 @@ t_save.isConnected = true; t_save.focused = 0; t_save.focus = function () { this
       console.log(JSON.stringify(t_save.focused));
     """)
     assert out == 1
+
+
+# ---- C1: marks do not survive leaving the form ----
+
+LEAVE_STUBS = DOM_STUBS + """
+let activeModalId = null, modalOpener = null, modalSubmitHandler = null, modalDeleteHandler = null;
+function restoreFocusAfterDialog() {}
+function modalFocusable() { return []; }
+function clearStatus() {}
+const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
+let monthPlanStartTouched = true, monthPlanBaseTouched = true;
+const m_vid = { value: "" }, m_year = new FakeEl("m_year"), m_month = new FakeEl("m_month"), m_start = { value: "" }, m_base = { value: "" }, m_end = { value: "" };
+dom.m_year = m_year; dom.m_month = m_month; dom.modal_plan = new FakeEl("modal_plan");
+function handleMonthPlanVehicleChange() {}
+"""
+LEAVE_FUNCS = ["defaultYear", "defaultMonth", "openModalById", "closeModalById", "closeFormModal", "openTab", "startNewPlanFromContext"]
+PLAN_422 = [{"loc": ["body", "year"], "msg": "Hodnota musí byť aspoň 2020.", "type": "x"}]
+
+
+@needs_node
+def test_a_mark_on_the_plan_dialog_is_gone_after_close_and_reopen_with_the_original_describedby():
+    out = run_node(LEAVE_STUBS, FIELD_FUNCS + LEAVE_FUNCS, """
+      m_year.setAttribute("aria-describedby", "hint1");
+      nextResponse = { status: 422, body: { detail: %s } };
+      try { await callApi("/month-plans", "POST", {}); } catch (e) { showError(e, "plan"); }
+      const during = marked();
+      closeModalById("modal_plan");
+      startNewPlanFromContext();
+      console.log(JSON.stringify({ during, marked: marked(), notes: notes(), attrs: m_year.attrs, marks: fieldState.marks.length }));
+    """ % json.dumps(PLAN_422))
+    assert out["during"] == ["m_year"]
+    assert out["marked"] == [] and out["notes"] == [] and out["marks"] == 0
+    assert out["attrs"] == {"aria-describedby": "hint1"}
+
+
+@needs_node
+def test_a_mark_inside_an_edit_dialog_is_gone_after_closeFormModal():
+    out = run_node(LEAVE_STUBS + """
+const editModal = new FakeEl("edit_modal"), editModalBody = { innerHTML: "x" }, editModal_msg = new FakeEl("edit_modal_msg");
+""", FIELD_FUNCS + LEAVE_FUNCS, """
+      addInputs("edit_trip_date");
+      nextResponse = { status: 422, body: { detail: [{ loc: ["body", "trip_date"], msg: "Zadaj platný dátum.", type: "x" }] } };
+      try { await callApi("/trips/1", "PUT", {}); } catch (e) { showError(e, "editTrip"); }
+      const during = marked();
+      closeFormModal();
+      console.log(JSON.stringify({ during, marked: marked(), notes: notes(), marks: fieldState.marks.length, attrs: dom.edit_trip_date.attrs }));
+    """)
+    assert out == {"during": ["edit_trip_date"], "marked": [], "notes": [], "marks": 0, "attrs": {}}
+
+
+@needs_node
+def test_openTab_clears_a_mark_on_a_static_form():
+    out = run_node(LEAVE_STUBS + """
+document.querySelectorAll = () => []; document.querySelector = () => ({ classList: { add() {}, remove() {} }, setAttribute() {} });
+dom["tab-jazdy"] = { classList: { add() {}, remove() {} } };
+""", FIELD_FUNCS + LEAVE_FUNCS, """
+      addInputs("c_name");
+      nextResponse = { status: 422, body: { detail: [{ loc: ["body", "name"], msg: "Hodnota je povinná.", type: "x" }] } };
+      try { await callApi("/customers", "POST", {}); } catch (e) { showError(e, "customer"); }
+      const during = marked();
+      openTab("jazdy");
+      console.log(JSON.stringify({ during, marked: marked(), notes: notes(), marks: fieldState.marks.length }));
+    """)
+    assert out == {"during": ["c_name"], "marked": [], "notes": [], "marks": 0}

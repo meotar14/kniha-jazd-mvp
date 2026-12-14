@@ -922,6 +922,7 @@
         document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-current"); });
         if (typeof clearStatus === "function") clearStatus();
+        clearFieldMarks();
         panel.classList.add("active");
         button.classList.add("active");
         button.setAttribute("aria-current", "page");
@@ -1291,6 +1292,7 @@
       }
 
       function openModalById(id, focusId = null) {
+        clearFieldMarks();
         modalOpener = document.activeElement;
         activeModalId = id;
         document.getElementById(id).classList.add("open");
@@ -1299,6 +1301,7 @@
       }
 
       function closeModalById(id) {
+        clearFieldMarks();
         document.getElementById(id).classList.remove("open");
         const msg = document.getElementById(`${id}_msg`);
         if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
@@ -2048,6 +2051,7 @@
       }
 
       function closeFormModal() {
+        clearFieldMarks();
         if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
         editModalBody.innerHTML = "";
