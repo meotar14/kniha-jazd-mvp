@@ -429,3 +429,50 @@ def test_report_view_lists_every_report_figure_and_never_hides_the_unknown_end()
     for text in ("1 280 km", "1 240 km", "1 116 km", "124 km", "80,5 l", "76,8 l", "3,7 l", "6,49 l/100 km", "Chýbajúci nájazd"):
         assert text in known, text
     assert "nezadaný koncový stav" in out["unknown"] and "zatiaľ nie je zadaný" in out["unknown"] and "Chýbajúci" not in out["unknown"]
+
+
+# ---- every element the script reaches by id must exist (a missing one only shows up as a runtime error in the browser) ----
+
+OLD_PAGE_IDS = """backup_import_file backup_replace backup_restore_hint backup_sections_export backup_sections_import c_active_gen c_addr c_dist c_name
+company_label company_logo customer_catalog_vehicle customer_filter_vehicle customer_sort_by customer_sort_dir customers_table d_lic d_name drivers_table
+edit_modal edit_modal_body footer_brand header_meta holiday_date holiday_name holiday_year holidays_table import_addr_col import_customers_file import_dist_col
+import_name_col list_mid_refuels m_base m_did m_end m_month m_private_enabled m_start m_vid m_year out plan_filter_driver plan_filter_month plan_filter_vehicle
+plan_filter_year plans_table r_city r_date r_foreign r_liters r_odo r_price r_vehicle refuels_table report_metrics s_company_base s_company_ico s_company_logo
+s_company_name s_logo_file save_notice settings_release_info t_customer t_date t_date_to t_dist t_dist_source t_dup_warn t_end t_estimate t_estimate_msg t_mid t_note
+t_roundtrip t_save t_start trip_column_select trip_filter_driver trip_filter_mode trip_filter_month trip_filter_plan trip_filter_vehicle trip_filter_year
+trips_fuel_summary trips_table v_cons v_custom_catalog v_default_driver v_model v_plate v_tank vehicles_consumption_table vehicles_table x_mid x_private_km""".split()
+NEW_PAGE_IDS = """ctx_vehicle ctx_month ctx_year ctx_plan ctx_plan_wrap ctx_state ctx_prev ctx_next summary_body summary_generate generate_btn generate_msg month_filter
+month_counts month_list month_strip export_menu action_status today_line plan_detail edit_plan_btn report_detail stepper step-1 step-2 step-3 step-4
+modal_trip modal_refuel modal_plan modal_trip_msg modal_refuel_msg modal_plan_msg edit_modal_msg edit_modal_close tab-mesiac tab-jazdy tab-evidencia tab-nastavenia""".split()
+
+
+def test_every_id_of_the_old_page_and_every_new_id_exists_once():
+    import re
+    from ui_helpers import INDEX_HTML
+    body = INDEX_HTML.read_text(encoding="utf-8").split("<script>")[0]
+    ids = re.findall(r"<[a-z0-9]+\b[^>]*\bid=\"([^\"]+)\"", body)
+    for wanted in OLD_PAGE_IDS + NEW_PAGE_IDS:
+        assert ids.count(wanted) == 1, f"{wanted}: {ids.count(wanted)}x"
+
+
+def test_page_markup_is_balanced_so_every_section_sits_where_it_should():
+    from html.parser import HTMLParser
+    from ui_helpers import INDEX_HTML
+
+    tags = {"div", "section", "details", "nav", "header", "aside", "span", "p", "button", "select", "label", "table", "ul", "li"}
+    problems, stack = [], []
+
+    class Check(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag in tags:
+                stack.append((tag, dict(attrs).get("id") or dict(attrs).get("class"), self.getpos()[0]))
+
+        def handle_endtag(self, tag):
+            if tag in tags:
+                if not stack or stack[-1][0] != tag:
+                    problems.append((tag, self.getpos()[0], stack[-1] if stack else None))
+                else:
+                    stack.pop()
+
+    Check().feed(INDEX_HTML.read_text(encoding="utf-8").split("<script>")[0])
+    assert not problems and not stack, (problems, stack)
