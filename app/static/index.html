@@ -1186,6 +1186,7 @@
       const MONTH_NAMES = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
       const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
       let guideSyncing = false;
+      let guideReady = false;   // set once at the end of the boot; the context is stored only after it
       let guideMirroredPlan;   // the plan the mirrors were last written for: a choice the user makes in a mirror survives a reload of the lists
 
       // Plans that belong to the context. One match is the plan; several matches are NEVER resolved silently:
@@ -1336,7 +1337,7 @@
             guideMirroredPlan = guideCtx.planId;
           }
           syncGenerateOptionsFromPlan();
-          if (guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
+          if (guideReady && guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
           guideSyncing = false;
           scheduleMonthRefresh();
           if (before !== t_mid.value) onTripPlanChange();   // refills the customers and the start address for the new plan
@@ -2775,11 +2776,14 @@
           await loadSettings();
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
-          // the lists arrive in any order: choose the starting context once, when all of them are here
-          guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null;
-          syncGuideContext();
         } catch (e) {
           show(e.message);
+        } finally {
+          // the lists arrive in any order: choose the starting context once, when all of them are here (even if one loader failed);
+          // nothing is stored before this point, so a half-loaded state is never taken for the user's own choice
+          guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null;
+          guideReady = true;
+          syncGuideContext();
         }
       }
 
