@@ -147,12 +147,12 @@
       .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; margin-top: 12px; }
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
-      td:has(> span[title^="odhad paliva"]) { white-space: normal; min-width: 180px; }
+      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
       .table-wrap:has(> table:empty) { display: none; }
       table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
       .actions { display: flex; gap: 8px; }
-      .actions-col { background: var(--panel); }
+      .actions-col { position: sticky; right: 0; background: var(--panel); z-index: 2; box-shadow: -1px 0 0 var(--line), -6px 0 8px -6px rgba(0, 45, 114, 0.18); }
       .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; }
       .pill.generated { background: #d6ecd9; color: #14532d; }
       .pill.manual { background: #dbe4fb; color: #1e2f7a; }
@@ -1726,13 +1726,18 @@
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
-        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
+        const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
+        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th${txtCols.includes(c) ? " class='txt'" : ""}>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
             ? `<td><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
             : "";
           const cells = columns.map(c => {
+            if (txtCols.includes(c)) {
+              const inner = c === "fuel_estimate" ? formatFuelEstimate(r) : esc(r[c] ?? "");
+              return `<td class='txt'>${inner}</td>`;
+            }
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
             if (c === "fuel_estimate") return `<td>${formatFuelEstimate(r)}</td>`;
