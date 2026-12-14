@@ -68,7 +68,7 @@ Tento dokument popisuje hlavné moduly aplikácie `kniha-jazd-mvp`, rozdiely med
 - nahrávanie loga firmy zo súboru
 - export a import kompletnej zálohy aplikácie vo formáte JSON
 - editácia všetkých entít cez plný formulár v modálnom okne, nie po jednotlivých promptoch
-- zobrazenie release verzie a kontaktných e-mailov priamo v UI
+- zobrazenie verzie aplikácie a kontaktných e-mailov priamo v UI
 
 ## Generovanie jázd
 

@@ -57,9 +57,10 @@ def test_replace_import_keeps_the_customer_link_when_the_stored_note_is_in_the_o
 
 
 def test_note_group_and_identity_helper():
-    assert _note_group(OLD_AUTO) == _note_group(NEW_AUTO) == "auto"
-    assert _note_group(OLD_PRIV) == _note_group(NEW_PRIV) == "private"
-    assert _note_group("linked") == "linked" and _note_group(None) is None
+    assert _note_group(OLD_AUTO) == _note_group(NEW_AUTO) == ("generated-note", "auto")
+    assert _note_group(OLD_PRIV) == _note_group(NEW_PRIV) == ("generated-note", "private")
+    assert _note_group("linked") == ("note", "linked") and _note_group(None) == ("note", None)
+    assert _note_group("auto") != _note_group(OLD_AUTO) and _note_group("private") != _note_group(OLD_PRIV)
     trip = {"distance_km": 1, "generated": True, "is_private": False}
     assert _trip_identity(1, {**trip, "note": OLD_AUTO}, None, None) == _trip_identity(1, {**trip, "note": NEW_AUTO}, None, None)
 
@@ -77,3 +78,13 @@ def test_purpose_label_treats_a_note_containing_the_automatic_text_as_automatic(
     # a manual (not generated) trip keeps its own note
     manual = models.Trip(month_plan_id=1, trip_date=date(2026, 3, 1), start_address="A", end_address="B", distance_km=1.0, generated=False, is_private=False, note=OLD_AUTO + suffix)
     assert trip_purpose_label(manual) == (OLD_AUTO + suffix).strip()
+
+
+@pytest.mark.parametrize("note", ["auto", "private"])
+def test_a_manual_note_equal_to_a_group_name_is_not_duplicated_by_merge(client, seed, db, note):
+    _add(db, seed, 2, note, False, False)
+    payload = _trips_payload(client)
+    assert payload["trips"][0]["note"] == note
+    _merge(client, payload)
+    _merge(client, payload)
+    assert db.query(models.Trip).count() == 1

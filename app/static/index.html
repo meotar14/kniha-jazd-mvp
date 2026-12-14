@@ -1708,7 +1708,7 @@
           catalog_name: "Číselník", created_at: "Vytvorené", updated_at: "Upravené", year: "Rok", vehicle_plate_number: "Vozidlo", driver_name: "Vodič",
           month_km: "Jazdy spolu (km)", base_address: "Základná adresa", start_odometer_km: "Začiatok (km)", end_odometer_km: "Koniec (km)",
           month_plan_id: "Plán", refuel_date: "Dátum", liters: "Litre (l)", total_price_eur: "Cena (€)", location_city: "Mesto", is_foreign: "Zahraničie",
-          odometer_km: "Tachometer (km)", holiday_date: "Dátum", vehicle_id: "Vozidlo", plans_count: "Plánov", total_km: "Najazdené (km)",
+          odometer_km: "Tachometer (km)", holiday_date: "Dátum", vehicle_id: "Auto", plans_count: "Plánov", total_km: "Najazdené (km)",
           total_refueled_l: "Natankované (l)", average_consumption_l_per_100km: "Priemerná spotreba (l/100 km)",
         };
         return Object.prototype.hasOwnProperty.call(titles, column) ? titles[column] : column;
@@ -2520,7 +2520,7 @@
             use_custom_customer_catalog: Boolean(v_custom_catalog.checked),
           });
           show(result);
-          flashSaved("Vozidlo bolo uložené.");
+          flashSaved("Auto bolo uložené.");
           await loadVehicles();
           await loadCustomers();
         } catch (e) { showError(e); }
@@ -3006,7 +3006,7 @@
           if (!id) { showError("Vyber mesačný plán na report."); return; }
           const report = await callApi(`/month-plans/${id}/report`);
           show(report);
-          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km === null || report.average_consumption_l_per_100km === undefined ? "–" : formatNumberSk(report.average_consumption_l_per_100km, 2)} l/100 km | Evidované služobné km: ${report.recorded_service_km} | Súkromné km: ${report.hidden_private_km} | Spolu: ${report.total_km}/${report.target_km} km`;
+          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km === null || report.average_consumption_l_per_100km === undefined ? "–" : formatNumberSk(report.average_consumption_l_per_100km, 2)} l/100 km | Evidované služobné km: ${formatNumberSk(report.recorded_service_km, 1)} | Súkromné km: ${formatNumberSk(report.hidden_private_km, 1)} | Spolu: ${formatNumberSk(report.total_km, 1)}/${formatNumberSk(report.target_km, 1)} km`;
         } catch (e) { showError(e); }
       }
 

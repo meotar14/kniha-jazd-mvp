@@ -51,8 +51,8 @@ def _note_group(note):
     """Identity of a trip note for the backup import: both forms of a generated note count as one, others stay exact."""
     for group, forms in NOTE_GROUPS.items():
         if note in forms:
-            return group
-    return note
+            return ("generated-note", group)
+    return ("note", note)   # a tuple: can never equal a user's note, even a note that is literally "auto"
 
 
 FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
@@ -725,9 +725,9 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 models.Trip.generated == bool(t.get("generated", False)),
                 models.Trip.is_private == bool(t.get("is_private", False)),
             )
-            incoming_group = _note_group(t.get("note"))
-            if incoming_group in NOTE_GROUPS:
-                query = query.filter(models.Trip.note.in_(NOTE_GROUPS[incoming_group]))
+            incoming_kind, incoming_value = _note_group(t.get("note"))
+            if incoming_kind == "generated-note":
+                query = query.filter(models.Trip.note.in_(NOTE_GROUPS[incoming_value]))
             else:
                 query = query.filter(models.Trip.note == t.get("note"))
             row = None if replace_existing else query.first()
@@ -1476,11 +1476,14 @@ def _num_sk(value: float) -> str:
     return text.replace(".", ",")
 
 
+BLOCKER_VEHICLE_IN_MONTH_PLANS = "používa sa v mesačných plánoch"
+
+
 def _vehicle_delete_blocker(db: Session, vehicle_id: int) -> str | None:
     """Why a vehicle cannot be deleted, or None. The schema refers to a vehicle from month_plans.vehicle_id and
     customers.vehicle_id (its own catalog, deleted with it); those catalog customers may in turn be used by trips."""
     if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
-        return "používa sa v mesačných plánoch"
+        return BLOCKER_VEHICLE_IN_MONTH_PLANS
     catalog_ids = db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle_id)
     if db.query(models.Trip).filter(models.Trip.customer_id.in_(catalog_ids)).first():
         return "zákazníci z vlastného číselníka sa používajú v jazdách"
@@ -1501,7 +1504,7 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     blocker = _vehicle_delete_blocker(db, vehicle_id)
-    if blocker == "používa sa v mesačných plánoch":
+    if blocker == BLOCKER_VEHICLE_IN_MONTH_PLANS:
         raise HTTPException(status_code=409, detail="Vozidlo sa nedá zmazať, používa sa v mesačných plánoch")
     if blocker:
         raise HTTPException(status_code=409, detail="Vozidlo sa nedá zmazať, zákazníci z jeho vlastného číselníka sa používajú v jazdách")
