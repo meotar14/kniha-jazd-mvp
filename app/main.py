@@ -799,6 +799,7 @@ def export_backup_json(sections: list[str] = Query(default=[]), db: Session = De
     )
 
 
+# Left async and otherwise unchanged on purpose: the restore is not part of the release 2 changes.
 @app.post("/backup/import")
 async def import_backup_json(
     file: UploadFile = File(...),

@@ -10,11 +10,11 @@ from app import main
 REAL_CLIENT = httpx.Client
 
 
-def test_blocking_handlers_are_plain_def_and_the_restore_stays_async():
+def test_blocking_handlers_are_plain_def_and_the_restore_is_left_unchanged():
     assert not inspect.iscoroutinefunction(main.upload_logo)
     assert not inspect.iscoroutinefunction(main.import_customers_csv)
     assert not inspect.iscoroutinefunction(main.distance_estimate)
-    # kept async on purpose: a restore must not interleave with other writes (it runs on the event loop, one at a time)
+    # import_backup_json was left unchanged on purpose: it is not part of this release (no claim about interleaving)
     assert inspect.iscoroutinefunction(main.import_backup_json)
 
 

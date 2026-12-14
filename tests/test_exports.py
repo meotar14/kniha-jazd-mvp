@@ -80,8 +80,6 @@ def test_item15_2027_full_export_has_twelve_tabs_named_for_2027(client, seed):
     plan_id = r.json()["id"]
     for url in (f"/month-plans/{plan_id}/trips.xlsx", f"/month-plans/{plan_id}/full-export.xlsx"):
         resp = client.get(url)
-        if resp.status_code == 404:
-            continue
         assert resp.status_code == 200, (url, resp.status_code)
         names = load_xlsx(resp).sheetnames
         assert [n for n in names if n[:2].isdigit()] == [f"{m:02d}_2027" for m in range(1, 13)], (url, names)
