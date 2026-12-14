@@ -1075,8 +1075,9 @@
 
       function plainMessage(data) {
         const text = prettyLog(data);
-        const t = text.trim();
-        return t.startsWith("{") || t.startsWith("[") ? "Hotovo." : text;
+        // raw JSON (starts with a brace or a bracket; written as escapes so the page's own brace counting stays simple)
+        const first = text.trim().charAt(0);
+        return first === "\u007b" || first === "\u005b" ? "Hotovo." : text;
       }
 
       // ===== Mesačný sprievodca: pracovný kontext (vozidlo + rok + mesiac -> jeden plán) =====
