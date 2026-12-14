@@ -68,17 +68,20 @@ def test_the_estimate_is_never_shown_without_the_word_odhad_and_text_is_escaped(
 @needs_node
 def test_summary_line_counts_unpriced_manual_rows():
     out = run_node(STUBS, DISPLAY_FUNCS, """
-      console.log(JSON.stringify({ a: fuelSummaryText({ manual_trips: 5, unpriced: 2 }), b: fuelSummaryText({ manual_trips: 0, unpriced: 0 }), c: fuelSummaryText(null) }));
+      const m = (cost, extra = {}) => ({ generated: false, is_private: false, fuel_estimate: { cost_eur: cost }, ...extra });
+      const rows = [m(1), m(null), m(null), m(2), m(3), { generated: true, is_private: false, fuel_estimate: null },
+                    { generated: false, is_private: true, fuel_estimate: null }];
+      console.log(JSON.stringify({ a: fuelSummaryText(rows), b: fuelSummaryText([{ generated: true, is_private: false, fuel_estimate: null }]), c: fuelSummaryText(null), d: fuelSummaryText([]) }));
     """)
     assert "Ručné jazdy bez ceny: 2 z 5." in out["a"] and "orientačný" in out["a"]
-    assert out["b"] == "" and out["c"] == ""
+    assert out["b"] == "" and out["c"] == "" and out["d"] == ""
 
 
 @needs_node
-def test_page_requests_the_flag_only_while_the_column_is_shown_and_accepts_both_shapes():
+def test_page_requests_the_flag_only_while_the_column_is_shown_and_gets_a_list_either_way():
     funcs = DISPLAY_FUNCS + ["loadTripsFiltered"]
     out = run_node(STUBS, funcs, """
-      reply = { trips: [{ id: 1 }], fuel_estimate_summary: { manual_trips: 1, unpriced: 1 } };
+      reply = [{ id: 1, generated: false, is_private: false, fuel_estimate: { cost_eur: null } }];
       await loadTripsFiltered();
       const withFlag = { call: calls[0], n: tripsCache.length, summary: trips_fuel_summary.textContent };
       visible = ["id"]; reply = [{ id: 1 }, { id: 2 }];

@@ -43,29 +43,35 @@ def test_without_the_flag_the_response_body_is_unchanged(client, estimate_data):
 
 def test_with_the_flag_manual_rows_get_an_estimate_and_other_rows_null(client, estimate_data):
     body = client.get("/trips?fuel_estimate=true").json()
-    assert set(body) == {"trips", "fuel_estimate_summary"}
-    by_id = {t["id"]: t for t in body["trips"]}
+    assert isinstance(body, list)
+    by_id = {t["id"]: t for t in body}
     ids = estimate_data["ids"]
     assert by_id[ids["early"]]["fuel_estimate"] == {"litres": 6.0, "price_per_litre": None, "price_date": None, "cost_eur": None}
     assert by_id[ids["mid"]]["fuel_estimate"] == {"litres": 6.0, "price_per_litre": 1.5, "price_date": "2026-03-02", "cost_eur": 9.0}
     assert by_id[ids["late"]]["fuel_estimate"]["price_date"] == "2026-03-12" and by_id[ids["late"]]["fuel_estimate"]["cost_eur"] == 12.0
-    others = [t for t in body["trips"] if t["id"] not in ids.values()]
+    others = [t for t in body if t["id"] not in ids.values()]
     assert others and all(t["fuel_estimate"] is None for t in others)
     assert any(t["is_private"] for t in others) and any(t["generated"] and not t["is_private"] for t in others)
-    assert body["fuel_estimate_summary"] == {"manual_trips": 3, "unpriced": 1}
+
+
+def test_flagged_response_is_a_list_with_exactly_one_extra_key_per_row(client, estimate_data):
+    plain = client.get("/trips").json()
+    flagged = client.get("/trips?fuel_estimate=true").json()
+    assert isinstance(flagged, list) and len(flagged) == len(plain)
+    assert all(set(f) - set(p) == {"fuel_estimate"} and set(p) <= set(f) for f, p in zip(flagged, plain))
 
 
 def test_flagged_rows_are_the_unflagged_rows_plus_one_key(client, estimate_data):
     plain = client.get("/trips").json()
-    flagged = client.get("/trips?fuel_estimate=true").json()["trips"]
+    flagged = client.get("/trips?fuel_estimate=true").json()
     assert [{k: v for k, v in t.items() if k != "fuel_estimate"} for t in flagged] == plain
 
 
 def test_flag_works_with_the_existing_filters(client, estimate_data):
     body = client.get(f"/trips?fuel_estimate=true&mode=manual&month_plan_id={estimate_data['plan_id']}").json()
-    assert len(body["trips"]) == 3 and body["fuel_estimate_summary"] == {"manual_trips": 3, "unpriced": 1}
+    assert len(body) == 3 and sum(1 for t in body if t["fuel_estimate"]["cost_eur"] is None) == 1
     empty = client.get("/trips?fuel_estimate=true&year=1999").json()
-    assert empty == {"trips": [], "fuel_estimate_summary": {"manual_trips": 0, "unpriced": 0}}
+    assert empty == []
 
 
 def test_refuel_of_another_month_plan_of_the_same_vehicle_prices_a_later_trip(client, estimate_data, db):
@@ -74,7 +80,7 @@ def test_refuel_of_another_month_plan_of_the_same_vehicle_prices_a_later_trip(cl
                                            "base_address": "Test Base Street 1, Testville", "start_odometer_km": 20000, "end_odometer_km": 20500})
     assert r.status_code == 200, r.text
     trip_id = _manual(client, r.json()["id"], "2026-04-03")
-    row = next(t for t in client.get("/trips?fuel_estimate=true").json()["trips"] if t["id"] == trip_id)
+    row = next(t for t in client.get("/trips?fuel_estimate=true").json() if t["id"] == trip_id)
     assert row["fuel_estimate"]["price_date"] == "2026-03-12"
 
 
@@ -83,8 +89,7 @@ def test_vehicle_without_consumption_is_counted_unpriced_not_an_error(client, es
     vehicle.expected_consumption_l_per_100km = 0
     db.commit()
     body = client.get("/trips?fuel_estimate=true&mode=manual").json()
-    assert all(t["fuel_estimate"]["cost_eur"] is None and t["fuel_estimate"]["litres"] is None for t in body["trips"])
-    assert body["fuel_estimate_summary"] == {"manual_trips": 3, "unpriced": 3}
+    assert all(t["fuel_estimate"]["cost_eur"] is None and t["fuel_estimate"]["litres"] is None for t in body)
 
 
 def test_estimate_is_not_stored(client, estimate_data, db):

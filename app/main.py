@@ -1970,7 +1970,7 @@ def list_trips(month_plan_id: int, db: Session = Depends(get_db)) -> list[dict]:
     return [serialize_trip(r) for r in rows]
 
 
-def _fuel_estimates(db: Session, trips: list[models.Trip]) -> tuple[dict[int, dict], dict]:
+def _fuel_estimates(db: Session, trips: list[models.Trip]) -> dict[int, dict]:
     """Informational fuel estimate per MANUAL, NON-PRIVATE trip (see app/fuel.py). Read-only: nothing is stored.
     One query for the vehicles and one for their refuels (refuels hang off month plans, so a refuel of an earlier
     month plan of the same vehicle can price a later trip)."""
@@ -1993,11 +1993,10 @@ def _fuel_estimates(db: Session, trips: list[models.Trip]) -> tuple[dict[int, di
     for trip in manual:
         vid = trip.month_plan.vehicle_id
         estimates[trip.id] = fuel.estimate_trip_fuel(trip.distance_km, consumption.get(vid), refuels_by_vehicle.get(vid, []), trip.trip_date)
-    unpriced = sum(1 for e in estimates.values() if e["cost_eur"] is None)
-    return estimates, {"manual_trips": len(manual), "unpriced": unpriced}
+    return estimates
 
 
-@app.get("/trips", response_model=None)
+@app.get("/trips")
 def list_all_trips(
     month_plan_id: int | None = None,
     year: int | None = None,
@@ -2007,7 +2006,7 @@ def list_all_trips(
     mode: Literal["all", "manual", "generated", "private"] = "all",
     fuel_estimate: bool = False,
     db: Session = Depends(get_db),
-) -> list[dict] | dict:
+) -> list[dict]:
     query = (
         db.query(models.Trip)
         .join(models.MonthPlan, models.MonthPlan.id == models.Trip.month_plan_id)
@@ -2033,12 +2032,9 @@ def list_all_trips(
     rows = query.order_by(models.Trip.trip_date.asc(), models.Trip.id.asc()).all()
     if not fuel_estimate:
         return [serialize_trip(r) for r in rows]
-    # Opt-in: {"trips": [... + "fuel_estimate" (object for manual non-private rows, else null)], "fuel_estimate_summary": {...}}
-    estimates, summary = _fuel_estimates(db, rows)
-    return {
-        "trips": [{**serialize_trip(r), "fuel_estimate": estimates.get(r.id)} for r in rows],
-        "fuel_estimate_summary": summary,
-    }
+    # Opt-in: the same list, each row with one extra key "fuel_estimate" (object for manual non-private rows, else null)
+    estimates = _fuel_estimates(db, rows)
+    return [{**serialize_trip(r), "fuel_estimate": estimates.get(r.id)} for r in rows]
 
 
 @app.put("/trips/{trip_id}")

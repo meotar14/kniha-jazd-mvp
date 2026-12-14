@@ -700,9 +700,12 @@
         return `<span title="${esc(title)}">odhad paliva: ~${esc(formatSkNumber(est.cost_eur, 2))} EUR</span><br><small>${esc(detail)}</small>`;
       }
 
-      function fuelSummaryText(summary) {
-        if (!summary || !summary.manual_trips) return "";
-        return `Odhad paliva je len orientačný (nie je to účtovný údaj). Ručné jazdy bez ceny: ${summary.unpriced} z ${summary.manual_trips}.`;
+      // Counted from the rows: manual non-private rows, and those whose estimate has no cost.
+      function fuelSummaryText(rows) {
+        const manual = (rows || []).filter(r => !r.generated && !r.is_private);
+        if (!manual.length) return "";
+        const unpriced = manual.filter(r => !r.fuel_estimate || r.fuel_estimate.cost_eur === null || r.fuel_estimate.cost_eur === undefined).length;
+        return `Odhad paliva je len orientačný (nie je to účtovný údaj). Ručné jazdy bez ceny: ${unpriced} z ${manual.length}.`;
       }
 
       function tableHtml(columns, rows, actionBuilder = null, entityKey = null) {
@@ -1382,8 +1385,8 @@
         // the estimate is requested only while its column is shown
         const withFuel = visibleTripColumns().includes("fuel_estimate");
         const data = await callApi(`/trips?${buildTripsQuery()}${withFuel ? "&fuel_estimate=true" : ""}`);
-        tripsCache = Array.isArray(data) ? data : data.trips;
-        trips_fuel_summary.textContent = withFuel && !Array.isArray(data) ? fuelSummaryText(data.fuel_estimate_summary) : "";
+        tripsCache = data;
+        trips_fuel_summary.textContent = withFuel ? fuelSummaryText(data) : "";
         pruneSelectionToRows("trips", tripsCache);
         updateTripDuplicateWarning();
         render("trips_table", tableHtml(
