@@ -630,7 +630,7 @@
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
-        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${c}</th>`).join("")}${headActions}</tr></thead>`;
+        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(c)}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
@@ -639,10 +639,10 @@
           const cells = columns.map(c => {
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
-            if (c.includes("date")) return `<td>${formatDateSk(r[c]) ?? ""}</td>`;
-            if (typeof r[c] === "string" && /^\d{4}-\d{2}-\d{2}/.test(r[c])) return `<td>${formatDateSk(r[c])}</td>`;
+            if (c.includes("date")) return `<td>${esc(formatDateSk(r[c]) ?? "")}</td>`;
+            if (typeof r[c] === "string" && /^\d{4}-\d{2}-\d{2}/.test(r[c])) return `<td>${esc(formatDateSk(r[c]))}</td>`;
             if (typeof r[c] === "boolean") return `<td>${r[c] ? "áno" : "nie"}</td>`;
-            return `<td>${r[c] ?? ""}</td>`;
+            return `<td>${esc(r[c] ?? "")}</td>`;
           }).join("");
           const actions = actionBuilder ? `<td class='actions-col'><div class=\"actions\">${actionBuilder(r)}</div></td>` : "";
           return `<tr>${selectCell}${cells}${actions}</tr>`;
@@ -726,6 +726,11 @@
           .replace(/"/g, "&quot;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;");
+      }
+
+      // Escape text for element content (and quoted attributes). Use for every value that comes from data.
+      function esc(value) {
+        return escapeAttr(value).replace(/'/g, "&#39;");
       }
 
       function openFormModal(title, html, onSubmit) {
