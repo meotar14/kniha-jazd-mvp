@@ -237,12 +237,11 @@
       .rec .what small { display: block; color: var(--muted); font-size: var(--fs-small); }
       .rec .chips { display: contents; }
       .fuel-est { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-      .fuel-est .fuel-label { font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
-      .fuel-est .fuel-amount { font-size: 16px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .fuel-est .fuel-label { font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
+      .fuel-est .fuel-amount { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
       .fuel-est.fuel-none { font-size: 15px; font-weight: 600; color: var(--muted); }
       .fuel-calc { display: block; font-size: var(--fs-small); color: var(--muted); }
       .rec .what .fuel { display: block; margin-top: 2px; }
-      .rec .what .fuel .fuel-calc { margin-top: 0; }
       .rec .num { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; }
       .rec .plain { font-variant-numeric: tabular-nums; }
       .rec svg { width: 24px; height: 24px; stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -1739,8 +1738,10 @@
         }
         const detail = `${formatSkNumber(est.litres, 1)} l × ${formatSkNumber(est.price_per_litre, 3)} €/l, tankovanie ${formatDateSk(est.price_date)}`;
         const title = `odhad paliva: ${detail}. Orientačný údaj, nie účtovný doklad.`;
+        // Display copy of the calculation: "10,9 l" and "× 1,660 €/l" are unbreakable groups, a line break can only fall between them.
+        const calc = `${formatSkNumber(est.litres, 1)}\u00a0l ×\u00a0${formatSkNumber(est.price_per_litre, 3)}\u00a0€/l, tankovanie ${formatDateSk(est.price_date)}`;
         // One markup for the month list and the Jazdy table; the CSS (.fuel-est / .fuel-amount / .fuel-calc) decides the sizes.
-        return `<span class="fuel-est" title="${esc(title)}"><span class="fuel-label">odhad paliva</span> <strong class="fuel-amount">~${esc(formatSkNumber(est.cost_eur, 2))}\u00a0€</strong></span><small class="fuel-calc">${esc(detail)}</small>`;
+        return `<span class="fuel-est" title="${esc(title)}"><span class="fuel-label">odhad paliva</span> <strong class="fuel-amount">~${esc(formatSkNumber(est.cost_eur, 2))}\u00a0€</strong></span><small class="fuel-calc">${esc(calc)}</small>`;
       }
 
       // Counted from the rows: manual non-private rows, and those whose estimate has no cost.
