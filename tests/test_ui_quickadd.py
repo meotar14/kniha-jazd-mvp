@@ -546,3 +546,22 @@ def test_plan_change_keeps_a_destination_the_user_typed_or_changed():
 def test_plan_change_that_keeps_the_customer_keeps_the_address():
     out = _plan_change("dropCustomer = false; t_mid.value = '1'; pick(1); t_mid.value = '2'; onTripPlanChange();")
     assert out == {"end": "Alpha Street 1", "dist": "20.0", "cust": "1"}
+
+
+# ---- C6 generateMonth writes the private-km flag into BOTH plan caches ----
+
+@needs_node
+def test_generate_month_updates_the_plan_in_the_unfiltered_cache_too():
+    out = run_node("""
+      const x_mid = { value: "1" }, x_private_km = { checked: true };
+      let plansCache = [{ id: 1, private_km_enabled: false }];
+      let allPlansCache = [{ id: 1, private_km_enabled: false }, { id: 2, private_km_enabled: false }];   // a plan filter is active: other objects
+      async function callApi() { return { generated_trips: 0 }; }
+      function show() {}
+      async function loadTripsFiltered() { throw new Error("reload failed"); }   // the reload at the end never happens
+      async function loadMonthPlans() {}
+    """, ["generateMonth"], """
+      await generateMonth();
+      console.log(JSON.stringify({ shown: plansCache[0].private_km_enabled, all: allPlansCache[0].private_km_enabled, other: allPlansCache[1].private_km_enabled }));
+    """)
+    assert out == {"shown": True, "all": True, "other": False}

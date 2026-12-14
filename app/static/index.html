@@ -1859,8 +1859,11 @@
             private_km_enabled: Boolean(x_private_km.checked),
             private_km_ratio_percent: 10.0,
           }));
-          const selectedPlan = plansCache.find(p => p.id === id);
-          if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
+          // with a plans-tab filter the two caches hold different objects: update both until the reload below
+          [plansCache, allPlansCache].forEach(list => {
+            const selectedPlan = list.find(p => p.id === id);
+            if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
+          });
           await loadTripsFiltered();
           await loadMonthPlans();
         } catch (e) { show(e.message); }
