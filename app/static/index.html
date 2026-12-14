@@ -1186,6 +1186,7 @@
       const MONTH_NAMES = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
       const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
       let guideSyncing = false;
+      let guideMirroredPlan;   // the plan the mirrors were last written for: a choice the user makes in a mirror survives a reload of the lists
 
       // Plans that belong to the context. One match is the plan; several matches are NEVER resolved silently:
       // the previous choice is kept only if it still matches, otherwise the user has to choose.
@@ -1286,6 +1287,16 @@
         if (guideSyncing) return;
         guideSyncing = true;
         try {
+          // The plan select inside the open trip dialog is a real choice: it moves the context (it does not snap back).
+          if (activeModalId === "modal_trip" && t_mid.value && Number(t_mid.value) !== guideCtx.planId) {
+            const chosen = allPlansCache.find(p => p.id === Number(t_mid.value));
+            if (chosen) {
+              guideCtx.vehicleId = Number(chosen.vehicle_id);
+              guideCtx.year = Number(chosen.year);
+              guideCtx.month = Number(chosen.month);
+              guideCtx.planId = Number(chosen.id);
+            }
+          }
           if (!vehiclesCache.length) {
             ctx_vehicle.innerHTML = "";
           } else {
@@ -1319,8 +1330,11 @@
           const idText = resolved.planId === null ? "" : String(resolved.planId);
           const before = t_mid.value;
           x_mid.value = idText;
-          list_mid_refuels.value = idText;
-          t_mid.value = idText;
+          if (guideMirroredPlan !== guideCtx.planId) {   // only when the context plan changed
+            list_mid_refuels.value = idText;
+            t_mid.value = idText;
+            guideMirroredPlan = guideCtx.planId;
+          }
           syncGenerateOptionsFromPlan();
           if (guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
           guideSyncing = false;
@@ -1630,6 +1644,7 @@
       }
 
       function closeFormModal() {
+        if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
         editModalBody.innerHTML = "";
         modalSubmitHandler = null;

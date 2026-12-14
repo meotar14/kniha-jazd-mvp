@@ -81,6 +81,8 @@ let allPlansCache = PLANS;
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
 const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
 let guideSyncing = false;
+let guideMirroredPlan;
+let activeModalId = null;
 const stored = {};
 function storageSet(k, v) { stored[k] = v; return true; }
 function storageGetJson(k, f) { return k in stored ? JSON.parse(stored[k]) : f; }
@@ -546,3 +548,51 @@ def test_inputs_are_16px_on_a_phone_and_the_credit_line_is_not_floating():
     from ui_helpers import extract_function, inline_script
     meta = extract_function(inline_script(), "applyMeta")
     assert "footer_brand.innerHTML" in meta and "metaCache.version" in meta and "contacts" in meta   # version, contacts and author stay visible
+
+
+def test_the_plan_select_in_the_open_trip_dialog_moves_the_context_instead_of_snapping_back():
+    out = _sync("""
+      guideCtx.vehicleId = 1; guideCtx.year = 2026; guideCtx.month = 1;
+      syncGuideContext();                          // plan 1
+      activeModalId = "modal_trip";
+      t_mid.value = "3";                           // the user picks the plan of vehicle 2 in the dialog
+      syncGuideContext();                          // what onTripPlanChange -> syncSelectors does
+      console.log(JSON.stringify({ t: t_mid.value, plan: guideCtx.planId, x: x_mid.value, vehicle: ctx_vehicle.value }));
+    """)
+    assert out == {"t": "3", "plan": 3, "x": "3", "vehicle": "2"}
+
+
+def test_a_refuel_list_choice_in_jazdy_survives_a_reload_of_the_lists():
+    out = _sync("""
+      guideCtx.vehicleId = 1; guideCtx.year = 2026; guideCtx.month = 1;
+      syncGuideContext();
+      list_mid_refuels.value = "3";                // Jazdy: the user looks at another plan's refuels
+      syncGuideContext();                          // a loader finished
+      const kept = list_mid_refuels.value;
+      shiftContextMonth(1);                        // the context itself moved: now it is mirrored again
+      console.log(JSON.stringify({ kept, after: list_mid_refuels.value }));
+    """)
+    assert out == {"kept": "3", "after": "2"}
+
+
+EXPORT_STUBS = """
+const x_mid = { value: "" };
+const opened = [], shown = [];
+const window = { open(url, target) { opened.push(url); } };
+function show(m) { shown.push(m); }
+"""
+
+
+def test_exports_follow_the_context_plan_after_a_switch_and_never_open_without_a_plan():
+    out = run_node(EXPORT_STUBS, ["downloadTripsCsv", "downloadTripsXlsx", "downloadMonthPlanFullXlsx", "downloadReportCsv"], """
+      const all = () => { downloadTripsCsv(); downloadTripsXlsx(); downloadMonthPlanFullXlsx(); downloadReportCsv(); };
+      x_mid.value = "3"; all();
+      const first = opened.splice(0);
+      x_mid.value = "8"; all();                    // the context moved to another plan
+      const second = opened.splice(0);
+      x_mid.value = ""; all();                     // month without a plan
+      console.log(JSON.stringify({ first, second, none: opened.length, said: shown.length }));
+    """)
+    assert out["first"] == ["/month-plans/3/trips.csv?mode=all", "/month-plans/3/trips.xlsx?mode=all", "/month-plans/3/full-export.xlsx", "/month-plans/3/report.csv"]
+    assert out["second"] == [u.replace("/3/", "/8/") for u in out["first"]]
+    assert out["none"] == 0 and out["said"] == 4
