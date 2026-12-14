@@ -1223,6 +1223,12 @@ def _fill_template_month_sheet(
         for rng in summary_merges:
             rng.shift(row_shift=extra_rows)
             sheet.merged_cells.add(rng)
+        # Row heights are not moved by insert_rows either: shift the heights of the summary block with it.
+        moved_heights = {r: dim.height for r, dim in list(sheet.row_dimensions.items()) if r >= summary_base_row}
+        for r in moved_heights:
+            sheet.row_dimensions[r].height = None
+        for r, height in moved_heights.items():
+            sheet.row_dimensions[r + extra_rows].height = height
         for i in range(extra_rows):
             src_row = data_start_row + base_capacity - 1
             dst_row = src_row + 1 + i
