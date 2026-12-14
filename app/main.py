@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from . import generator, models, schemas
+from . import fuel, generator, models, schemas
 from .db import Base, engine, get_db
 from .version import APP_CONTACTS, APP_VERSION
 
@@ -1970,7 +1970,34 @@ def list_trips(month_plan_id: int, db: Session = Depends(get_db)) -> list[dict]:
     return [serialize_trip(r) for r in rows]
 
 
-@app.get("/trips")
+def _fuel_estimates(db: Session, trips: list[models.Trip]) -> tuple[dict[int, dict], dict]:
+    """Informational fuel estimate per MANUAL, NON-PRIVATE trip (see app/fuel.py). Read-only: nothing is stored.
+    One query for the vehicles and one for their refuels (refuels hang off month plans, so a refuel of an earlier
+    month plan of the same vehicle can price a later trip)."""
+    manual = [t for t in trips if not t.generated and not t.is_private]
+    vehicle_ids = {t.month_plan.vehicle_id for t in manual}
+    consumption: dict[int, float] = {}
+    refuels_by_vehicle: dict[int, list[models.Refuel]] = {}
+    if vehicle_ids:
+        for vehicle in db.query(models.Vehicle).filter(models.Vehicle.id.in_(vehicle_ids)).all():
+            consumption[vehicle.id] = vehicle.expected_consumption_l_per_100km
+        rows = (
+            db.query(models.Refuel, models.MonthPlan.vehicle_id)
+            .join(models.MonthPlan, models.MonthPlan.id == models.Refuel.month_plan_id)
+            .filter(models.MonthPlan.vehicle_id.in_(vehicle_ids))
+            .all()
+        )
+        for refuel, vehicle_id in rows:
+            refuels_by_vehicle.setdefault(vehicle_id, []).append(refuel)
+    estimates: dict[int, dict] = {}
+    for trip in manual:
+        vid = trip.month_plan.vehicle_id
+        estimates[trip.id] = fuel.estimate_trip_fuel(trip.distance_km, consumption.get(vid), refuels_by_vehicle.get(vid, []), trip.trip_date)
+    unpriced = sum(1 for e in estimates.values() if e["cost_eur"] is None)
+    return estimates, {"manual_trips": len(manual), "unpriced": unpriced}
+
+
+@app.get("/trips", response_model=None)
 def list_all_trips(
     month_plan_id: int | None = None,
     year: int | None = None,
@@ -1978,8 +2005,9 @@ def list_all_trips(
     vehicle_id: int | None = None,
     driver_id: int | None = None,
     mode: Literal["all", "manual", "generated", "private"] = "all",
+    fuel_estimate: bool = False,
     db: Session = Depends(get_db),
-) -> list[dict]:
+) -> list[dict] | dict:
     query = (
         db.query(models.Trip)
         .join(models.MonthPlan, models.MonthPlan.id == models.Trip.month_plan_id)
@@ -2003,7 +2031,14 @@ def list_all_trips(
         query = query.filter(models.Trip.is_private.is_(True))
 
     rows = query.order_by(models.Trip.trip_date.asc(), models.Trip.id.asc()).all()
-    return [serialize_trip(r) for r in rows]
+    if not fuel_estimate:
+        return [serialize_trip(r) for r in rows]
+    # Opt-in: {"trips": [... + "fuel_estimate" (object for manual non-private rows, else null)], "fuel_estimate_summary": {...}}
+    estimates, summary = _fuel_estimates(db, rows)
+    return {
+        "trips": [{**serialize_trip(r), "fuel_estimate": estimates.get(r.id)} for r in rows],
+        "fuel_estimate_summary": summary,
+    }
 
 
 @app.put("/trips/{trip_id}")
