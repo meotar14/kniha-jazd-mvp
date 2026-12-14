@@ -16,7 +16,7 @@ def test_cr1_f1_text_that_starts_with_a_date_stays_whole_in_the_table():
         """,
     )
     html = out["html"]
-    assert "<td>2026-03-05 návšteva u zákazníka</td>" in html, html
+    assert "<td class='txt'>2026-03-05 návšteva u zákazníka</td>" in html, html
     assert "<td>05.03.2026</td>" in html  # a bare date and the API's timestamps still become dd.mm.yyyy
     assert html.count("05.03.2026") == 4
 
@@ -38,6 +38,8 @@ let refuelsCache = [], plansCache = [{ id: 1 }], tripsCache = [];
 const calls = [], rendered = {};
 function confirm() { return true; }
 function show() {}
+function showError() {}
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 function render(id, html) { rendered[id] = html; }
 function tableHtml() { return "TABLE"; }
 function prepareBulkDeleteStub() {}

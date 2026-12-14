@@ -37,7 +37,7 @@ def test_manual_row_shows_a_labelled_estimate_with_litres_price_and_date():
     assert "odhad paliva: ~9,00 EUR" in html
     assert "6,0 l × 1,500 EUR/l, tankovanie 02.03.2026" in html
     assert "Orientačný údaj, nie účtovný doklad" in html
-    assert "<th>odhad paliva</th>" in html
+    assert "<th class='txt'>Odhad paliva</th>" in html
 
 
 @needs_node
@@ -48,7 +48,7 @@ def test_unpriced_manual_row_says_bez_ceny_and_generated_or_private_rows_show_no
         {"id": 3, "generated": False, "is_private": True, "fuel_estimate": None},
         {"id": 4, "generated": False, "is_private": False, "fuel_estimate": {"litres": None, "price_per_litre": None, "price_date": None, "cost_eur": None}},
     ])
-    cells = re.findall(r"<td>(.*?)</td>", html)
+    cells = re.findall(r"<td(?: class='txt')?>(.*?)</td>", html)
     # id, estimate per row
     assert cells[1].startswith('<span title="odhad paliva: bez ceny') and ">bez ceny</span>" in cells[1]
     assert cells[3] == "" and cells[5] == ""
@@ -61,7 +61,7 @@ def test_the_estimate_is_never_shown_without_the_word_odhad_and_text_is_escaped(
     bad = dict(PRICED, price_date="<img src=x onerror=alert(1)>")
     html = _html([{"id": 1, "generated": False, "is_private": False, "fuel_estimate": bad}])
     assert "<img" not in html
-    for m in re.findall(r"<td>(.*?)</td>", html)[1:]:
+    for m in re.findall(r"<td(?: class='txt')?>(.*?)</td>", html)[1:]:
         assert "odhad" in m or m == "" or "bez ceny" in m
 
 

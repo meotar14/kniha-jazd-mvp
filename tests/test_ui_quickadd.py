@@ -180,6 +180,7 @@ async function callApi(path, method = "GET", body = null) {
 }
 const messages = [];
 function show(m) { messages.push(m); }
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 function flashSaved() {}
 let reloads = 0;
 async function loadTripsFiltered() { reloads += 1; }
@@ -558,6 +559,7 @@ def test_generate_month_updates_the_plan_in_the_unfiltered_cache_too():
       let allPlansCache = [{ id: 1, private_km_enabled: false }, { id: 2, private_km_enabled: false }];   // a plan filter is active: other objects
       async function callApi() { return { generated_trips: 0 }; }
       function show() {}
+      function showError() {}
       async function loadTripsFiltered() { throw new Error("reload failed"); }   // the reload at the end never happens
       async function loadMonthPlans() {}
     """, ["generateMonth"], """

@@ -90,6 +90,7 @@ let captured = {};
 function openFormModal(title, html, onSubmit) { captured = { html, onSubmit }; }
 function closeFormModal() {}
 function show(m) { messages.push(m); }
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 async function loadTripsFiltered() {}
 async function loadRefuelsByMonth() {}
 function customersForVehicle() { return []; }

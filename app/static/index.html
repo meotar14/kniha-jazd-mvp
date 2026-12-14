@@ -6,195 +6,494 @@
     <title>Kniha jazd</title>
     <style>
       :root {
-        --bg: #eef4f8;
+        --bg: #fff8e1;
         --card: #ffffff;
-        --ink: #1f2937;
-        --muted: #516175;
-        --line: #d1dbe6;
-        --accent: #0f766e;
-        --accent-2: #115e59;
-        --panel: #f8fbfd;
-        --danger: #b91c1c;
+        --ink: #002d72;
+        --muted: #4a5a7f;
+        --line: #e8dcb4;
+        --accent: #f9a825;
+        --accent-2: #e69500;
+        --accent-ink: #002d72;
+        --nav: #ffffff;
+        --nav-ink: #002d72;
+        --panel: #fffdf4;
+        --danger: #b3261e;
+        --danger-ink: #ffffff;
+        --ok: #1b6e3a;
+        --ok-bg: #e8f5ec;
+        --warn: #7a4b00;
+        --warn-bg: #fff3cd;
+        --ring: #002d72;
+        --btn-line: #c3cad8;
+        --group: #f3f1ea;
+        --shadow: 0 2px 14px rgba(0, 45, 114, 0.07);
+        /* measured on the reference image (navrh 3, 1487 px wide): title 42, card title 30, body 17-19, labels 15-17, row pitch 55, button 46, top bar 77 */
+        --fs-title: 40px;
+        --fs-h2: 28px;
+        --fs-h3: 22px;
+        --fs-body: 17px;
+        --fs-label: 15px;
+        --fs-small: 14px;
+        --pad-card: 22px;
+        --radius: 16px;
+        --radius-ctl: 10px;
         color-scheme: light;
       }
       body[data-theme="dark"] {
-        --bg: #0d1520;
-        --card: #121d2b;
-        --ink: #e5edf7;
-        --muted: #9fb0c5;
-        --line: #2a3a51;
-        --accent: #0d9488;
-        --accent-2: #0f766e;
-        --panel: #101a28;
-        --danger: #dc2626;
+        --bg: #0a1428;
+        --card: #112242;
+        --ink: #f5ecd0;
+        --muted: #aab7d3;
+        --line: #2d4270;
+        --accent: #f9a825;
+        --accent-2: #ffbf47;
+        --accent-ink: #0a1428;
+        --nav: #0d1b36;
+        --nav-ink: #f5ecd0;
+        --panel: #0e1c38;
+        --danger: #ff8a80;
+        --danger-ink: #1c0603;
+        --ok: #7fd49a;
+        --ok-bg: #12301f;
+        --warn: #ffd37a;
+        --warn-bg: #33270a;
+        --ring: #f9a825;
+        --btn-line: #46598a;
+        --group: #1a2d52;
+        --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
         color-scheme: dark;
       }
+      @media (max-width: 1180px) { :root { --fs-title: 34px; --fs-h2: 26px; } }
+      @media (max-width: 700px) { :root { --fs-title: 28px; --fs-h2: 24px; --fs-h3: 20px; --fs-body: 16px; --pad-card: 18px; } }
       * { box-sizing: border-box; }
       body {
         margin: 0;
         color: var(--ink);
-        font-family: "Segoe UI", "Helvetica Neue", sans-serif;
-        background: radial-gradient(circle at 90% 0%, #dceeea, var(--bg) 50%);
-        position: relative;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: var(--fs-body);
+        line-height: 1.4;
+        background: var(--bg);
         overflow-x: hidden;
       }
-      body[data-theme="dark"] {
-        background: radial-gradient(circle at 90% 0%, #142734, var(--bg) 55%);
-      }
-      body::before {
-        content: "";
-        position: fixed;
-        inset: -18vh -18vw;
-        pointer-events: none;
-        background-image: var(--brand-watermark);
-        background-repeat: repeat;
-        background-position: 0 0;
-        background-size: 120px auto;
-        opacity: 0.028;
-        filter: saturate(0.9);
-        transform: rotate(-18deg);
-        transform-origin: center;
-        z-index: 0;
-      }
-      body[data-theme="dark"]::before {
-        opacity: 0.05;
-      }
-      .wrap { max-width: 1460px; margin: 0 auto; padding: 18px; position: relative; }
-      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-      .brand { display: flex; align-items: center; gap: 10px; }
-      #company_logo { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fff; display: none; }
-      h1 { margin: 0; }
-      h2 { margin: 0 0 10px; font-size: 1rem; }
-      .muted { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
-      .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; position: relative; z-index: 1; }
-      .tab-btn {
-        width: auto; margin: 0; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-        font-weight: 700; padding: 8px 14px; border-radius: 999px;
-      }
-      .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+      svg.ico { width: 22px; height: 22px; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .skip { position: absolute; left: -999px; top: 0; background: var(--card); color: var(--ink); padding: 8px 12px; z-index: 3000; }
+      .skip:focus { left: 8px; top: 8px; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .wrap { max-width: 1520px; margin: 0 auto; padding: 24px 32px 18px; }
+      .topnav { background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 45, 114, 0.05); }
+      .topnav-inner { max-width: 1520px; margin: 0 auto; padding: 14px 24px; min-height: 77px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+      .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .brand-mark { width: 40px; height: 40px; border-radius: 10px; background: #002d72; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+      .brand-mark svg { width: 24px; height: 24px; }
+      #company_logo { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: none; }
+      h1 { margin: 0; font-size: 27px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
+      .brand-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: baseline; }
+      h2 { margin: 0 0 12px; font-size: var(--fs-h3); font-weight: 800; }
+      .muted { color: var(--muted); font-size: var(--fs-label); margin: 0 0 14px; }
+      .topnav .muted { color: var(--muted); margin: 2px 0 0; font-size: 13px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 auto 0 8px; }
+      .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 10px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
+      .tab-btn:hover { background: var(--panel); }
+      .tab-btn.active { border-bottom-color: var(--ring); }
+      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
+      .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
+      .ctl:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
+      .ctl select, .ctl input { min-height: 0; height: 44px; margin: 0; border: 0; background: transparent; padding: 0 22px 0 0; font-size: 17px; font-weight: 700; color: var(--ink); appearance: none; -webkit-appearance: none; border-radius: 6px; width: auto; }
+      .ctl select:focus-visible, .ctl input:focus-visible { outline: none; }
+      .ctl .chev { position: absolute; width: 18px; height: 18px; pointer-events: none; }
+      .ctl-sel { position: relative; display: inline-flex; align-items: center; }
+      .ctl-sel .chev { right: 0; }
+      .ctl input { width: 60px; flex: 0 0 auto; padding-right: 0; -moz-appearance: textfield; appearance: textfield; }
+      .ctl input::-webkit-inner-spin-button, .ctl input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      .topnav .ctx-top #ctx_vehicle { max-width: min(340px, 100%); }
+      .ctx-top label { position: absolute; left: -9999px; }
+      .ctx-step { display: flex; gap: 2px; }
+      .ctl .ctx-step button { width: 32px; min-height: 0; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 8px; background: transparent; font-size: 20px; line-height: 1; }
+      .ctl .ctx-step button:hover { background: var(--panel); }
+      .ctx-top [hidden] { display: none; }
+      #theme_toggle { width: 46px; height: 46px; min-height: 0; padding: 0; margin: 0; }
       .tab-panel { display: none; }
       .tab-panel.active { display: block; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-      .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; position: relative; z-index: 1; }
-      label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 4px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad-card); box-shadow: var(--shadow); position: relative; }
+      label { display: block; font-size: var(--fs-label); font-weight: 500; color: var(--muted); margin-bottom: 6px; }
       input, select, button {
-        width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line);
-        margin-bottom: 10px; background: var(--card); color: var(--ink);
+        width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-ctl); border: 1px solid var(--btn-line);
+        margin-bottom: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px;
       }
-      button { border: 0; color: #fff; background: var(--accent); font-weight: 700; cursor: pointer; }
-      button:hover { background: var(--accent-2); }
-      .btn-small { width: auto; margin: 0; padding: 6px 8px; font-size: 0.78rem; }
-      .btn-danger { background: var(--danger); }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-      .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
-      .table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: auto; background: var(--panel); min-height: 120px; }
-      table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-      th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 7px 8px; white-space: nowrap; }
-      th { background: color-mix(in oklab, var(--panel) 75%, #fff 25%); position: sticky; top: 0; }
-      .actions { display: flex; gap: 6px; }
-      .actions-col {
-        position: sticky;
-        right: 0;
-        background: var(--panel);
-        z-index: 2;
-      }
-      .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }
-      .pill.generated { background: #d1fae5; color: #065f46; }
-      .pill.manual { background: #e0e7ff; color: #3730a3; }
-      .pill.private { background: #fee2e2; color: #991b1b; }
+      input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; padding: 0; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--ink); }
+      label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 4px; color: var(--ink); }
+      input[type="file"]::file-selector-button { font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: 8px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
+      select { -webkit-appearance: none; appearance: none; padding-right: 38px; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002d72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+      body[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ecd0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+      .ctl select, body[data-theme="dark"] .ctl select { background-image: none; padding-right: 22px; }
+      button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--btn-line); color: var(--ink); background: var(--card); font-weight: 700; cursor: pointer; }
+      button:hover { background: var(--panel); }
+      button.btn-primary, .btn-primary, #t_save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      button.btn-primary:hover, #t_save:hover { background: var(--accent-2); border-color: var(--accent-2); }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+      #main:focus { outline: none; }
+      .btn-small { width: auto; min-height: 36px; margin: 0; padding: 6px 12px; font-size: 14px; }
+      button.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
+      button.btn-danger:hover { background: var(--danger); filter: brightness(0.92); }
+      button.btn-danger-outline, button.btn-danger-outline:hover { background: transparent; color: var(--danger); border-color: var(--danger); }
+      .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .row > div { min-width: 0; }
+      .row input, .row select { min-width: 0; }
+      .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+      .toolbar > * { margin-bottom: 0; }
+      .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; margin-top: 12px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
+      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
+      .table-wrap:has(> table:empty) { display: none; }
+      table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
+      th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
+      .actions { display: flex; gap: 8px; }
+      .actions-col { position: sticky; right: 0; background: var(--panel); z-index: 2; box-shadow: -1px 0 0 var(--line), -6px 0 8px -6px rgba(0, 45, 114, 0.18); }
+      .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; }
+      .pill.generated { background: #d6ecd9; color: #14532d; }
+      .pill.manual { background: #dbe4fb; color: #1e2f7a; }
+      .pill.private { background: #fadcd9; color: #7a1710; }
+      body[data-theme="dark"] .pill.generated { background: #1c4a2c; color: #c9f2d4; }
+      body[data-theme="dark"] .pill.manual { background: #26376e; color: #d8e1ff; }
+      body[data-theme="dark"] .pill.private { background: #5a2020; color: #ffd9d4; }
       .output {
-        background: #0b1020; color: #d5e2ff; border-radius: 10px; padding: 12px; min-height: 110px;
-        margin-top: 14px; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        position: relative; z-index: 1;
+        background: #0b1020; color: #d5e2ff; border-radius: 10px; padding: 12px; min-height: 80px;
+        margin-top: 8px; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px;
       }
-      .footer-brand {
-        position: fixed; right: 12px; bottom: 10px; font-size: 0.78rem; color: var(--muted);
-        background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px;
-        z-index: 2;
-      }
+      .log { margin-top: 18px; }
+      .log summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+      .footer-brand { margin: 22px 0 6px; font-size: 14px; color: var(--muted); text-align: center; }
       .footer-brand strong { color: var(--ink); }
-      .mini-meta { font-size: 0.82rem; color: var(--muted); }
-      .inline-check { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
-      .inline-check input { width: auto; margin: 0; }
+      .inline-check { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; font-size: var(--fs-label); }
+      .inline-check input { width: auto; min-height: 0; margin: 0; }
       .modal {
-        position: fixed; inset: 0; background: rgba(9, 17, 28, 0.55); display: none; align-items: center; justify-content: center;
+        position: fixed; inset: 0; background: rgba(5, 12, 28, 0.6); display: none; align-items: center; justify-content: center;
         padding: 24px; z-index: 1000;
       }
       .modal.open { display: flex; }
       .modal-card {
-        width: min(760px, 100%); max-height: 88vh; overflow: auto; background: var(--card); border: 1px solid var(--line);
-        border-radius: 16px; padding: 16px;
+        width: min(760px, 100%); max-height: 90vh; overflow: auto; background: var(--card); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: var(--pad-card); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
       }
-      .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .modal-head h2 { margin: 0; font-size: var(--fs-h3); }
       .modal-head button { width: auto; margin: 0; }
-      .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+      .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
       .modal-actions button { width: auto; margin: 0; }
+      .modal-actions #edit_modal_delete { margin-right: auto; }
+      .modal-actions [hidden] { display: none; }
       .notice {
-        display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; font-weight: 700;
-        border: 1px solid #86efac; background: #ecfdf3; color: #166534;
+        display: none; margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 700;
+        border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
       }
       .notice.show { display: block; }
+      .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 12px 0 28px; }
+      .page-title { margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+      .page-sub { margin: 8px 0 0; color: var(--muted); font-size: 19px; }
+      .today { margin: 0; color: var(--muted); font-size: 17px; }
+      .list-card h3 { margin: 0; font-size: var(--fs-h2); font-weight: 800; }
+      .list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+      .list-head h2 { font-size: var(--fs-h2); }
+      .list-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+      .list-actions > button { width: auto; margin: 0; }
+      .menu { position: relative; }
+      .menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); padding: 10px 16px; font-weight: 700; font-size: 16px; background: var(--card); }
+      .menu summary::-webkit-details-marker { display: none; }
+      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 250px; max-width: min(340px, calc(100vw - 32px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+      .menu-items button { margin: 0 0 4px; justify-content: flex-start; text-align: left; border: 0; }
+      .card[style*="grid-column"] > button { width: auto; margin-right: 10px; }
+      .group-menu { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+      .group-menu > summary { cursor: pointer; padding: 11px 16px; font-weight: 700; }
+      .group-menu > .toolbar { padding: 0 14px 14px; }
+      .list-filter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+      .list-filter svg { color: var(--ink); }
+      .list-filter select { width: auto; margin: 0; min-width: 230px; }
+      .list-filter .muted { margin: 0; }
+      .group-row { display: flex; justify-content: space-between; align-items: center; background: var(--group); border-radius: 10px; padding: 10px 16px; font-weight: 800; font-size: 20px; margin-top: 10px; }
+      .group-row span:last-child { font-weight: 500; color: var(--muted); font-size: 16px; }
+      .rec { display: grid; grid-template-columns: 28px 112px minmax(0, 1fr) 128px 112px 92px; gap: 12px; align-items: center; padding: 10px 16px; min-height: 52px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
+      .rec:hover { background: var(--panel); }
+      .rec .what { min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
+      .rec .what small { display: block; color: var(--muted); font-size: var(--fs-small); }
+      .rec .chips { display: contents; }
+      .rec .num { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; }
+      .rec .plain { font-variant-numeric: tabular-nums; }
+      .rec svg { width: 24px; height: 24px; stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rec .date { font-size: 17px; }
+      .chip { display: inline-block; justify-self: start; padding: 3px 12px; border-radius: 999px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+      .chip.service { background: #ddedfd; color: #002d72; }
+      .chip.private { background: #fdefce; color: #5c3b00; }
+      .chip.origin { background: #eeeeee; color: #3d3d3d; }
+      .chip.refuel { background: #eeeeee; color: #3d3d3d; }
+      body[data-theme="dark"] .chip.service { background: #1f3a6d; color: #dbe9fb; }
+      body[data-theme="dark"] .chip.private { background: #4d3a0c; color: #fdeab8; }
+      body[data-theme="dark"] .chip.origin { background: #2a3550; color: #e5e8f0; }
+      body[data-theme="dark"] .chip.refuel { background: #2a3550; color: #e5e8f0; }
+      .list-strip { margin-top: 16px; padding: 16px 20px; border-radius: 12px; background: var(--panel); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-weight: 800; font-size: 21px; }
+      .list-strip:empty { display: none; }
+      .list-strip a { color: var(--ink); font-weight: 500; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
+      .empty-box { padding: 24px; text-align: center; color: var(--muted); }
+      .top-stack { position: sticky; top: 0; z-index: 40; }
+      .action-bar { display: none; align-items: center; gap: 8px; margin: 0 0 12px; background: var(--card); border-radius: 10px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+      .action-bar.show { display: flex; }
+      .action-bar.error { border-color: var(--danger); }
+      .action-bar button { margin: 0; }
+      .action-status { margin: 0; flex: 1; min-height: 0; font-weight: 600; }
+      .action-status:empty, .modal-msg:empty { display: none; }
+      .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
+      .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
+      @media (max-width: 700px), (pointer: coarse) {
+        input, select, textarea { font-size: 16px; }
+        .tab-btn { min-height: 44px; }
+        .ctl .ctx-step button { width: 44px; height: 44px; }
+        .btn-small { min-height: 44px; padding: 10px 14px; }
+        .modal-head button { min-height: 44px; padding: 10px 14px; }
+      }
+      @media (max-width: 700px) {
+        .row { grid-template-columns: minmax(0, 1fr); }
+        .rec { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "icon chips chips"; row-gap: 6px; padding: 12px 8px; }
+        .rec > svg { grid-area: icon; }
+        .rec .date { grid-area: date; font-size: 15px; color: var(--muted); }
+        .rec .what { grid-area: what; font-size: 17px; }
+        .rec .chips { grid-area: chips; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .rec .num { grid-area: num; }
+        .topnav-inner { padding: 10px 16px; gap: 10px 12px; }
+        .wrap { padding: 16px 16px 12px; }
+        .brand { flex: 1 1 100%; }
+        .tabs { width: 100%; margin: 0; }
+        .topnav .ctx-top { margin-left: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+        .ctl-vehicle { grid-column: 1 / -1; }
+        .ctl-vehicle .ctl-sel, .ctl-vehicle select { flex: 1 1 auto; width: 100%; }
+        .ctl-period { justify-content: space-between; min-width: 0; gap: 4px; padding: 0 2px 0 12px; }
+        .ctl-period > .ico { display: none; }
+        .ctl-period select, .ctl-period input { font-size: 16px; }
+        .ctl-period input { width: 48px; }
+        .ctl-period .ctx-step { flex: 0 0 auto; }
+        #ctx_plan_wrap { grid-column: 1 / -1; }
+        .tab-btn { font-size: 16px; padding: 8px 8px; }
+        .page-head { margin-bottom: 18px; }
+        .page-sub { font-size: 16px; }
+        .list-strip { font-size: 17px; }
+        .group-row { font-size: 18px; }
+      }
+      .stepper { display: flex; align-items: center; gap: 0; margin: 0 0 24px; }
+      .stepper button { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 12px; padding: 6px 4px; font-size: 20px; font-weight: 400; flex: 0 0 auto; }
+      .stepper button + button::before { content: ""; display: block; width: clamp(16px, 8vw, 150px); height: 1px; background: var(--btn-line); margin-right: 14px; }
+      .stepper button:not(:first-child) { flex: 1 1 auto; justify-content: center; }
+      .stepper .step-no { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--btn-line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); background: var(--card); flex: 0 0 auto; font-size: 20px; }
+      .stepper button.active .step-no { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 800; }
+      .stepper button.active .step-label { font-weight: 800; }
+      .step-view { display: none; } .step-view.active { display: block; }
+      .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+      .export-grid p { margin: 0; }
+      @media (max-width: 700px) { .stepper .step-label { display: none; } .stepper button.active .step-label { display: inline; } .stepper { justify-content: space-between; } .stepper button + button::before { display: none; } .stepper button:not(:first-child) { flex: 0 1 auto; } .stepper .step-no { width: 38px; height: 38px; font-size: 17px; } .stepper button { font-size: 17px; } }
+      .month-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+      .summary-col, .month-main { min-width: 0; }
+      .summary h3 { margin: 0; font-size: var(--fs-h2); font-weight: 800; }
+      .summary .period { margin: 4px 0 16px; font-size: 19px; color: var(--ink); }
+      .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 16px; }
+      .kv dt { color: var(--ink); margin: 0; }
+      .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 18px; }
+      .kv.sub { padding-left: 14px; font-size: 16px; color: var(--muted); }
+      .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 500; font-size: 17px; }
+      .kv-group { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+      .kv-group:first-of-type { border-top: 0; padding-top: 0; }
+      .diff-row { border-radius: 10px; padding: 10px 14px; margin: 6px 0; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .diff-row.ok { background: var(--ok-bg); color: var(--ok); }
+      .diff-row.unknown { background: var(--panel); color: var(--muted); border: 1px dashed var(--line); font-weight: 600; font-size: 15px; }
+      .diff-row .kv { padding: 0; } .diff-row dt, .diff-row dd { color: inherit; }
+      .diff-row dd { font-size: 21px; }
+      .summary-generate { margin-top: 16px; }
+      .summary-generate[hidden] { display: none; }
+      .summary-generate .inline-check { font-size: 14px; align-items: flex-start; }
+      .summary-generate button { margin: 0; }
+      .btn-outline-gold, button.btn-outline-gold { background: var(--card); border: 2px solid var(--accent); color: var(--ink); min-height: 50px; font-size: 18px; border-radius: var(--radius-ctl); }
+      .summary-link { margin: 14px 4px; }
+      .summary-link a { color: var(--ink); font-size: 18px; }
+      .ctx-state { margin: 0 0 14px; }
+      .ctx-state:empty { display: none; }
+      .ctx-state .state-box { border: 1px dashed var(--ink); border-radius: 12px; padding: 14px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+      .ctx-state .state-box p { margin: 0; flex: 1 1 260px; }
+      .ctx-state .state-box button { width: auto; margin: 0; }
+      @media (max-width: 1180px) { .month-layout { grid-template-columns: minmax(0, 1fr); } }
+      .subnav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+      .subnav button { width: auto; margin: 0; }
+      .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .sub-section { display: none; }
+      .sub-section.active { display: block; }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <div id="save_notice" class="notice">Uložené.</div>
-      <div class="topbar">
+    <a class="skip" href="#main">Preskočiť na obsah</a>
+    <header class="topnav">
+      <div class="topnav-inner">
         <div class="brand">
+          <span class="brand-mark" id="brand_mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4v-4z"/><path d="M8 13.5h.01M16 13.5h.01"/></svg></span>
           <img id="company_logo" alt="Logo" />
           <div>
-            <h1>Kniha jazd</h1>
-            <p id="company_label" class="muted" style="margin:0;">Firemny rezim</p>
-            <div id="header_meta" class="mini-meta"></div>
+            <h1>Kniha jazd<span class="brand-dot" aria-hidden="true"></span></h1>
+            <p id="company_label" class="muted" style="margin:0;">Firemný režim</p>
           </div>
         </div>
-        <button style="width:auto;" onclick="toggleTheme()">Prepnúť tmavý režim</button>
+        <nav class="tabs" aria-label="Hlavná navigácia">
+          <button class="tab-btn active" data-tab="mesiac" onclick="openTab('mesiac')">Mesiac</button>
+          <button class="tab-btn" data-tab="jazdy" onclick="openTab('jazdy')">Jazdy</button>
+          <button class="tab-btn" data-tab="evidencia" onclick="openTab('evidencia')">Evidencia</button>
+          <button class="tab-btn" data-tab="nastavenia" onclick="openTab('nastavenia')">Nastavenia</button>
+        </nav>
+        <div class="ctx-top" role="group" aria-label="Vozidlo a obdobie">
+          <div class="ctl ctl-vehicle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17v2M18 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4v-4zM7.5 13.5h.01M16.5 13.5h.01"/></svg><span class="ctl-sel"><label for="ctx_vehicle">Vozidlo</label><select id="ctx_vehicle" onchange="onContextChange()"></select><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+          <div class="ctl ctl-period"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span class="ctl-sel"><label for="ctx_month">Mesiac</label><select id="ctx_month" onchange="onContextChange()"></select><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><label for="ctx_year">Rok</label><input id="ctx_year" type="number" min="2000" max="2100" onchange="onContextChange()" />
+            <span class="ctx-step">
+              <button type="button" id="ctx_prev" aria-label="Predchádzajúci mesiac" title="Predchádzajúci mesiac" onclick="shiftContextMonth(-1)">‹</button>
+              <button type="button" id="ctx_next" aria-label="Nasledujúci mesiac" title="Nasledujúci mesiac" onclick="shiftContextMonth(1)">›</button>
+            </span>
+          </div>
+          <span id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></span>
+          <button id="theme_toggle" onclick="toggleTheme()" aria-label="Prepnúť tmavý režim" title="Prepnúť tmavý režim">◐</button>
+        </div>
+      </div>
+    </header>
+    <div class="wrap" id="main" tabindex="-1">
+      <div class="top-stack">
+        <div id="save_notice" class="notice" role="status">Uložené.</div>
+        <div class="action-bar" id="action_bar">
+          <p id="action_status" class="action-status" role="status"></p>
+          <button type="button" id="action_dismiss" class="btn-small" aria-label="Zavrieť správu" title="Zavrieť správu" onclick="clearStatus()">×</button>
+        </div>
       </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="jazdy" onclick="openTab('jazdy')">Jazdy</button>
-        <button class="tab-btn" data-tab="report" onclick="openTab('report')">Report</button>
-        <button class="tab-btn" data-tab="plany" onclick="openTab('plany')">Plány</button>
-        <button class="tab-btn" data-tab="auta" onclick="openTab('auta')">Autá</button>
-        <button class="tab-btn" data-tab="vodici" onclick="openTab('vodici')">Vodiči</button>
-        <button class="tab-btn" data-tab="zakaznici" onclick="openTab('zakaznici')">Zákazníci</button>
-        <button class="tab-btn" data-tab="nastavenia" onclick="openTab('nastavenia')">Nastavenia</button>
-      </div>
-
-      <section id="tab-jazdy" class="tab-panel active">
-        <div class="grid">
-          <div class="card">
-            <h2>Ručná jazda</h2>
-            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
-            <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
-            <div class="row">
-              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
-              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
-              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
+      <section id="tab-mesiac" class="tab-panel active">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">Mesačná kniha jázd</h2>
+            <p class="page-sub">Spravuj jazdy, tankovania a kilometre za vybraný mesiac.</p>
+          </div>
+          <p class="today" id="today_line"></p>
+        </div>
+        <div id="ctx_state" class="ctx-state"></div>
+        <nav class="stepper" id="stepper" aria-label="Kroky mesiaca">
+          <button type="button" data-step="1" onclick="openMonthStep(1)"><span class="step-no">1</span><span class="step-label">Plán</span></button>
+          <button type="button" data-step="2" class="active" aria-current="step" onclick="openMonthStep(2)"><span class="step-no">2</span><span class="step-label">Jazdy a tankovania</span></button>
+          <button type="button" data-step="3" onclick="openMonthStep(3)"><span class="step-no">3</span><span class="step-label">Kontrola</span></button>
+          <button type="button" data-step="4" onclick="openMonthStep(4)"><span class="step-no">4</span><span class="step-label">Export</span></button>
+        </nav>
+        <div class="month-layout">
+        <aside class="summary-col" aria-label="Súhrn plánu">
+          <div class="card summary">
+            <div id="summary_body"></div>
+            <div class="summary-generate" id="summary_generate" hidden>
+              <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
+              <button type="button" id="generate_btn" class="btn-outline-gold" onclick="generateMonth()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 15 9M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M8 4v1"/><path d="m15 9 2 2"/></svg><span id="generate_label">Generuj jazdy (preferuj pracovné dni)</span></button>
+              <p id="generate_msg" class="muted" role="status" style="margin:6px 0 0;"></p>
             </div>
-            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
-            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
-            <label>Štart adresa</label><input id="t_start" />
-            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
-            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
-            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
-            <label>Účel cesty / poznámka</label><input id="t_note" />
-            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
-            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
           </div>
+          <p class="summary-link"><a href="#" onclick="openMonthStep(1); return false;">Zobraziť všetky mesačné plány</a></p>
+        </aside>
+        <div class="month-main">
+        <div class="step-view active" id="step-2"><div class="card list-card">
+          <div class="list-head">
+            <h3>Jazdy a tankovania</h3>
+            <div class="list-actions">
+              <button type="button" id="add_trip_btn" class="btn-primary" onclick="openAddTrip()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pridať jazdu</button>
+              <button type="button" id="add_refuel_btn" onclick="openAddRefuel()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M3 21h13M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5"/></svg>Tankovanie</button>
+              <details class="menu" id="export_menu">
+                <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Export<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <div class="menu-items">
+                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div class="list-filter">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4L4 5z"/></svg><label for="month_filter" class="sr-only">Zobraziť</label>
+            <select id="month_filter" onchange="renderMonthList()">
+              <option value="all">Všetky záznamy</option>
+              <option value="trips">Všetky jazdy</option>
+              <option value="manual">Len ručné jazdy</option>
+              <option value="generated">Len generované služobné</option>
+              <option value="private">Len súkromné</option>
+              <option value="refuels">Len tankovania</option>
+            </select>
+            <span id="month_counts" class="muted" role="status" style="margin:0;"></span>
+          </div>
+          <div id="month_list"></div>
+          <div class="list-strip" id="month_strip"></div>
+        </div></div>
+        <div class="step-view" id="step-1">
+          <div class="card" id="plan_detail_card">
+            <div class="list-head">
+              <h3>Plán</h3>
+              <div class="list-actions">
+                <button type="button" id="edit_plan_btn" onclick="editContextPlan()">Upraviť plán</button>
+                <button type="button" class="btn-primary" onclick="startNewPlanFromContext()">Nový plán</button>
+              </div>
+            </div>
+            <div id="plan_detail"></div>
+          </div>
+          <div class="grid" style="margin-top:14px;">
           <div class="card">
-            <h2>Tankovanie</h2>
-            <label>Vozidlo</label><select id="r_vehicle"></select>
-            <label>Dátum</label><input id="r_date" type="date" />
-            <label>Litre</label><input id="r_liters" type="number" step="0.1" />
-            <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
-            <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
-            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Zahraničie</label>
-            <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
-            <button onclick="createRefuel()">Uložiť tankovanie</button>
+            <h2>Zoznam plánov</h2>
+            <div class="toolbar">
+              <select id="plan_filter_vehicle"></select>
+              <select id="plan_filter_driver"></select>
+              <input id="plan_filter_year" type="number" placeholder="Rok" />
+              <input id="plan_filter_month" type="number" placeholder="Mesiac (1-12)" />
+              <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
+              <button onclick="loadMonthPlans()">Filtrovať</button>
+            </div>
+            <div class="table-wrap"><table id="plans_table"></table></div>
           </div>
+          </div>
+        </div>
+        <div hidden>
+          <label for="x_mid">Mesačný plán (kópia výberu hore; používajú ho generovanie, report a exporty)</label>
+          <select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select>
+        </div>
+        <div class="step-view" id="step-3">
+          <div class="card">
+            <div class="list-head">
+              <h3>Kontrola</h3>
+              <div class="list-actions"><button type="button" onclick="loadReport(); refreshMonthView()">Načítať report znova</button></div>
+            </div>
+            <div id="report_detail"></div>
+            <div id="report_metrics" class="muted"></div>
+          </div>
+        </div>
+        <div class="step-view" id="step-4">
+          <div class="card">
+            <h3 style="margin:0 0 6px;">Export</h3>
+            <p class="muted">Exporty patria k plánu, ktorý je vybraný hore (vozidlo, mesiac, prípadne vodič).</p>
+            <div class="export-grid">
+              <div><button type="button" onclick="downloadTripsCsv()">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadTripsXlsx()">Jazdy plánu (Excel)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button><p class="muted">Mesačný plán, jazdy aj tankovania.</p></div>
+              <div><button type="button" onclick="downloadReportCsv()">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
+              <div><button type="button" onclick="openTab('jazdy')">Export podľa filtrov…</button><p class="muted">Jazdy podľa filtrov (CSV, Excel) sú v karte Jazdy.</p></div>
+            </div>
+          </div>
+        </div>
+        </div>
+        </div>
+      </section>
+
+      <section id="tab-jazdy" class="tab-panel">
+        <div class="grid">
           <div class="card" style="grid-column:1 / -1;">
-            <h2>Zoznam jázd a tankovaní</h2>
+            <div class="list-head">
+              <h2 style="margin:0;">Zoznam jázd a tankovaní</h2>
+              <div class="list-actions">
+                <button type="button" id="jazdy_add_trip_btn" class="btn-primary" onclick="openAddTrip()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pridať jazdu</button>
+                <button type="button" id="jazdy_add_refuel_btn" onclick="openAddRefuel()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M3 21h13M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5"/></svg>Tankovanie</button>
+              </div>
+            </div>
             <div class="toolbar">
               <select id="trip_filter_plan">
                 <option value="">Všetky plány</option>
@@ -213,18 +512,24 @@
               <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd CSV</button>
               <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd Excel</button>
             </div>
-            <div class="toolbar">
-              <select id="trip_column_select"></select>
-              <button onclick="moveTripColumn(-1)">Posun stĺpec vľavo</button>
-              <button onclick="moveTripColumn(1)">Posun stĺpec vpravo</button>
-              <button onclick="toggleTripColumnVisibility()">Skryť/Zobraziť stĺpec</button>
-            </div>
-            <div class="toolbar">
-              <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
-              <select id="list_mid_refuels"></select>
-              <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
-              <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
-            </div>
+            <details class="group-menu" id="jazdy_columns">
+              <summary>Stĺpce</summary>
+              <div class="toolbar">
+                <select id="trip_column_select"></select>
+                <button onclick="moveTripColumn(-1)">Posun stĺpec vľavo</button>
+                <button onclick="moveTripColumn(1)">Posun stĺpec vpravo</button>
+                <button onclick="toggleTripColumnVisibility()">Skryť/Zobraziť stĺpec</button>
+              </div>
+            </details>
+            <details class="group-menu" id="jazdy_bulk">
+              <summary>Hromadné akcie</summary>
+              <div class="toolbar">
+                <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
+                <select id="list_mid_refuels"></select>
+                <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
+                <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
+              </div>
+            </details>
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
@@ -232,58 +537,13 @@
         </div>
       </section>
 
-      <section id="tab-report" class="tab-panel">
-        <div class="grid">
-          <div class="card">
-            <h2>Generovanie a report</h2>
-            <label>Mesačný plán</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select>
-            <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
-            <button onclick="generateMonth()">Generuj jazdy (preferuj pracovné dni)</button>
-            <button onclick="loadReport()">Načítaj report</button>
-            <button onclick="downloadTripsCsv()">Export jázd pre plán CSV</button>
-            <button onclick="downloadTripsXlsx()">Export jázd pre plán Excel</button>
-            <button onclick="downloadMonthPlanFullXlsx()">Export mesačného plánu (jazdy+tankovania)</button>
-            <button onclick="downloadReportCsv()">Export reportu CSV</button>
-            <div id="report_metrics" class="muted"></div>
-          </div>
+      <section id="tab-evidencia" class="tab-panel">
+        <div class="subnav" role="group" aria-label="Evidencia">
+          <button class="active" data-evid="auta" onclick="openEvidence('auta')">Autá</button>
+          <button data-evid="vodici" onclick="openEvidence('vodici')">Vodiči</button>
+          <button data-evid="zakaznici" onclick="openEvidence('zakaznici')">Zákazníci</button>
         </div>
-      </section>
-
-      <section id="tab-plany" class="tab-panel">
-        <div class="grid">
-          <div class="card">
-            <h2>Nový mesačný plán</h2>
-            <label>Vozidlo</label><select id="m_vid" onchange="handleMonthPlanVehicleChange()"></select>
-            <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
-            <div class="row">
-              <div><label>Rok</label><input id="m_year" type="number" value="2026" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
-              <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
-            </div>
-            <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
-            <div class="row">
-              <div><label>Počiatočné km</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
-              <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
-            </div>
-            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
-            <button onclick="createMonthPlan()">Uložiť plán</button>
-          </div>
-          <div class="card">
-            <h2>Zoznam plánov</h2>
-            <div class="toolbar">
-              <select id="plan_filter_vehicle"></select>
-              <select id="plan_filter_driver"></select>
-              <input id="plan_filter_year" type="number" placeholder="Rok" />
-              <input id="plan_filter_month" type="number" placeholder="Mesiac (1-12)" />
-              <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
-              <button onclick="loadMonthPlans()">Filtrovať</button>
-            </div>
-            <div class="table-wrap"><table id="plans_table"></table></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="tab-auta" class="tab-panel">
-        <div class="grid">
+        <div id="evid-auta" class="sub-section active"><div class="grid">
           <div class="card">
             <h2>Nové auto</h2>
             <label>ŠPZ</label><input id="v_plate" />
@@ -294,7 +554,7 @@
             <label><input id="v_custom_catalog" type="checkbox" style="width:auto;" /> Použiť vlastný číselník zákazníkov pre toto auto</label>
             <button onclick="createVehicle()">Uložiť auto</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
             <button onclick="loadVehicles()">Obnoviť</button>
             <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button>
@@ -305,28 +565,22 @@
             <button onclick="loadVehicleConsumptionSummary()">Načítať prehľad</button>
             <div class="table-wrap"><table id="vehicles_consumption_table"></table></div>
           </div>
-        </div>
-      </section>
-
-      <section id="tab-vodici" class="tab-panel">
-        <div class="grid">
+        </div></div>
+        <div id="evid-vodici" class="sub-section"><div class="grid">
           <div class="card">
             <h2>Nový vodič</h2>
             <label>Meno</label><input id="d_name" />
             <label>Číslo vodičského</label><input id="d_lic" />
             <button onclick="createDriver()">Uložiť vodiča</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
             <button onclick="loadDrivers()">Obnoviť</button>
             <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button>
             <div class="table-wrap"><table id="drivers_table"></table></div>
           </div>
-        </div>
-      </section>
-
-      <section id="tab-zakaznici" class="tab-panel">
-        <div class="grid">
+        </div></div>
+        <div id="evid-zakaznici" class="sub-section"><div class="grid">
           <div class="card">
             <h2>Nový zákazník</h2>
             <label>Číselník</label><select id="customer_catalog_vehicle"></select>
@@ -339,7 +593,7 @@
             <label><input id="c_active_gen" type="checkbox" style="width:auto;" checked /> Používať pri automatickom generovaní jázd</label>
             <button onclick="createCustomer()">Uložiť zákazníka</button>
           </div>
-          <div class="card">
+          <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam zákazníkov</h2>
             <div class="toolbar">
               <select id="customer_filter_vehicle"></select>
@@ -360,7 +614,7 @@
             <button onclick="bulkSetCustomersGeneration(false)">Vyradiť vybrané z generovania</button>
             <div class="table-wrap"><table id="customers_table"></table></div>
           </div>
-        </div>
+        </div></div>
       </section>
 
       <section id="tab-nastavenia" class="tab-panel">
@@ -430,30 +684,100 @@
         </div>
       </section>
 
-      <div class="output" id="out">Pripravené.</div>
-      <div class="footer-brand" id="footer_brand">made by <strong>meotar</strong></div>
-      <div class="modal" id="edit_modal">
+      <div class="modal" id="modal_trip" role="dialog" aria-modal="true" aria-labelledby="modal_trip_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_trip_title">Pridať jazdu</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_trip')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_trip_msg" role="status"></p>
+            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
+            <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
+            <div class="row">
+              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
+              <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
+              <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
+            </div>
+            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
+            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
+            <label>Štart adresa</label><input id="t_start" />
+            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
+            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
+            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
+            <label>Účel cesty / poznámka</label><input id="t_note" />
+            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
+            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
+        </div>
+      </div>
+      <div class="modal" id="modal_refuel" role="dialog" aria-modal="true" aria-labelledby="modal_refuel_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_refuel_title">Tankovanie</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_refuel')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_refuel_msg" role="status"></p>
+            <label>Vozidlo</label><select id="r_vehicle"></select>
+            <label>Dátum</label><input id="r_date" type="date" />
+            <label>Litre</label><input id="r_liters" type="number" step="0.1" />
+            <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
+            <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
+            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Zahraničie</label>
+            <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
+            <button class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
+        </div>
+      </div>
+      <div class="modal" id="modal_plan" role="dialog" aria-modal="true" aria-labelledby="modal_plan_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_plan_title">Nový mesačný plán</h2>
+            <button type="button" class="btn-small" onclick="closeModalById('modal_plan')">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_plan_msg" role="status"></p>
+            <label>Vozidlo</label><select id="m_vid" onchange="handleMonthPlanVehicleChange()"></select>
+            <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
+            <div class="row">
+              <div><label>Rok</label><input id="m_year" type="number" value="2026" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+              <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+            </div>
+            <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
+            <div class="row">
+              <div><label>Počiatočné km</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
+              <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
+            </div>
+            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
+            <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
+        </div>
+      </div>
+      <details class="log">
+        <summary>Technický záznam</summary>
+        <div class="output" id="out" role="log">Pripravené.</div>
+      </details>
+      <p class="footer-brand" id="footer_brand">made by <strong>meotar</strong></p>
+      <div class="modal" id="edit_modal" role="dialog" aria-modal="true" aria-labelledby="edit_modal_title">
         <div class="modal-card">
           <div class="modal-head">
             <h2 id="edit_modal_title">Upraviť</h2>
-            <button class="btn-small btn-danger" onclick="closeFormModal()">Zavrieť</button>
+            <button class="btn-small" id="edit_modal_close" onclick="closeFormModal()">Zavrieť</button>
           </div>
+          <p class="modal-msg" id="edit_modal_msg" role="status"></p>
           <div id="edit_modal_body"></div>
           <div class="modal-actions">
-            <button class="btn-small" onclick="submitFormModal()">Uložiť zmeny</button>
+            <button type="button" class="btn-small btn-danger-outline" id="edit_modal_delete" hidden onclick="deleteFromFormModal()">Zmazať</button>
+            <button class="btn-small btn-primary" onclick="submitFormModal()">Uložiť zmeny</button>
           </div>
         </div>
       </div>
     </div>
 
     <script>
-      const DEFAULT_BRAND_LOGO = "/assets/airo_default_logo.png";
       const out = document.getElementById("out");
       const saveNotice = document.getElementById("save_notice");
       const editModal = document.getElementById("edit_modal");
       const editModalTitle = document.getElementById("edit_modal_title");
       const editModalBody = document.getElementById("edit_modal_body");
+      const editModal_msg = document.getElementById("edit_modal_msg");
       let modalSubmitHandler = null;
+      let modalDeleteHandler = null;
       let vehiclesCache = [];
       let driversCache = [];
       let customersCache = [];
@@ -556,11 +880,682 @@
         return allCustomersCache.filter(c => c.vehicle_id === null);
       }
 
+      function openEvidence(name) {
+        document.querySelectorAll(".sub-section").forEach(el => el.classList.toggle("active", el.id === `evid-${name}`));
+        document.querySelectorAll("[data-evid]").forEach(el => el.classList.toggle("active", el.getAttribute("data-evid") === name));
+      }
+
       function openTab(tabName) {
+        const panel = document.getElementById(`tab-${tabName}`);
+        const button = document.querySelector(`.tab-btn[data-tab='${tabName}']`);
+        if (!panel || !button) { console.warn(`openTab: unknown tab "${tabName}"`); return; }   // resolve both first: a half switch would leave no panel shown
         document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
-        document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
-        document.getElementById(`tab-${tabName}`).classList.add("active");
-        document.querySelector(`.tab-btn[data-tab='${tabName}']`).classList.add("active");
+        document.querySelectorAll(".tab-btn").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-current"); });
+        if (typeof clearStatus === "function") clearStatus();
+        panel.classList.add("active");
+        button.classList.add("active");
+        button.setAttribute("aria-current", "page");
+      }
+
+      // ===== Mesačný sprievodca: data of the selected plan (report, trips, refuels) and the summary =====
+      // Everything here READS. Switching the month, opening the screen or loading the report never generates trips.
+      let monthData = { planId: null, report: null, trips: [], refuels: [], error: "", loading: false };
+      let monthSeq = 0;
+      let monthRefreshTimer = null;
+
+      // 1 240 km, 96,5 km: thin grouping with a no-break space, decimal comma, no trailing ",0".
+      function formatNumberSk(value, digits = 1) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return "–";
+        const fixed = n.toFixed(digits);
+        const trimmed = digits > 0 ? fixed.replace(/\.?0+$/, "") : fixed;
+        const [whole, frac] = trimmed.split(".");
+        const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        return frac ? `${grouped},${frac}` : grouped;
+      }
+
+      function formatKmSk(value) {
+        return `${formatNumberSk(value, 1)} km`;
+      }
+
+      // The numbers of the summary. All totals come from the report (the authoritative logic: private km included,
+      // never summed from the rows on screen). The backend stores an unknown end odometer as end = start,
+      // so end == start means "end not entered" (it cannot be told from a real 0 km month; the wording says so).
+      function summaryModel(plan, report) {
+        if (!plan) return null;
+        const start = Number(plan.start_odometer_km);
+        const end = Number(plan.end_odometer_km);
+        const endKnown = end !== start;
+        const model = { start, end, endKnown, report: report || null, kind: "none", diff: null, missingKm: null, excessKm: null };
+        if (!report) return model;
+        const target = Number(report.target_km);
+        const total = Number(report.total_km);
+        if (!endKnown) { model.kind = "unknown"; return model; }
+        const diff = Math.round((total - target) * 10) / 10;
+        model.diff = diff;
+        // 1 km: the same tolerance the backend uses for its own warning
+        if (Math.abs(diff) < 1) model.kind = "match";
+        else if (diff < 0) { model.kind = "missing"; model.missingKm = -diff; }
+        else { model.kind = "excess"; model.excessKm = diff; }
+        return model;
+      }
+
+      function diffRowHtml(model) {
+        const row = (cls, label, value) => `<dl class="diff-row ${cls}"><div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div></dl>`;
+        if (model.kind === "missing") return row("", "Chýbajúci nájazd", formatKmSk(model.missingKm));
+        if (model.kind === "excess") return row("", "Prekročený nájazd", formatKmSk(model.excessKm));
+        if (model.kind === "match") return row("ok", "Nájazd v súlade s plánom", "rozdiel " + formatKmSk(model.diff));
+        if (model.kind === "unknown") {
+          return `<p class="diff-row unknown">Koncový stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
+        }
+        return "";
+      }
+
+      function generateButtonLabel(model) {
+        if (model && model.kind === "missing") return `Vygenerovať chýbajúcich ${formatKmSk(model.missingKm)}`;
+        return "Generuj jazdy (preferuj pracovné dni)";
+      }
+
+      function summaryHtml(plan, data) {
+        const model = summaryModel(plan, data.report);
+        const vehicle = `${plan.vehicle_plate_number} · ${plan.vehicle_model}`;
+        const kv = (label, value, cls = "") => `<div class="kv ${cls}"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+        let html = `<h3>Plán na mesiac</h3><p class="muted period">${esc(plan.month_name)} ${esc(plan.year)}</p>`;
+        html += `<dl class="kv-group">${kv("Vozidlo", esc(vehicle))}${kv("Vodič", esc(plan.driver_name))}</dl>`;
+        html += `<dl class="kv-group">${kv("Začiatočný stav tachometra", esc(formatKmSk(model.start)))}`
+          + kv("Konečný stav tachometra", model.endKnown ? esc(formatKmSk(model.end)) : "nezadaný") + `</dl>`;
+        if (data.error) return html + `<p class="state-error" role="alert">${esc(data.error)}</p>`;
+        if (!data.report) return html + `<p class="muted">Súhrn sa načítava…</p>`;
+        const r = data.report;
+        html += `<dl class="kv-group">${kv("Cieľový nájazd (plán)", model.endKnown ? esc(formatKmSk(r.target_km)) : "–")}`
+          + kv("Zaznamenaný nájazd", esc(formatKmSk(r.total_km)))
+          + kv("Služobné jazdy", esc(formatKmSk(r.recorded_service_km)), "sub")
+          + kv("Súkromné jazdy", esc(formatKmSk(r.hidden_private_km)), "sub") + `</dl>`;
+        html += diffRowHtml(model);
+        html += `<dl class="kv-group">${kv("Počet jázd", esc(r.trips_count))}${kv("Počet tankovaní", esc(data.refuels.length))}</dl>`;
+        return html;
+      }
+
+      function renderSummary() {
+        const plan = guideCtx.planId === null ? null : allPlansCache.find(p => p.id === guideCtx.planId);
+        const data = monthData.planId === guideCtx.planId ? monthData : { report: null, refuels: [], error: "" };
+        summary_generate.hidden = !plan;
+        if (!plan) {
+          summary_body.innerHTML = `<h3>Plán na mesiac</h3><p class="muted">Pre vybrané vozidlo a mesiac nie je zvolený plán.</p>`;
+          return;
+        }
+        summary_body.innerHTML = summaryHtml(plan, data);
+        const model = summaryModel(plan, data.report);
+        (typeof generate_label !== "undefined" ? generate_label : generate_btn).textContent = generateButtonLabel(model);
+        syncGenerateOptionsFromPlan();
+      }
+
+      // Reads report, trips and refuels of the context plan. An answer for a plan that is no longer the context is dropped.
+      async function refreshMonthView() {
+        const seq = monthSeq += 1;
+        const planId = guideCtx.planId;
+        if (planId === null) {
+          monthData = { planId: null, report: null, trips: [], refuels: [], error: "", loading: false };
+          renderMonthView();
+          return;
+        }
+        if (monthData.planId !== planId) monthData = { planId, report: null, trips: [], refuels: [], error: "", loading: true };
+        else monthData.loading = true;
+        renderMonthView();
+        try {
+          const [report, trips, refuels] = await Promise.all([
+            callApi(`/month-plans/${planId}/report`),
+            callApi(`/trips?month_plan_id=${planId}&mode=all&fuel_estimate=true`),
+            callApi(`/month-plans/${planId}/refuels`),
+          ]);
+          if (seq !== monthSeq || planId !== guideCtx.planId) return;
+          monthData = { planId, report, trips, refuels, error: "", loading: false };
+        } catch (e) {
+          if (seq !== monthSeq || planId !== guideCtx.planId) return;
+          monthData = { planId, report: null, trips: [], refuels: [], error: `Údaje mesiaca sa nepodarilo načítať. ${e.message}`, loading: false };
+        }
+        renderMonthView();
+      }
+
+      function renderMonthView() {
+        renderSummary();
+        renderMonthList();
+        renderStepViews();
+      }
+
+      // Debounced: several loaders finish one after another, one refresh follows.
+      function scheduleMonthRefresh() {
+        clearTimeout(monthRefreshTimer);
+        monthRefreshTimer = setTimeout(refreshMonthView, 30);
+      }
+
+
+      function planDetailHtml(plan, model) {
+        const kv = (label, value) => `<div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+        return `<dl class="kv-group">${kv("Vozidlo", `${plan.vehicle_plate_number} · ${plan.vehicle_model}`)}${kv("Vodič", plan.driver_name)}`
+          + `${kv("Obdobie", `${plan.month_name} ${plan.year}`)}${kv("Základná adresa", plan.base_address || "–")}</dl>`
+          + `<dl class="kv-group">${kv("Začiatočný stav tachometra", formatKmSk(model.start))}${kv("Konečný stav tachometra", model.endKnown ? formatKmSk(model.end) : "nezadaný")}`
+          + `${kv("Súkromné km mimo evidencie", plan.private_km_enabled ? `zapnuté (${formatNumberSk(plan.private_km_ratio_percent, 0)} %)` : "vypnuté")}</dl>`;
+      }
+
+      // The full monthly report (what the old Report tab showed), in plain labels. Figures come from the report endpoint.
+      function reportDetailHtml(model, report) {
+        if (!report) return `<p class="muted">Report sa načítava…</p>`;
+        const kv = (label, value, cls = "") => `<div class="kv ${cls}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+        const avg = report.average_consumption_l_per_100km;
+        return `<dl class="kv-group">${kv("Cieľový nájazd (plán)", model.endKnown ? formatKmSk(report.target_km) : "nezadaný koncový stav")}`
+          + `${kv("Zaznamenaný nájazd spolu (vrátane súkromných)", formatKmSk(report.total_km))}`
+          + `${kv("Služobné km (evidované)", formatKmSk(report.recorded_service_km), "sub")}${kv("Súkromné km", formatKmSk(report.hidden_private_km), "sub")}`
+          + `${kv("Služobný cieľ po odpočte súkromných km", model.endKnown ? formatKmSk(report.service_target_km) : "–")}</dl>`
+          + diffRowHtml(model)
+          + `<dl class="kv-group">${kv("Natankované", `${formatNumberSk(report.refueled_l, 1)} l`)}${kv("Odhad spotreby podľa plánu", model.endKnown ? `${formatNumberSk(report.estimated_fuel_l, 1)} l` : "–")}`
+          + `${kv("Rozdiel natankované a odhad", model.endKnown ? `${formatNumberSk(report.fuel_difference_l, 1)} l` : "–")}`
+          + `${kv("Priemerná spotreba", avg === null || avg === undefined ? "–" : `${formatNumberSk(avg, 2)} l/100 km`)}${kv("Počet jázd", report.trips_count)}</dl>`;
+      }
+
+      function renderStepViews() {
+        const plan = guideCtx.planId === null ? null : allPlansCache.find(p => p.id === guideCtx.planId);
+        const data = monthData.planId === guideCtx.planId ? monthData : { report: null, error: "" };
+        edit_plan_btn.disabled = !plan;
+        plan_detail.innerHTML = plan ? planDetailHtml(plan, summaryModel(plan, data.report)) : `<p class="muted">Pre vybrané vozidlo a mesiac nie je zvolený plán. Vytvor ho tlačidlom Nový plán.</p>`;
+        if (!plan) report_detail.innerHTML = `<p class="muted">Najprv vyber alebo vytvor mesačný plán.</p>`;
+        else if (data.error) report_detail.innerHTML = `<p class="state-error" role="alert">${esc(data.error)}</p>`;
+        else report_detail.innerHTML = reportDetailHtml(summaryModel(plan, data.report), data.report);
+      }
+
+      function editContextPlan() {
+        if (guideCtx.planId !== null) editPlan(guideCtx.planId);
+      }
+
+      // The four steps only switch which existing view is shown: no stored state, no order, no lock.
+      function openMonthStep(step) {
+        document.querySelectorAll(".step-view").forEach(el => el.classList.toggle("active", el.id === `step-${step}`));
+        document.querySelectorAll("#stepper button").forEach(el => {
+          const on = Number(el.getAttribute("data-step")) === step;
+          el.classList.toggle("active", on);
+          if (on) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
+        });
+        openTab("mesiac");
+      }
+
+      // ===== Mesačný sprievodca: the merged chronological list of trips and refuels (built here, nothing stored) =====
+      const ICON_TRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 4 21M17 3l3 18M12 4v3M12 10v4M12 17v3"/></svg>';
+      const ICON_EXTERNAL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+      const ICON_FUEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M3 21h13M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5"/></svg>';
+
+      function formatDateShort(value) {
+        const m = typeof value === "string" ? value.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+        return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : String(value ?? "");
+      }
+
+      function recordsWord(n) {
+        return n === 1 ? "záznam" : (n >= 2 && n <= 4) ? "záznamy" : "záznamov";
+      }
+
+      // Trips and refuels of the plan in one list, oldest first (a trip before a refuel on the same day).
+      function mergeMonthRecords(trips, refuels) {
+        const recs = (trips || []).map(row => ({ kind: "trip", date: String(row.trip_date || ""), row }))
+          .concat((refuels || []).map(row => ({ kind: "refuel", date: String(row.refuel_date || ""), row })));
+        const rank = r => (r.kind === "trip" ? 0 : 1);
+        return recs.sort((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b) || a.row.id - b.row.id);
+      }
+
+      function recordMatchesFilter(rec, filter) {
+        if (filter === "refuels") return rec.kind === "refuel";
+        if (rec.kind === "refuel") return filter === "all";
+        if (filter === "all" || filter === "trips") return true;
+        if (filter === "private") return Boolean(rec.row.is_private);
+        if (filter === "generated") return Boolean(rec.row.generated) && !rec.row.is_private;
+        if (filter === "manual") return !rec.row.generated && !rec.row.is_private;
+        return true;
+      }
+
+      // A row is one focusable control: a click or Enter/Space opens the existing edit dialog (which also holds the confirmed delete).
+      function recordAttrs(kind, id, label) {
+        return `class="rec" role="button" tabindex="0" onclick="openRecord('${kind}', ${Number(id)})" onkeydown="recordKeydown(event, '${kind}', ${Number(id)})" aria-label="${esc(label)}"`;
+      }
+
+      // The row clicked in the month list is taken from the month data itself, never from an older copy in the Jazdy cache.
+      function openRecord(kind, id) {
+        const list = typeof monthData === "undefined" ? [] : (kind === "refuel" ? monthData.refuels : monthData.trips) || [];
+        const row = list.find(r => r.id === id) || null;
+        if (kind === "refuel") editRefuel(id, row); else editTrip(id, row);
+      }
+
+      function recordKeydown(event, kind, id) {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openRecord(kind, id);
+        }
+      }
+
+      function formatFixedSk(value, digits) {
+        return Number(value).toFixed(digits).replace(".", ",");
+      }
+
+      function recordHtml(rec) {
+        const r = rec.row;
+        if (rec.kind === "refuel") {
+          const place = [r.location_city, r.is_foreign ? "zahraničie" : ""].filter(Boolean).join(", ");
+          const odo = r.odometer_km === null || r.odometer_km === undefined ? "" : `tachometer ${formatNumberSk(r.odometer_km, 0)} km`;
+          const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatFixedSk(r.total_price_eur, 2)} €`;
+          const where = [place, odo].filter(Boolean).join(" · ");
+          return `<div ${recordAttrs("refuel", r.id, `Upraviť tankovanie ${formatDateShort(rec.date)}, ${formatFixedSk(r.liters, 1)} l, ${price}${where ? ", " + where : ""}`)}>${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+            + `<span class="what"><strong>Tankovanie</strong>${where ? `<small>${esc(where)}</small>` : ""}</span>`
+            + `<span class="chips"><span class="plain">${esc(formatFixedSk(r.liters, 1))} l</span><span class="plain">${esc(price)}</span></span><span class="num"></span></div>`;
+        }
+        const route = r.is_private ? "Súkromná jazda" : [r.start_address, r.end_address].filter(Boolean).join(" – ") || "Jazda";
+        const extra = [r.customer_name, r.note].filter(Boolean).join(" · ");
+        const range = r.trip_end_date && r.trip_end_date !== r.trip_date ? ` do ${formatDateShort(r.trip_end_date)}` : "";
+        const fuel = formatFuelEstimate(r);
+        const typeChip = r.is_private ? '<span class="chip private">Súkromná</span>' : '<span class="chip service">Služobná</span>';
+        const originChip = `<span class="chip origin">${r.generated ? "Generovaná" : "Ručná"}</span>`;
+        const fuelText = fuel ? String(fuel).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+        return `<div ${recordAttrs("trip", r.id, `Upraviť jazdu ${formatDateShort(rec.date)}, ${route}, ${formatKmSk(r.distance_km)}, ${r.is_private ? "Súkromná" : "Služobná"}, ${r.generated ? "Generovaná" : "Ručná"}${extra ? ", " + extra : ""}${fuelText ? ", " + fuelText : ""}`)}>${ICON_TRIP}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+          + `<span class="what">${esc(route)}${extra || range ? `<small>${esc(extra)}${range ? esc(range) : ""}</small>` : ""}${fuel ? `<small>${fuel}</small>` : ""}</span>`
+          + `<span class="chips">${typeChip}${originChip}</span><span class="num">${esc(formatKmSk(r.distance_km))}</span></div>`;
+      }
+
+      // Groups by calendar month of the record date; counts are of the records shown.
+      function monthListHtml(data, filter) {
+        const all = mergeMonthRecords(data.trips, data.refuels);
+        const shown = all.filter(rec => recordMatchesFilter(rec, filter));
+        if (!shown.length) {
+          return all.length
+            ? `<div class="empty-box">Filtru zodpovedá 0 záznamov (v mesiaci je ich ${all.length}).</div>`
+            : `<div class="empty-box">V tomto mesiaci zatiaľ nie sú žiadne záznamy. Pridaj jazdu alebo tankovanie, prípadne vygeneruj jazdy.</div>`;
+        }
+        const groups = [];
+        shown.forEach(rec => {
+          const key = rec.date.slice(0, 7);
+          let g = groups[groups.length - 1];
+          if (!g || g.key !== key) { g = { key, items: [] }; groups.push(g); }
+          g.items.push(rec);
+        });
+        return groups.map(g => {
+          const [y, m] = g.key.split("-");
+          const name = MONTH_NAMES[Number(m) - 1] || g.key;
+          return `<div class="group-row"><span>${esc(name.charAt(0).toUpperCase() + name.slice(1))} ${esc(y)}</span><span>${g.items.length} ${recordsWord(g.items.length)}</span></div>`
+            + `<div role="group" aria-label="${esc(name)} ${esc(y)}">${g.items.map(recordHtml).join("")}</div>`;
+        }).join("");
+      }
+
+      // "N jázd, M tankovaní, spolu K záznamov": trips and all records are different numbers.
+      function monthCountsText(data, filter) {
+        const trips = data.trips.length, refuels = data.refuels.length;
+        const shown = mergeMonthRecords(data.trips, data.refuels).filter(rec => recordMatchesFilter(rec, filter)).length;
+        const base = `Jázd: ${trips}, tankovaní: ${refuels}, záznamov spolu: ${trips + refuels}`;
+        return shown === trips + refuels ? base : `${base}. Zobrazených: ${shown}.`;
+      }
+
+      function monthStripHtml(report) {
+        if (!report) return "";
+        return `<span>${esc(formatKmSk(report.recorded_service_km))} služobné + ${esc(formatKmSk(report.hidden_private_km))} súkromné = ${esc(formatKmSk(report.total_km))}</span>`
+          + `<a href="#" onclick="openMonthStep(3); return false;">Skontrolovať report${typeof ICON_EXTERNAL === "string" ? ICON_EXTERNAL : ""}</a>`;
+      }
+
+      // Assigning the same markup again would rebuild the nodes: it closes an open dropdown and drops the focus of a refresh that changed nothing.
+      function setHtmlIfChanged(element, html) {
+        if (element.__html === html) return;
+        element.__html = html;
+        element.innerHTML = html;
+      }
+
+      function renderMonthList() {
+        const filter = month_filter.value || "all";
+        if (guideCtx.planId === null) {
+          setHtmlIfChanged(month_list, `<div class="empty-box">Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.</div>`);
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        if (monthData.planId !== guideCtx.planId || (monthData.loading && !monthData.report && !monthData.error)) {
+          setHtmlIfChanged(month_list, `<div class="empty-box">Záznamy sa načítavajú…</div>`);
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        if (monthData.error) {
+          setHtmlIfChanged(month_list, `<div class="empty-box state-error" role="alert">${esc(monthData.error)}<br><button type="button" class="btn-small" onclick="refreshMonthView()">Skúsiť znova</button></div>`);
+          month_counts.textContent = "";
+          month_strip.innerHTML = "";
+          return;
+        }
+        setHtmlIfChanged(month_list, monthListHtml(monthData, filter));
+        month_counts.textContent = monthCountsText(monthData, filter);
+        month_strip.innerHTML = monthStripHtml(monthData.report);
+      }
+
+      function closeExportMenu(refocus = false) {
+        export_menu.removeAttribute("open");
+        if (refocus) export_menu.querySelector("summary").focus();
+      }
+      // the export disclosure closes on Esc and on a click outside of it
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && export_menu.open && !activeModalId) closeExportMenu(true);
+      });
+      document.addEventListener("click", event => {
+        if (export_menu.open && !export_menu.contains(event.target)) closeExportMenu();
+      });
+
+      // Forms of the old page stay in the page (same ids, same functions); these open them in a dialog.
+      let activeModalId = null;
+      let modalOpener = null;
+
+      function modalFocusable(id) {
+        return Array.from(document.getElementById(id).querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
+          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+      }
+
+      // The opener may have been re-rendered while the dialog was open: then a stable control gets the focus.
+      function restoreFocusAfterDialog() {
+        const back = modalOpener && modalOpener.isConnected ? modalOpener : document.getElementById("main");
+        if (back && typeof back.focus === "function") back.focus();
+        modalOpener = null;
+      }
+
+      function openModalById(id, focusId = null) {
+        modalOpener = document.activeElement;
+        activeModalId = id;
+        document.getElementById(id).classList.add("open");
+        const target = (focusId && document.getElementById(focusId)) || modalFocusable(id)[0];
+        if (target) target.focus();
+      }
+
+      function closeModalById(id) {
+        document.getElementById(id).classList.remove("open");
+        const msg = document.getElementById(`${id}_msg`);
+        if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
+        if (activeModalId === id) activeModalId = null;
+        restoreFocusAfterDialog();
+      }
+
+      function modalKeydown(event) {
+        if (!activeModalId) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (activeModalId === "edit_modal") closeFormModal(); else closeModalById(activeModalId);
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const items = modalFocusable(activeModalId);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      document.addEventListener("keydown", modalKeydown);
+      // the "saved" line of the trip dialog goes away with the first input of the next trip
+      document.getElementById("modal_trip").addEventListener("input", () => {
+        if (!tripSavedNotice) return;
+        tripSavedNotice = false;
+        modal_trip_msg.textContent = "";
+        modal_trip_msg.classList.remove("error");
+      });
+
+      function needPlanForAction() {
+        if (guideCtx.planId !== null) return false;
+        announce("Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.", true);
+        return true;
+      }
+
+      function openAddTrip() {
+        if (needPlanForAction()) return;
+        t_mid.value = String(guideCtx.planId);
+        onTripPlanChange();
+        tripSavedCount = 0;
+        tripSavedNotice = false;
+        openModalById("modal_trip", "t_date");
+      }
+
+      function openAddRefuel() {
+        if (needPlanForAction()) return;
+        if (guideCtx.vehicleId !== null) r_vehicle.value = String(guideCtx.vehicleId);
+        openModalById("modal_refuel", "r_date");
+      }
+
+      // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
+      function announce(text, isError = false) {
+        const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
+        if (!target) return;
+        target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
+        target.textContent = text;
+        if (target === action_status && typeof trackStatus === "function") trackStatus(isError);
+        target.classList.toggle("error", Boolean(isError));
+      }
+
+      // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.
+      const STATUS_RESULT_MS = 6000;
+      let statusTimer = null;
+      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout) {
+        action_bar.classList.add("show");
+        action_bar.classList.toggle("error", Boolean(isError));
+        clearT(statusTimer);
+        statusTimer = isError ? null : setT(clearStatus, STATUS_RESULT_MS);
+      }
+
+      function clearStatus() {
+        clearTimeout(statusTimer);
+        statusTimer = null;
+        action_status.textContent = "";
+        action_status.classList.remove("error");
+        action_bar.classList.remove("show", "error");
+      }
+
+      // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
+      function showError(problem) {
+        const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        out.textContent = text;
+        announce(text, true);
+      }
+
+      // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
+      let tripSavedCount = 0;
+      let tripSavedNotice = false;
+      function tripSavedMessage(dateIso, km, count) {
+        const base = `Jazda bola uložená: ${formatDateShort(dateIso)}, ${formatKmSk(km)}`;
+        return count > 1 ? `${base} (uložených jázd v tomto okne: ${count})` : base;
+      }
+      function noteTripSaved(dateIso, km) {
+        tripSavedCount += 1;
+        tripSavedNotice = true;
+        return tripSavedMessage(dateIso, km, tripSavedCount);
+      }
+
+      function plainMessage(data) {
+        const text = prettyLog(data);
+        // raw JSON (starts with a brace or a bracket; written as escapes so the page's own brace counting stays simple)
+        const first = text.trim().charAt(0);
+        return first === "\u007b" || first === "\u005b" ? "Hotovo." : text;
+      }
+
+      // ===== Mesačný sprievodca: pracovný kontext (vozidlo + rok + mesiac -> jeden plán) =====
+      // The context is the ONE place that says which plan is meant. The old plan selects (x_mid, t_mid, list_mid_refuels)
+      // are only mirrors of it so the unchanged functions (generate, report, exports, trip form) read the same plan.
+      const MONTH_NAMES = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+      const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
+      let guideSyncing = false;
+      let guideUserChanged = false;   // the user picked something while the boot loaders were still running: the boot must not overwrite it
+      let guideReady = false;   // set once at the end of the boot; the context is stored only after it
+      let guideMirroredPlan;   // the plan the mirrors were last written for: a choice the user makes in a mirror survives a reload of the lists
+
+      // Plans that belong to the context. One match is the plan; several matches are NEVER resolved silently:
+      // the previous choice is kept only if it still matches, otherwise the user has to choose.
+      function resolveContextPlan(plans, ctx) {
+        const matches = (plans || []).filter(p =>
+          Number(p.vehicle_id) === Number(ctx.vehicleId) && Number(p.year) === Number(ctx.year) && Number(p.month) === Number(ctx.month));
+        if (matches.length === 1) return { matches, planId: matches[0].id, state: "ok" };
+        if (matches.length > 1) {
+          const kept = matches.find(p => p.id === ctx.planId);
+          return { matches, planId: kept ? kept.id : null, state: kept ? "ok" : "choose" };
+        }
+        return { matches, planId: null, state: "missing" };
+      }
+
+      // Start context: the stored one if its vehicle still exists, else the latest plan, else the first vehicle and this month.
+      function pickInitialContext(vehicles, plans, stored, today) {
+        const list = vehicles || [];
+        if (!list.length) return null;
+        const valid = stored && list.some(v => Number(v.id) === Number(stored.vehicleId))
+          && Number.isInteger(stored.year) && Number.isInteger(stored.month) && stored.month >= 1 && stored.month <= 12;
+        if (valid) return { vehicleId: Number(stored.vehicleId), year: stored.year, month: stored.month };
+        const latest = (plans || []).filter(p => list.some(v => Number(v.id) === Number(p.vehicle_id)))
+          .sort((a, b) => (Number(b.year) - Number(a.year)) || (Number(b.month) - Number(a.month)) || (Number(b.id) - Number(a.id)))[0];
+        if (latest) return { vehicleId: Number(latest.vehicle_id), year: Number(latest.year), month: Number(latest.month) };
+        return { vehicleId: Number(list[0].id), year: today.getFullYear(), month: today.getMonth() + 1 };
+      }
+
+      function shiftPeriod(year, month, delta) {
+        const index = year * 12 + (month - 1) + delta;
+        return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+      }
+
+      function contextStateHtml(state, hasVehicles, hasDrivers) {
+        const box = (text, buttonLabel, handler) =>
+          `<div class="state-box"><p>${esc(text)}</p><button type="button" class="btn-primary" onclick="${handler}">${esc(buttonLabel)}</button></div>`;
+        if (!hasVehicles) return box("Zatiaľ nie je zadané žiadne auto. Najprv pridaj auto v Evidencii.", "Pridať auto", "goToEvidence('auta')");
+        if (state === "missing" && !hasDrivers) return box("Pre mesačný plán treba aspoň jedného vodiča. Najprv ho pridaj v Evidencii.", "Pridať vodiča", "goToEvidence('vodici')");
+        if (state === "missing") return box("Pre toto vozidlo a mesiac ešte nie je mesačný plán.", "Vytvoriť plán", "startNewPlanFromContext()");
+        if (state === "choose") return `<div class="state-box"><p>Pre toto vozidlo a mesiac je viac plánov. Vyber správny plán (vodiča); nič sa nevyberie samo.</p></div>`;
+        return "";
+      }
+
+      function goToEvidence(section) {
+        openTab("evidencia");
+        openEvidence(section);
+      }
+
+      function readContextControls() {
+        guideCtx.vehicleId = ctx_vehicle.value ? Number(ctx_vehicle.value) : null;
+        guideCtx.month = Number(ctx_month.value) || guideCtx.month;
+        const year = Number(ctx_year.value);
+        if (Number.isInteger(year) && year >= 2000 && year <= 2100) guideCtx.year = year;
+      }
+
+      function onContextChange() {
+        guideUserChanged = true;
+        readContextControls();
+        guideCtx.planId = null;
+        syncGuideContext();
+      }
+
+      function onContextPlanChange() {
+        guideUserChanged = true;
+        guideCtx.planId = ctx_plan.value ? Number(ctx_plan.value) : null;
+        syncGuideContext();
+      }
+
+      function shiftContextMonth(delta) {
+        guideUserChanged = true;
+        readContextControls();
+        if (guideCtx.year === null || guideCtx.month === null) return;
+        const next = shiftPeriod(guideCtx.year, guideCtx.month, delta);
+        guideCtx.year = next.year;
+        guideCtx.month = next.month;
+        guideCtx.planId = null;
+        syncGuideContext();
+      }
+
+      // Jump the context to a plan (after creating it, or from the plans list).
+      function focusContextOnPlan(plan) {
+        guideCtx.vehicleId = Number(plan.vehicle_id);
+        guideCtx.year = Number(plan.year);
+        guideCtx.month = Number(plan.month);
+        guideCtx.planId = Number(plan.id);
+        syncGuideContext();
+      }
+
+      function openPlanInMonth(planId) {
+        const plan = allPlansCache.find(p => p.id === planId);
+        if (!plan) return;
+        focusContextOnPlan(plan);
+        openTab("mesiac");
+      }
+
+      // Writes the context into the controls and the legacy mirrors. Never loads, never generates.
+      function renderToday(now) {
+        today_line.textContent = `Dnes je ${now.getDate()}. ${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
+      }
+
+      function syncGuideContext() {
+        if (guideSyncing) return;
+        guideSyncing = true;
+        try {
+          // The plan select inside the open trip dialog is a real choice: it moves the context (it does not snap back).
+          if (activeModalId === "modal_trip" && t_mid.value && Number(t_mid.value) !== guideCtx.planId) {
+            const chosen = allPlansCache.find(p => p.id === Number(t_mid.value));
+            if (chosen) {
+              guideCtx.vehicleId = Number(chosen.vehicle_id);
+              guideCtx.year = Number(chosen.year);
+              guideCtx.month = Number(chosen.month);
+              guideCtx.planId = Number(chosen.id);
+            }
+          }
+          if (!vehiclesCache.length) {
+            setHtmlIfChanged(ctx_vehicle, "");
+          } else {
+            setHtmlIfChanged(ctx_vehicle, vehiclesCache.map(v => `<option value="${esc(v.id)}">${esc(v.plate_number)} | ${esc(v.model)}</option>`).join(""));
+          }
+          const stillThere = guideCtx.vehicleId !== null && vehiclesCache.some(v => v.id === guideCtx.vehicleId);
+          if (!stillThere || guideCtx.year === null || guideCtx.month === null) {
+            const start = pickInitialContext(vehiclesCache, allPlansCache,
+              stillThere ? null : storageGetJson("guideContext", null), new Date());
+            if (start) {
+              if (!stillThere) guideCtx.vehicleId = start.vehicleId;
+              if (guideCtx.year === null || guideCtx.month === null || !stillThere) { guideCtx.year = start.year; guideCtx.month = start.month; }
+            } else {
+              guideCtx.vehicleId = null;
+            }
+          }
+          if (!ctx_month.options.length) {
+            ctx_month.innerHTML = MONTH_NAMES.map((name, i) => `<option value="${i + 1}">${esc(name.charAt(0).toUpperCase() + name.slice(1))}</option>`).join("");
+          }
+          ctx_vehicle.value = guideCtx.vehicleId === null ? "" : String(guideCtx.vehicleId);
+          const shownVehicle = vehiclesCache.find(v => v.id === guideCtx.vehicleId);
+          ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
+          ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
+          ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
+          const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
+          guideCtx.planId = resolved.planId;
+          ctx_plan_wrap.hidden = resolved.matches.length < 2;
+          renderToday(new Date());
+          setHtmlIfChanged(ctx_plan, resolved.matches.length < 2 ? "" :
+            `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join(""));
+          ctx_plan.value = resolved.planId === null ? "" : String(resolved.planId);
+          setHtmlIfChanged(ctx_state, contextStateHtml(resolved.state, vehiclesCache.length > 0, driversCache.length > 0));
+          const idText = resolved.planId === null ? "" : String(resolved.planId);
+          const before = t_mid.value;
+          x_mid.value = idText;
+          if (guideMirroredPlan !== guideCtx.planId) {   // only when the context plan changed
+            list_mid_refuels.value = idText;
+            t_mid.value = idText;
+            guideMirroredPlan = guideCtx.planId;
+            if (typeof clearStatus === "function") clearStatus();   // an answer about another month does not stay on top
+            if (typeof generate_msg !== "undefined") generate_msg.textContent = "";   // the result of another month does not stay under this button
+          }
+          syncGenerateOptionsFromPlan();
+          if (guideReady && guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
+          guideSyncing = false;
+          scheduleMonthRefresh();
+          if (before !== t_mid.value) onTripPlanChange();   // refills the customers and the start address for the new plan
+        } finally {
+          guideSyncing = false;
+        }
+      }
+
+      // The plan form always starts from the context (vehicle, year, month); the existing prefills then fill the rest.
+      function startNewPlanFromContext() {
+        openModalById("modal_plan", "m_base");
+        if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
+        if (guideCtx.year !== null) m_year.value = String(guideCtx.year);
+        if (guideCtx.month !== null) m_month.value = String(guideCtx.month);
+        monthPlanStartTouched = false;
+        monthPlanBaseTouched = false;
+        m_start.value = "";
+        m_base.value = "";
+        m_end.value = "";
+        handleMonthPlanVehicleChange();
       }
 
       function applyTheme(theme) {
@@ -622,11 +1617,15 @@
 
       function show(data) {
         out.textContent = prettyLog(data);
+        announce(plainMessage(data));
+        // the result of the generation is also said right at its button
+        if (data && typeof data === "object" && data.generated_trips !== undefined && typeof generate_msg !== "undefined") generate_msg.textContent = plainMessage(data);
       }
 
       function flashSaved(message) {
         saveNotice.textContent = message;
         saveNotice.classList.add("show");
+        if (activeModalId) announce(message);   // the dialog covers the page: say it in the dialog too
         clearTimeout(flashSaved.timer);
         flashSaved.timer = setTimeout(() => saveNotice.classList.remove("show"), 2400);
       }
@@ -675,8 +1674,21 @@
       }
 
       // Header text: the raw column key, except the estimate column (always called an estimate).
+      // Human Slovak title with the unit. The keys stay the database names (hiding, order and exports use the keys).
       function tripColumnLabel(column) {
-        return column === "fuel_estimate" ? "odhad paliva" : column;
+        const titles = {
+          id: "ID", month_name: "Mesiac", trip_date: "Dátum", trip_end_date: "Dátum do", customer_name: "Zákazník", is_private: "Typ",
+          start_address: "Štart", end_address: "Cieľ", distance_km: "Vzdialenosť (km)", fuel_estimate: "Odhad paliva", generated: "Pôvod", note: "Poznámka",
+          plate_number: "ŠPZ", model: "Model", default_driver_name: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník",
+          expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského",
+          name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
+          catalog_name: "Číselník", created_at: "Vytvorené", updated_at: "Upravené", year: "Rok", vehicle_plate_number: "Vozidlo", driver_name: "Vodič",
+          month_km: "Jazdy spolu (km)", base_address: "Základná adresa", start_odometer_km: "Začiatok (km)", end_odometer_km: "Koniec (km)",
+          month_plan_id: "Plán", refuel_date: "Dátum", liters: "Litre (l)", total_price_eur: "Cena (€)", location_city: "Mesto", is_foreign: "Zahraničie",
+          odometer_km: "Tachometer (km)", holiday_date: "Dátum", vehicle_id: "Auto", plans_count: "Plánov", total_km: "Najazdené (km)",
+          total_refueled_l: "Natankované (l)", average_consumption_l_per_100km: "Priemerná spotreba (l/100 km)",
+        };
+        return Object.prototype.hasOwnProperty.call(titles, column) ? titles[column] : column;
       }
 
       function formatSkNumber(value, digits) {
@@ -710,17 +1722,22 @@
 
       function tableHtml(columns, rows, actionBuilder = null, entityKey = null) {
         if (!rows || rows.length === 0) {
-          return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Ziadne data</td></tr></tbody>";
+          return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Žiadne údaje.</td></tr></tbody>";
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
-        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
+        const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
+        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th${txtCols.includes(c) ? " class='txt'" : ""}>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
             ? `<td><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
             : "";
           const cells = columns.map(c => {
+            if (txtCols.includes(c)) {
+              const inner = c === "fuel_estimate" ? formatFuelEstimate(r) : esc(r[c] ?? "");
+              return `<td class='txt'>${inner}</td>`;
+            }
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
             if (c === "fuel_estimate") return `<td>${formatFuelEstimate(r)}</td>`;
@@ -818,17 +1835,34 @@
         return escapeAttr(value).replace(/'/g, "&#39;");
       }
 
-      function openFormModal(title, html, onSubmit) {
+      // onDelete (optional) puts a confirmed "Zmazať" into the dialog; it returns true when the record is gone.
+      function openFormModal(title, html, onSubmit, onDelete = null) {
         editModalTitle.textContent = title;
         editModalBody.innerHTML = html;
         modalSubmitHandler = onSubmit;
+        modalDeleteHandler = onDelete;
+        edit_modal_delete.hidden = !onDelete;
+        editModal_msg.textContent = "";
+        modalOpener = document.activeElement;
+        activeModalId = "edit_modal";
         editModal.classList.add("open");
+        const first = modalFocusable("edit_modal").find(el => el.id !== "edit_modal_close");
+        if (first) first.focus();
       }
 
       function closeFormModal() {
+        if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
         editModalBody.innerHTML = "";
         modalSubmitHandler = null;
+        modalDeleteHandler = null;
+        if (activeModalId === "edit_modal") activeModalId = null;
+        restoreFocusAfterDialog();
+      }
+
+      async function deleteFromFormModal() {
+        if (!modalDeleteHandler) return;
+        if (await modalDeleteHandler()) closeFormModal();
       }
 
       async function submitFormModal() {
@@ -874,6 +1908,7 @@
         if (customer_filter_vehicle.options.length) customer_filter_vehicle.options[0].textContent = "Globálny číselník";
         syncGenerateOptionsFromPlan();
         handleMonthPlanVehicleChange();
+        syncGuideContext();
       }
 
       function markMonthPlanStartTouched() {
@@ -936,39 +1971,45 @@
         monthPlanBaseTouched = false;
       }
 
+      // The option follows the plan only when the plan changes: a tick the user made for the same plan is never overwritten by a refresh.
+      let generateOptionsPlan = null;
       function syncGenerateOptionsFromPlan() {
-        const selectedPlan = allPlansCache.find(p => p.id === Number(x_mid.value || 0));
+        const id = Number(x_mid.value || 0);
+        if (!id) return;   // an empty select is a transient state while the lists are rebuilt: the tick is kept
+        if (id === generateOptionsPlan) return;
+        generateOptionsPlan = id;
+        const selectedPlan = allPlansCache.find(p => p.id === id);
         x_private_km.checked = Boolean(selectedPlan && selectedPlan.private_km_enabled);
       }
 
+      // No logo configured (or it does not load): the neutral built-in mark stays. A configured logo replaces it.
+      // The server answers with its own default logo path when nothing is configured: that counts as "no logo".
+      const SERVER_DEFAULT_LOGO = "/assets/airo_default_logo.png";
       function applyBrandLogo(url) {
-        const activeLogo = url || DEFAULT_BRAND_LOGO;
+        const showMark = () => { company_logo.style.display = "none"; brand_mark.style.display = "inline-flex"; };
+        if (!url || url === SERVER_DEFAULT_LOGO) { showMark(); return; }
         const probe = new Image();
         probe.onload = () => {
-          company_logo.src = activeLogo;
+          company_logo.src = url;
           company_logo.style.display = "block";
-          document.body.style.setProperty("--brand-watermark", `url("${activeLogo}")`);
+          brand_mark.style.display = "none";
         };
-        probe.onerror = () => {
-          company_logo.src = DEFAULT_BRAND_LOGO;
-          company_logo.style.display = "block";
-          document.body.style.setProperty("--brand-watermark", `url("${DEFAULT_BRAND_LOGO}")`);
-        };
-        probe.src = activeLogo;
+        probe.onerror = showMark;
+        probe.src = url;
       }
 
       function applySettingsToHeader() {
         if (!settingsCache) return;
         const company = settingsCache.company_name || "Firemný režim";
         const icoPart = settingsCache.company_ico ? ` | IČO: ${settingsCache.company_ico}` : "";
-        company_label.textContent = `${company}${icoPart}`;
+        company_label.textContent = company;   // one short line; the IČO is in the title so the full text stays reachable
+        company_label.title = `${company}${icoPart}`;
         applyBrandLogo(settingsCache.company_logo_url);
       }
 
       function applyMeta() {
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
-        header_meta.textContent = `Release ${metaCache.version} | ${contacts}`;
         settings_release_info.textContent = `Release ${metaCache.version} | Kontakt: ${contacts}`;
         footer_brand.innerHTML = `made by <strong>meotar</strong> | release ${metaCache.version} | ${contacts}`;
       }
@@ -997,12 +2038,12 @@
           });
           applySettingsToHeader();
           show("Nastavenia uložené");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function uploadLogo() {
         const fileInput = document.getElementById("s_logo_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber logo súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber logo súbor."); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -1013,21 +2054,21 @@
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
           show("Logo nahraté");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function downloadBackupJson() {
         const sections = getSelectedBackupSections("backup_sections_export");
-        if (!sections.length) { show("Vyber aspoň jednu sekciu na export."); return; }
+        if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
         window.open(`/backup/export?${query}`, "_blank");
       }
 
       async function importBackupJson() {
         const fileInput = document.getElementById("backup_import_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber JSON zálohu."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber JSON zálohu."); return; }
         const sections = getSelectedBackupSections("backup_sections_import");
-        if (!sections.length) { show("Vyber aspoň jednu sekciu na import."); return; }
+        if (!sections.length) { showError("Vyber aspoň jednu sekciu na import."); return; }
         const isFull = backup_replace.checked && sections.length === 8;
         const message = isFull
           ? "Prebehne úplná obnova všetkých sekcií zo zálohy. Aktuálne dáta budú nahradené. Pokračovať?"
@@ -1047,7 +2088,7 @@
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
           await loadRefuelsByMonth().catch(() => {});
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function getSelectedBackupSections(containerId) {
@@ -1057,18 +2098,18 @@
       async function estimateCustomerDistance() {
         try {
           const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
-          if (!baseAddress) { show("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
-          if (!c_addr.value) { show("Zadaj adresu zákazníka."); return; }
+          if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
+          if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
           const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
           const estimate = await callApi(`/distance-estimate?${q}`);
           c_dist.value = estimate.one_way_km;
           show(estimate);
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function importCustomersCsv() {
         const fileInput = document.getElementById("import_customers_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber CSV súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber CSV súbor."); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -1080,7 +2121,7 @@
           if (!res.ok) throw new Error(JSON.stringify(payload));
           show(payload);
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       // Options for the CSV column selects. The header names come from the uploaded file: always escaped.
@@ -1359,7 +2400,7 @@
         render("plans_table", tableHtml(
           ["id", "year", "month_name", "vehicle_plate_number", "driver_name", "month_km", "base_address", "start_odometer_km", "end_odometer_km"],
           plansCache,
-          r => `<button class='btn-small' onclick='editPlan(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deletePlan(${Number(r.id)})'>Zmazať</button>`,
+          r => `<button class='btn-small' onclick='openPlanInMonth(${Number(r.id)})'>Otvoriť v Mesiaci</button><button class='btn-small' onclick='editPlan(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deletePlan(${Number(r.id)})'>Zmazať</button>`,
           "plans"
         ));
         syncSelectors();
@@ -1395,7 +2436,7 @@
       function prepareBulkDelete(entityKey, rows, none, noun) {
         const hidden = pruneSelectionToRows(entityKey, rows);
         const ids = Array.from(selectedIds[entityKey]);
-        if (!ids.length) { show(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
+        if (!ids.length) { showError(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}` };
       }
@@ -1414,6 +2455,7 @@
           r => `<button class='btn-small' onclick='editTrip(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteTrip(${Number(r.id)})'>Zmazať</button>`,
           "trips"
         ));
+        if (typeof scheduleMonthRefresh === "function") scheduleMonthRefresh();   // the month overview reads the same data
       }
 
       // Empties the refuels view together with its cache and selection, so a later bulk delete cannot act on hidden rows.
@@ -1425,13 +2467,14 @@
 
       async function loadRefuelsByMonth() {
         const planId = Number(list_mid_refuels.value || x_mid.value || 0);
-        if (!planId) { clearRefuelsView(); show("Vyber mesačný plán pre tankovania"); return; }
+        if (!planId) { clearRefuelsView(); showError("Vyber mesačný plán pre tankovania"); return; }
         refuelsCache = await callApi(`/month-plans/${planId}/refuels`);
         pruneSelectionToRows("refuels", refuelsCache);
         render("refuels_table", tableHtml(["id", "month_plan_id", "refuel_date", "liters", "total_price_eur", "location_city", "is_foreign", "odometer_km"], refuelsCache,
           r => `<button class='btn-small' onclick='editRefuel(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteRefuel(${Number(r.id)})'>Zmazať</button>`,
           "refuels"
         ));
+        if (typeof scheduleMonthRefresh === "function") scheduleMonthRefresh();
       }
 
       async function createVehicle() {
@@ -1448,7 +2491,7 @@
           flashSaved("Auto bolo uložené.");
           await loadVehicles();
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createDriver() {
@@ -1457,7 +2500,7 @@
           show(result);
           flashSaved("Vodič bol uložený.");
           await loadDrivers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createCustomer() {
@@ -1472,25 +2515,25 @@
           show(result);
           flashSaved("Zákazník bol uložený.");
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function bulkSetCustomersGeneration(active) {
         const ids = Array.from(selectedIds.customers);
-        if (!ids.length) { show("Vyber aspoň jedného zákazníka."); return; }
+        if (!ids.length) { showError("Vyber aspoň jedného zákazníka."); return; }
         try {
           show(await callApi("/customers/bulk-generation", "POST", { ids, active_for_generation: active }));
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createHoliday() {
         try {
           const holidayDate = holiday_date.value;
-          if (!holidayDate) { show("Vyber dátum."); return; }
+          if (!holidayDate) { showError("Vyber dátum."); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
           await loadHolidays();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createMonthPlan() {
@@ -1518,7 +2561,9 @@
           list_mid_refuels.value = String(result.id);
           syncGenerateOptionsFromPlan();
           applyTripStartPrefill();
-        } catch (e) { show(e.message); }
+          focusContextOnPlan(result);
+          closeModalById("modal_plan");
+        } catch (e) { showError(e); }
       }
 
       let tripSaving = false;
@@ -1548,7 +2593,7 @@
         const planId = Number(t_mid.value || x_mid.value || 0);
         const tripDate = t_date.value;
         const tripEndDate = t_date_to.value || null;
-        if (!tripDate) { show("Vyber dátum jazdy."); return; }
+        if (!tripDate) { showError("Vyber dátum jazdy."); return; }
         const customerId = t_customer.value ? Number(t_customer.value) : null;
         tripSaving = true;
         t_save.disabled = true;
@@ -1567,11 +2612,11 @@
             });
             saved = true;
             show(result);
-            flashSaved("Jazda bola uložená.");
+            flashSaved(typeof noteTripSaved === "function" ? noteTripSaved(tripDate, result && result.distance_km !== undefined ? result.distance_km : Number(t_dist.value)) : "Jazda bola uložená.");
             resetTripForm();
-          } catch (e) { show(e.message); }   // a failed save keeps every value in the form
+          } catch (e) { showError(e); }   // a failed save keeps every value in the form
           if (saved) {
-            try { await loadTripsFiltered(); } catch (e) { show(e.message); }
+            try { await loadTripsFiltered(); } catch (e) { showError(e); }
           }
         } finally {
           tripSaving = false;
@@ -1585,7 +2630,7 @@
         const planId = Number(t_mid.value || x_mid.value || 0);
         const customerId = Number(t_customer.value || 0);
         const date = t_date.value;
-        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).some(t =>
+        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).concat(typeof monthData !== "undefined" ? monthData.trips : []).some(t =>
           t.month_plan_id === planId && t.customer_id === customerId && isoDatePart(t.trip_date) === date));
         t_dup_warn.textContent = duplicate ? "Pre tento deň a zákazníka už jazda existuje. Ak je to zámer, jazdu aj tak ulož." : "";
       }
@@ -1595,7 +2640,7 @@
           const odometer = r_odo.value ? Number(r_odo.value) : null;
           const vehicleId = Number(r_vehicle.value || 0);
           const refuelDate = r_date.value;
-          if (!refuelDate) { show("Vyber dátum tankovania."); return; }
+          if (!refuelDate) { showError("Vyber dátum tankovania."); return; }
           const result = await callApi("/refuels", "POST", {
             vehicle_id: vehicleId,
             refuel_date: refuelDate,
@@ -1609,11 +2654,35 @@
           flashSaved("Tankovanie bolo uložené.");
           if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
           await loadRefuelsByMonth();
-        } catch (e) { show(e.message); }
+          closeModalById("modal_refuel");
+          if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
+        } catch (e) { showError(e); }
+      }
+
+      // The backend picks the plan of a refuel by vehicle and date, not by the context: when it is another plan, say so (the list would not show it).
+      function refuelPlanNotice(result, contextPlanId, plans) {
+        const id = result && result.month_plan_id ? Number(result.month_plan_id) : 0;
+        if (!id || id === contextPlanId) return "";
+        const plan = (plans || []).find(p => p.id === id);
+        return plan ? `Tankovanie je uložené do plánu ${plan.month_name} ${plan.year} · ${plan.vehicle_plate_number}` : `Tankovanie je uložené do plánu #${id}`;
+      }
+
+      function announceRefuelElsewhere(result) {
+        const text = refuelPlanNotice(result, guideCtx.planId, allPlansCache);
+        if (!text) return;
+        announce(text);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn-small";
+        button.textContent = "Otvoriť plán";
+        button.onclick = () => openPlanInMonth(Number(result.month_plan_id));
+        action_status.appendChild(document.createTextNode(" "));
+        action_status.appendChild(button);
       }
 
       async function editVehicle(id) {
         const row = vehiclesCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť auto", `
           <label>ŠPZ</label><input id="edit_plate_number" value="${escapeAttr(row.plate_number)}" />
           <label>Model</label><input id="edit_model" value="${escapeAttr(row.model)}" />
@@ -1639,24 +2708,25 @@
             await loadVehicles();
             await loadCustomers();
             await loadMonthPlans();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteVehicle(id) {
         if (!confirm(`Zmazať auto #${id}?`)) return;
-        try { show(await callApi(`/vehicles/${id}`, "DELETE")); await loadVehicles(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/vehicles/${id}`, "DELETE")); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteVehicles() {
         const plan = prepareBulkDelete("vehicles", vehiclesCache, "Vyber aspoň jedno auto.", "vybrané autá");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editDriver(id) {
         const row = driversCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť vodiča", `
           <label>Meno</label><input id="edit_driver_name" value="${escapeAttr(row.full_name)}" />
           <label>Číslo vodičského</label><input id="edit_driver_license" value="${escapeAttr(row.license_number)}" />
@@ -1669,24 +2739,25 @@
             closeFormModal();
             await loadDrivers();
             await loadMonthPlans();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteDriver(id) {
         if (!confirm(`Zmazať vodiča #${id}?`)) return;
-        try { show(await callApi(`/drivers/${id}`, "DELETE")); await loadDrivers(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/drivers/${id}`, "DELETE")); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteDrivers() {
         const plan = prepareBulkDelete("drivers", driversCache, "Vyber aspoň jedného vodiča.", "vybraných vodičov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editCustomer(id) {
         const row = customersCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť zákazníka", `
           <label>Číselník</label>
           <select id="edit_customer_vehicle">
@@ -1709,24 +2780,25 @@
             closeFormModal();
             await loadCustomers();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteCustomer(id) {
         if (!confirm(`Zmazať zákazníka #${id}?`)) return;
-        try { show(await callApi(`/customers/${id}`, "DELETE")); await loadCustomers(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/customers/${id}`, "DELETE")); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteCustomers() {
         const plan = prepareBulkDelete("customers", customersCache, "Vyber aspoň jedného zákazníka.", "vybraných zákazníkov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editPlan(id) {
-        const row = plansCache.find(r => r.id === id);
+        const row = plansCache.find(r => r.id === id) || allPlansCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť mesačný plán", `
           <label>Vozidlo</label>
           <select id="edit_plan_vehicle">${vehiclesCache.map(v => `<option value="${v.id}" ${v.id === row.vehicle_id ? "selected" : ""}>${escapeAttr(v.plate_number)} | ${escapeAttr(v.model)}</option>`).join("")}</select>
@@ -1758,26 +2830,28 @@
               private_km_ratio_percent: 10.0,
             }));
             closeFormModal();
+            generateOptionsPlan = null;   // the plan's own setting may have changed: let the option read it again
             await loadMonthPlans();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deletePlan(id) {
         if (!confirm(`Zmazať mesačný plán #${id}? (zmaže aj jazdy a tankovania)`)) return;
-        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {
         const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { show(e.message); }
+        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
-      async function editTrip(id) {
-        const row = tripsCache.find(r => r.id === id);
+      async function editTrip(id, givenRow = null) {
+        const row = givenRow || tripsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.trips : []).find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         const rowPlan = allPlansCache.find(p => p.id === row.month_plan_id);
         const tripCustomers = customersForVehicle(rowPlan ? rowPlan.vehicle_id : null);
         openFormModal("Upraviť jazdu", `
@@ -1795,7 +2869,7 @@
           <label>Účel / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_trip_date").value) { show("Vyber dátum."); return; }
+            if (!document.getElementById("edit_trip_date").value) { showError("Vyber dátum."); return; }
             show(await callApi(`/trips/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_trip_plan").value),
               trip_date: document.getElementById("edit_trip_date").value,
@@ -1808,26 +2882,30 @@
             }));
             closeFormModal();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
-        });
+          } catch (e) { showError(e); }
+        }, () => deleteTrip(id));
       }
 
       async function deleteTrip(id) {
-        if (!confirm(`Zmazať jazdu #${id}?`)) return;
-        try { show(await callApi(`/trips/${id}`, "DELETE")); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        if (!confirm(`Zmazať jazdu #${id}?`)) return false;
+        let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
+        try { show(await callApi(`/trips/${id}`, "DELETE")); deleted = true; await loadTripsFiltered(); }
+        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        return deleted;
       }
 
       async function bulkDeleteTrips() {
         const hidden = pruneSelectionToRows("trips", tripsCache);
         const ids = Array.from(selectedIds.trips);
-        if (!ids.length) { show(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
+        if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
-      async function editRefuel(id) {
-        const row = refuelsCache.find(r => r.id === id);
+      async function editRefuel(id, givenRow = null) {
+        const row = givenRow || refuelsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.refuels : []).find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
           <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
@@ -1839,7 +2917,7 @@
           <label>Tachometer</label><input id="edit_refuel_odo" type="number" value="${escapeAttr(row.odometer_km)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_refuel_date").value) { show("Vyber dátum tankovania."); return; }
+            if (!document.getElementById("edit_refuel_date").value) { showError("Vyber dátum tankovania."); return; }
             show(await callApi(`/refuels/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_refuel_plan").value),
               refuel_date: document.getElementById("edit_refuel_date").value,
@@ -1851,30 +2929,35 @@
             }));
             closeFormModal();
             await loadRefuelsByMonth();
-          } catch (e) { show(e.message); }
-        });
+          } catch (e) { showError(e); }
+        }, () => deleteRefuel(id));
       }
 
       async function deleteRefuel(id) {
-        if (!confirm(`Zmazať tankovanie #${id}?`)) return;
-        try { show(await callApi(`/refuels/${id}`, "DELETE")); await loadRefuelsByMonth(); } catch (e) { show(e.message); }
+        if (!confirm(`Zmazať tankovanie #${id}?`)) return false;
+        let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
+        try { show(await callApi(`/refuels/${id}`, "DELETE")); deleted = true; await loadRefuelsByMonth(); }
+        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        return deleted;
       }
 
       async function bulkDeleteRefuels() {
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { show(e.message); }
+        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { show("Vyber mesačný plán pre generovanie"); return; }
-          show(await callApi(`/month-plans/${id}/generate`, "POST", {
+          if (!id) { showError("Vyber mesačný plán pre generovanie"); return; }
+          if (typeof generate_msg !== "undefined") generate_msg.textContent = "";
+          const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
             private_km_enabled: Boolean(x_private_km.checked),
             private_km_ratio_percent: 10.0,
-          }));
+          });
+          show(generated);
           // with a plans-tab filter the two caches hold different objects: update both until the reload below
           [plansCache, allPlansCache].forEach(list => {
             const selectedPlan = list.find(p => p.id === id);
@@ -1882,34 +2965,34 @@
           });
           await loadTripsFiltered();
           await loadMonthPlans();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function loadReport() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { show("Vyber mesačný plán pre report"); return; }
+          if (!id) { showError("Vyber mesačný plán pre report"); return; }
           const report = await callApi(`/month-plans/${id}/report`);
           show(report);
           report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km ?? "-"} l/100km | Evidované služobné km: ${report.recorded_service_km} | Súkromné km: ${report.hidden_private_km} | Spolu: ${report.total_km}/${report.target_km} km`;
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function downloadTripsCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
         window.open(`/month-plans/${id}/trips.csv?mode=all`, "_blank");
       }
 
       function downloadTripsXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
         window.open(`/month-plans/${id}/trips.xlsx?mode=all`, "_blank");
       }
 
       function downloadMonthPlanFullXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export."); return; }
+        if (!id) { showError("Vyber mesačný plán pre export."); return; }
         window.open(`/month-plans/${id}/full-export.xlsx`, "_blank");
       }
 
@@ -1923,13 +3006,13 @@
 
       function downloadReportCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export reportu"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export reportu"); return; }
         window.open(`/month-plans/${id}/report.csv`, "_blank");
       }
 
       async function deleteHoliday(id) {
         if (!confirm(`Zmazať deň voľna #${id}?`)) return;
-        try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { showError(e); }
       }
 
       async function bootstrap() {
@@ -1941,7 +3024,13 @@
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
         } catch (e) {
-          show(e.message);
+          showError(e);
+        } finally {
+          // the lists arrive in any order: choose the starting context once, when all of them are here (even if one loader failed);
+          // nothing is stored before this point, so a half-loaded state is never taken for the user's own choice
+          if (!guideUserChanged) { guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null; }
+          guideReady = true;
+          syncGuideContext();
         }
       }
 

@@ -55,6 +55,7 @@ API beží na:
 - Výber viacerých riadkov v tabuľkách a hromadné mazanie
 - Filter plánov a jázd podľa auta, vodiča, roka a mesiaca
 - Export len manuálnych alebo len generovaných jázd
+- Rozhranie Mesačný sprievodca: horná navigácia Mesiac, Jazdy, Evidencia, Nastavenia; výber vozidla a mesiaca určuje plán, súhrn plánu z reportu, kroky Plán, Jazdy a tankovania, Kontrola, Export
 - Záložka Nastavenia: názov firmy, IČO, logo, adresa sídla/základne
 - Upload loga aj zo súboru (nielen URL)
 - Import zákazníkov z CSV + mapovanie stĺpcov + dôvody zlyhania po riadkoch
