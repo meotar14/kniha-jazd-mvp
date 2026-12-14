@@ -23,6 +23,7 @@
         --ok-bg: #e8f5ec;
         --warn: #7a4b00;
         --warn-bg: #fff3cd;
+        --ring: #002d72;
         color-scheme: light;
       }
       body[data-theme="dark"] {
@@ -43,6 +44,7 @@
         --ok-bg: #12301f;
         --warn: #ffd37a;
         --warn-bg: #33270a;
+        --ring: #f9a825;
         color-scheme: dark;
       }
       * { box-sizing: border-box; }
@@ -81,7 +83,7 @@
         font-weight: 700; padding: 10px 16px; border-radius: 8px; border-bottom: 3px solid transparent;
       }
       .tab-btn:hover { background: var(--panel); }
-      .tab-btn.active { border-bottom-color: var(--accent); border-radius: 8px 8px 0 0; }
+      .tab-btn.active { border-bottom-color: var(--ring); border-radius: 8px 8px 0 0; }
       .tab-panel { display: none; }
       .tab-panel.active { display: block; }
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
@@ -96,7 +98,8 @@
       button.btn-primary, .btn-primary, #t_save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       button.btn-primary:hover, #t_save:hover { background: var(--accent-2); border-color: var(--accent-2); }
       button:disabled { opacity: 0.6; cursor: not-allowed; }
-      :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+      #main:focus { outline: none; }
       .btn-small { width: auto; margin: 0; padding: 6px 8px; font-size: 0.78rem; }
       button.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
       button.btn-danger:hover { background: var(--danger); filter: brightness(0.92); }
@@ -159,7 +162,7 @@
       .menu { position: relative; }
       .menu summary { list-style: none; cursor: pointer; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 14px; font-weight: 700; background: var(--card); }
       .menu summary::-webkit-details-marker { display: none; }
-      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 250px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 250px; max-width: min(340px, calc(100vw - 32px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
       .menu-items button { margin: 0 0 4px; text-align: left; border: 0; }
       .list-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
       .list-filter label { margin: 0; } .list-filter select { width: auto; margin: 0; min-width: 200px; }
@@ -295,7 +298,7 @@
         <button id="theme_toggle" style="width:auto;margin:0;" onclick="toggleTheme()" aria-label="Prepnúť tmavý režim" title="Prepnúť tmavý režim">◐</button>
       </div>
     </header>
-    <div class="wrap" id="main">
+    <div class="wrap" id="main" tabindex="-1">
       <div id="save_notice" class="notice" role="status">Uložené.</div>
       <p id="action_status" class="action-status" role="status" aria-live="polite"></p>
 
@@ -307,7 +310,7 @@
           </div>
           <p class="today" id="today_line"></p>
         </div>
-        <div id="ctx_state" class="ctx-state" role="status" aria-live="polite"></div>
+        <div id="ctx_state" class="ctx-state"></div>
         <nav class="stepper" id="stepper" aria-label="Kroky mesiaca">
           <button type="button" data-step="1" onclick="openMonthStep(1)"><span class="step-no">1</span><span class="step-label">Plán</span></button>
           <button type="button" data-step="2" class="active" aria-current="step" onclick="openMonthStep(2)"><span class="step-no">2</span><span class="step-label">Jazdy a tankovania</span></button>
@@ -335,11 +338,11 @@
               <button type="button" id="add_refuel_btn" onclick="openAddRefuel()">Tankovanie</button>
               <details class="menu" id="export_menu">
                 <summary>Export ▾</summary>
-                <div class="menu-items" role="menu">
-                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
-                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
-                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
-                  <button type="button" role="menuitem" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
+                <div class="menu-items">
+                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
                 </div>
               </details>
             </div>
@@ -354,9 +357,9 @@
               <option value="private">Len súkromné</option>
               <option value="refuels">Len tankovania</option>
             </select>
-            <span id="month_counts" class="muted" style="margin:0;"></span>
+            <span id="month_counts" class="muted" role="status" style="margin:0;"></span>
           </div>
-          <div id="month_list" aria-live="polite"></div>
+          <div id="month_list"></div>
           <div class="list-strip" id="month_strip"></div>
         </div></div>
         <div class="step-view" id="step-1">
@@ -819,10 +822,14 @@
       }
 
       function openTab(tabName) {
+        const panel = document.getElementById(`tab-${tabName}`);
+        const button = document.querySelector(`.tab-btn[data-tab='${tabName}']`);
+        if (!panel || !button) return;   // resolve both first: a half switch would leave no panel shown
         document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
-        document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
-        document.getElementById(`tab-${tabName}`).classList.add("active");
-        document.querySelector(`.tab-btn[data-tab='${tabName}']`).classList.add("active");
+        document.querySelectorAll(".tab-btn").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-current"); });
+        panel.classList.add("active");
+        button.classList.add("active");
+        button.setAttribute("aria-current", "page");
       }
 
       // ===== Mesačný sprievodca: data of the selected plan (report, trips, refuels) and the summary =====
@@ -869,12 +876,12 @@
       }
 
       function diffRowHtml(model) {
-        const row = (cls, label, value) => `<div class="diff-row ${cls}"><div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div></div>`;
+        const row = (cls, label, value) => `<dl class="diff-row ${cls}"><div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div></dl>`;
         if (model.kind === "missing") return row("", "Chýbajúci nájazd", formatKmSk(model.missingKm));
         if (model.kind === "excess") return row("", "Prekročený nájazd", formatKmSk(model.excessKm));
         if (model.kind === "match") return row("ok", "Nájazd v súlade s plánom", "rozdiel " + formatKmSk(model.diff));
         if (model.kind === "unknown") {
-          return `<div class="diff-row unknown"><div>Koncový stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</div></div>`;
+          return `<p class="diff-row unknown">Koncový stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
         }
         return "";
       }
@@ -1100,34 +1107,49 @@
           + `<a href="#" onclick="openMonthStep(3); return false;">Skontrolovať report</a>`;
       }
 
+      // Assigning the same markup again would rebuild the nodes: it closes an open dropdown and drops the focus of a refresh that changed nothing.
+      function setHtmlIfChanged(element, html) {
+        if (element.__html === html) return;
+        element.__html = html;
+        element.innerHTML = html;
+      }
+
       function renderMonthList() {
         const filter = month_filter.value || "all";
         if (guideCtx.planId === null) {
-          month_list.innerHTML = `<div class="empty-box">Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.</div>`;
+          setHtmlIfChanged(month_list, `<div class="empty-box">Najprv vyber alebo vytvor mesačný plán pre toto vozidlo a mesiac.</div>`);
           month_counts.textContent = "";
           month_strip.innerHTML = "";
           return;
         }
         if (monthData.planId !== guideCtx.planId || (monthData.loading && !monthData.report && !monthData.error)) {
-          month_list.innerHTML = `<div class="empty-box">Záznamy sa načítavajú…</div>`;
+          setHtmlIfChanged(month_list, `<div class="empty-box">Záznamy sa načítavajú…</div>`);
           month_counts.textContent = "";
           month_strip.innerHTML = "";
           return;
         }
         if (monthData.error) {
-          month_list.innerHTML = `<div class="empty-box state-error" role="alert">${esc(monthData.error)}<br><button type="button" class="btn-small" onclick="refreshMonthView()">Skúsiť znova</button></div>`;
+          setHtmlIfChanged(month_list, `<div class="empty-box state-error" role="alert">${esc(monthData.error)}<br><button type="button" class="btn-small" onclick="refreshMonthView()">Skúsiť znova</button></div>`);
           month_counts.textContent = "";
           month_strip.innerHTML = "";
           return;
         }
-        month_list.innerHTML = monthListHtml(monthData, filter);
+        setHtmlIfChanged(month_list, monthListHtml(monthData, filter));
         month_counts.textContent = monthCountsText(monthData, filter);
         month_strip.innerHTML = monthStripHtml(monthData.report);
       }
 
-      function closeExportMenu() {
+      function closeExportMenu(refocus = false) {
         export_menu.removeAttribute("open");
+        if (refocus) export_menu.querySelector("summary").focus();
       }
+      // the export disclosure closes on Esc and on a click outside of it
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && export_menu.open && !activeModalId) closeExportMenu(true);
+      });
+      document.addEventListener("click", event => {
+        if (export_menu.open && !export_menu.contains(event.target)) closeExportMenu();
+      });
 
       // Forms of the old page stay in the page (same ids, same functions); these open them in a dialog.
       let activeModalId = null;
@@ -1136,6 +1158,13 @@
       function modalFocusable(id) {
         return Array.from(document.getElementById(id).querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
           .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+      }
+
+      // The opener may have been re-rendered while the dialog was open: then a stable control gets the focus.
+      function restoreFocusAfterDialog() {
+        const back = modalOpener && modalOpener.isConnected ? modalOpener : document.getElementById("main");
+        if (back && typeof back.focus === "function") back.focus();
+        modalOpener = null;
       }
 
       function openModalById(id, focusId = null) {
@@ -1151,8 +1180,7 @@
         const msg = document.getElementById(`${id}_msg`);
         if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
         if (activeModalId === id) activeModalId = null;
-        if (modalOpener && typeof modalOpener.focus === "function") modalOpener.focus();
-        modalOpener = null;
+        restoreFocusAfterDialog();
       }
 
       function modalKeydown(event) {
@@ -1354,9 +1382,9 @@
             }
           }
           if (!vehiclesCache.length) {
-            ctx_vehicle.innerHTML = "";
+            setHtmlIfChanged(ctx_vehicle, "");
           } else {
-            ctx_vehicle.innerHTML = vehiclesCache.map(v => `<option value="${esc(v.id)}">${esc(v.plate_number)} | ${esc(v.model)}</option>`).join("");
+            setHtmlIfChanged(ctx_vehicle, vehiclesCache.map(v => `<option value="${esc(v.id)}">${esc(v.plate_number)} | ${esc(v.model)}</option>`).join(""));
           }
           const stillThere = guideCtx.vehicleId !== null && vehiclesCache.some(v => v.id === guideCtx.vehicleId);
           if (!stillThere || guideCtx.year === null || guideCtx.month === null) {
@@ -1381,10 +1409,10 @@
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
           renderToday(new Date());
-          ctx_plan.innerHTML = resolved.matches.length < 2 ? "" :
-            `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join("");
+          setHtmlIfChanged(ctx_plan, resolved.matches.length < 2 ? "" :
+            `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join(""));
           ctx_plan.value = resolved.planId === null ? "" : String(resolved.planId);
-          ctx_state.innerHTML = contextStateHtml(resolved.state, vehiclesCache.length > 0, driversCache.length > 0);
+          setHtmlIfChanged(ctx_state, contextStateHtml(resolved.state, vehiclesCache.length > 0, driversCache.length > 0));
           const idText = resolved.planId === null ? "" : String(resolved.planId);
           const before = t_mid.value;
           x_mid.value = idText;
@@ -1708,8 +1736,7 @@
         editModalBody.innerHTML = "";
         modalSubmitHandler = null;
         if (activeModalId === "edit_modal") activeModalId = null;
-        if (modalOpener && typeof modalOpener.focus === "function") modalOpener.focus();
-        modalOpener = null;
+        restoreFocusAfterDialog();
       }
 
       async function submitFormModal() {
@@ -2528,6 +2555,7 @@
 
       async function editVehicle(id) {
         const row = vehiclesCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť auto", `
           <label>ŠPZ</label><input id="edit_plate_number" value="${escapeAttr(row.plate_number)}" />
           <label>Model</label><input id="edit_model" value="${escapeAttr(row.model)}" />
@@ -2571,6 +2599,7 @@
 
       async function editDriver(id) {
         const row = driversCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť vodiča", `
           <label>Meno</label><input id="edit_driver_name" value="${escapeAttr(row.full_name)}" />
           <label>Číslo vodičského</label><input id="edit_driver_license" value="${escapeAttr(row.license_number)}" />
@@ -2601,6 +2630,7 @@
 
       async function editCustomer(id) {
         const row = customersCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť zákazníka", `
           <label>Číselník</label>
           <select id="edit_customer_vehicle">
@@ -2641,6 +2671,7 @@
 
       async function editPlan(id) {
         const row = plansCache.find(r => r.id === id) || allPlansCache.find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť mesačný plán", `
           <label>Vozidlo</label>
           <select id="edit_plan_vehicle">${vehiclesCache.map(v => `<option value="${v.id}" ${v.id === row.vehicle_id ? "selected" : ""}>${escapeAttr(v.plate_number)} | ${escapeAttr(v.model)}</option>`).join("")}</select>
@@ -2693,6 +2724,7 @@
 
       async function editTrip(id) {
         const row = tripsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.trips : []).find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         const rowPlan = allPlansCache.find(p => p.id === row.month_plan_id);
         const tripCustomers = customersForVehicle(rowPlan ? rowPlan.vehicle_id : null);
         openFormModal("Upraviť jazdu", `
@@ -2743,6 +2775,7 @@
 
       async function editRefuel(id) {
         const row = refuelsCache.find(r => r.id === id) || (typeof monthData !== "undefined" ? monthData.refuels : []).find(r => r.id === id);
+        if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
           <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>

@@ -96,7 +96,7 @@ function openTab() {} function openEvidence() {}
 async function callApi(path, method) { if (/generate/.test(path)) generateCalls += 1; return {}; }
 """
 SYNC_FUNCS = ["resolveContextPlan", "pickInitialContext", "shiftPeriod", "contextStateHtml", "readContextControls", "onContextChange",
-              "onContextPlanChange", "renderToday", "shiftContextMonth", "focusContextOnPlan", "syncGuideContext"]
+              "onContextPlanChange", "renderToday", "shiftContextMonth", "focusContextOnPlan", "syncGuideContext", "setHtmlIfChanged"]
 
 
 def _sync(scenario):
@@ -489,7 +489,7 @@ def test_mobile_stacks_the_summary_above_the_list_and_dialogs_trap_focus():
     # the summary column comes before the main column in the markup, so one column puts the summary first
     assert html.index('class="summary-col"') < html.index('class="month-main"')
     script = inline_script()
-    assert 'event.key === "Escape"' in script and 'event.key !== "Tab"' in script and "modalOpener.focus()" in script
+    assert 'event.key === "Escape"' in script and 'event.key !== "Tab"' in script and "back.focus()" in script
     assert html.count('role="dialog" aria-modal="true"') == 4   # edit dialog + trip + refuel + plan
 
 

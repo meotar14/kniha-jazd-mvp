@@ -54,7 +54,7 @@ async function loadMonthPlans() {
 }
 async function loadDrivers() { driversCache = [{ id: 1 }]; syncGuideContext(); }
 """
-CTX_FUNCS = ["resolveContextPlan", "pickInitialContext", "contextStateHtml", "renderToday", "syncGuideContext", "bootstrap"]
+CTX_FUNCS = ["resolveContextPlan", "pickInitialContext", "contextStateHtml", "renderToday", "syncGuideContext", "setHtmlIfChanged", "bootstrap"]
 
 
 def test_first_visit_lands_on_the_latest_plan_and_nothing_is_stored_before_the_boot_ends():
@@ -246,10 +246,114 @@ def test_jazdy_groups_the_column_and_bulk_controls_without_losing_any():
     outside = tab.replace(columns, "").replace(bulk, "")
     for part in ("loadTripsFiltered()", "downloadFilteredTripsCsv()", "downloadFilteredTripsXlsx()", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
         assert part in outside, part   # filters and the two exports stay visible
-    assert "<details" not in outside.replace('<details class="group-menu"', "") or True
 
 
 def test_jazdy_has_its_own_add_buttons_with_the_same_handlers_as_the_month_screen():
     tab = _jazdy()
     assert 'id="jazdy_add_trip_btn" class="btn-primary" onclick="openAddTrip()"' in tab
     assert 'id="jazdy_add_refuel_btn" onclick="openAddRefuel()"' in tab
+
+
+# ---- H7 accessibility and small fixes ----
+
+def _luminance(hex_colour):
+    h = hex_colour.lstrip("#")
+    parts = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    hi, lo = sorted([_luminance(a), _luminance(b)], reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_the_focus_ring_and_the_active_tab_line_reach_3_to_1_in_both_themes():
+    import re
+    html = _html()
+    light = re.search(r":root \{(.*?)\}", html, re.S).group(1)
+    dark = re.search(r'body\[data-theme="dark"\] \{(.*?)\}', html, re.S).group(1)
+    ring = lambda block: re.search(r"--ring: (#[0-9a-f]{6})", block).group(1)
+    bg = lambda block: re.search(r"--bg: (#[0-9a-f]{6})", block).group(1)
+    card = lambda block: re.search(r"--card: (#[0-9a-f]{6})", block).group(1)
+    for block in (light, dark):
+        assert _contrast(ring(block), bg(block)) >= 3 and _contrast(ring(block), card(block)) >= 3
+    assert ":focus-visible { outline: 3px solid var(--ring)" in html and ".tab-btn.active { border-bottom-color: var(--ring)" in html
+
+
+def test_open_tab_marks_the_current_page_and_does_nothing_when_an_element_is_missing():
+    out = run_node("""
+function mk(id) { return { id, cls: new Set(), attrs: {}, classList: { owner: null, add(c) { this.owner.cls.add(c); }, remove(c) { this.owner.cls.delete(c); } },
+  setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }; }
+const els = {}; ["tab-a", "tab-b"].forEach(id => { els[id] = mk(id); els[id].classList.owner = els[id]; });
+const buttons = ["a", "b"].map(n => { const b = mk("btn-" + n); b.classList.owner = b; b.name = n; return b; });
+buttons[0].cls.add("active"); els["tab-a"].cls.add("active");
+const document = {
+  getElementById(id) { return els[id] || null; },
+  querySelector(sel) { const m = /data-tab='(\\w+)'/.exec(sel); return buttons.find(b => b.name === m[1]) || null; },
+  querySelectorAll(sel) { return sel === ".tab-panel" ? Object.values(els) : buttons; },
+};
+""", ["openTab"], """
+      openTab("b");
+      const afterB = { a: buttons[0].cls.has("active"), b: buttons[1].cls.has("active"), cur: buttons[1].attrs["aria-current"], curA: buttons[0].attrs["aria-current"] };
+      openTab("zzz");       // no panel and no button: nothing is touched
+      console.log(JSON.stringify({ afterB, stillB: buttons[1].cls.has("active") && els["tab-b"].cls.has("active") }));
+    """)
+    assert out["afterB"] == {"a": False, "b": True, "cur": "page"}   # no aria-current left on the other button
+    assert out["stillB"] is True
+
+
+def test_the_export_menu_is_a_plain_disclosure_closed_by_esc_and_by_an_outside_click():
+    html = _html()
+    assert 'role="menu"' not in html and 'role="menuitem"' not in html
+    assert 'event.key === "Escape" && export_menu.open && !activeModalId' in html
+    assert "!export_menu.contains(event.target)" in html
+    assert "max-width: min(340px, calc(100vw - 32px))" in html
+
+
+def test_live_regions_are_not_doubled_and_the_counts_are_the_polite_summary():
+    html = _html()
+    assert '<div id="month_list"></div>' in html and '<div id="ctx_state" class="ctx-state"></div>' in html
+    assert '<span id="month_counts" class="muted" role="status"' in html
+
+
+def test_the_difference_row_is_a_description_list_and_an_unchanged_html_is_not_assigned_again():
+    html = _html()
+    assert '`<dl class="diff-row ${cls}"><div class="kv"><dt>' in html
+    out = run_node("", ["setHtmlIfChanged"], """
+      let writes = 0;
+      const el = { set innerHTML(v) { writes += 1; } };
+      setHtmlIfChanged(el, "<b>a</b>"); setHtmlIfChanged(el, "<b>a</b>"); setHtmlIfChanged(el, "<b>b</b>");
+      console.log(JSON.stringify({ writes }));
+    """)
+    assert out == {"writes": 2}
+
+
+def test_closing_a_dialog_focuses_a_stable_control_when_the_opener_was_re_rendered():
+    out = run_node("""
+const focused = [];
+const main = { focus() { focused.push("main"); } };
+const document = { getElementById(id) { return id === "main" ? main : null; } };
+let modalOpener = null;
+""", ["restoreFocusAfterDialog"], """
+      modalOpener = { isConnected: false, focus() { focused.push("opener"); } };
+      restoreFocusAfterDialog();
+      modalOpener = { isConnected: true, focus() { focused.push("opener"); } };
+      restoreFocusAfterDialog();
+      console.log(JSON.stringify({ focused, cleared: modalOpener === null }));
+    """)
+    assert out == {"focused": ["main", "opener"], "cleared": True}
+
+
+def test_every_edit_function_says_so_when_its_row_is_gone():
+    out = run_node("""
+let vehiclesCache = [], driversCache = [], customersCache = [], plansCache = [], allPlansCache = [], tripsCache = [], refuelsCache = [];
+const monthData = { trips: [], refuels: [] };
+const said = [];
+function showError(m) { said.push(m); }
+function openFormModal() { said.push("OPENED"); }
+""", ["editVehicle", "editDriver", "editCustomer", "editPlan", "editTrip", "editRefuel"], """
+      for (const f of [editVehicle, editDriver, editCustomer, editPlan, editTrip, editRefuel]) await f(99);
+      console.log(JSON.stringify(said));
+    """)
+    assert out == ["Záznam sa už nenašiel, načítaj zoznam znova."] * 6
