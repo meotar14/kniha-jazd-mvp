@@ -409,7 +409,7 @@
           <div class="card summary">
             <div id="summary_body"></div>
             <div class="summary-generate" id="summary_generate" hidden>
-              <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
+              <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10&nbsp;% súkromných km mimo evidencie jázd</label>
               <button type="button" id="generate_btn" class="btn-outline-gold" onclick="generateMonth()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 15 9M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M8 4v1"/><path d="m15 9 2 2"/></svg><span id="generate_label">Generovať jazdy (uprednostniť pracovné dni)</span></button>
               <p id="generate_msg" class="muted" role="status" style="margin:6px 0 0;"></p>
             </div>
@@ -570,7 +570,7 @@
             <h2>Nové auto</h2>
             <label>ŠPZ</label><input id="v_plate" />
             <label>Model</label><input id="v_model" />
-            <label>Spotreba (l/100 km)</label><input id="v_cons" type="number" step="0.1" />
+            <label>Spotreba (l/100&nbsp;km)</label><input id="v_cons" type="number" step="0.1" />
             <label>Objem nádrže (l)</label><input id="v_tank" type="number" step="0.1" value="50" />
             <label>Hlavný vodič (voliteľne)</label><select id="v_default_driver"></select>
             <label><input id="v_custom_catalog" type="checkbox" style="width:auto;" /> Použiť vlastný číselník zákazníkov pre toto auto</label>
@@ -766,7 +766,7 @@
               <div><label>Začiatočný stav tachometra (km)</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
               <div><label>Konečný stav tachometra (km; voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
             </div>
-            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
+            <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10&nbsp;% súkromných km mimo evidencie jázd</label>
             <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
         </div>
       </div>
@@ -968,7 +968,7 @@
         if (model.kind === "excess") return row("", "Prekročený nájazd", formatKmSk(model.excessKm));
         if (model.kind === "match") return row("ok", "Nájazd v súlade s plánom", "rozdiel " + formatKmSk(model.diff));
         if (model.kind === "unknown") {
-          return `<p class="diff-row unknown">Konečný stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
+          return `<p class="diff-row unknown">Konečný stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0\u00a0km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
         }
         return "";
       }
@@ -1057,7 +1057,7 @@
         return `<dl class="kv-group">${kv("Vozidlo", `${plan.vehicle_plate_number} · ${plan.vehicle_model}`)}${kv("Vodič", plan.driver_name)}`
           + `${kv("Obdobie", `${plan.month_name} ${plan.year}`)}${kv("Základná adresa", plan.base_address || "–")}</dl>`
           + `<dl class="kv-group">${kv("Začiatočný stav tachometra", formatKmSk(model.start))}${kv("Konečný stav tachometra", model.endKnown ? formatKmSk(model.end) : "nezadaný")}`
-          + `${kv("Súkromné km mimo evidencie", plan.private_km_enabled ? `zapnuté (${formatNumberSk(plan.private_km_ratio_percent, 0)} %)` : "vypnuté")}</dl>`;
+          + `${kv("Súkromné km mimo evidencie", plan.private_km_enabled ? `zapnuté (${formatNumberSk(plan.private_km_ratio_percent, 0)}\u00a0%)` : "vypnuté")}</dl>`;
       }
 
       // The full monthly report (what the old Report tab showed), in plain labels. Figures come from the report endpoint.
@@ -1166,12 +1166,12 @@
         const r = rec.row;
         if (rec.kind === "refuel") {
           const place = [r.location_city, r.is_foreign ? "zahraničie" : ""].filter(Boolean).join(", ");
-          const odo = r.odometer_km === null || r.odometer_km === undefined ? "" : `tachometer ${formatNumberSk(r.odometer_km, 0)} km`;
-          const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatFixedSk(r.total_price_eur, 2)} €`;
+          const odo = r.odometer_km === null || r.odometer_km === undefined ? "" : `tachometer ${formatNumberSk(r.odometer_km, 0)}\u00a0km`;
+          const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatFixedSk(r.total_price_eur, 2)}\u00a0€`;
           const where = [place, odo].filter(Boolean).join(" · ");
-          return `<div ${recordAttrs("refuel", r.id, `Upraviť tankovanie ${formatDateShort(rec.date)}, ${formatFixedSk(r.liters, 1)} l, ${price}${where ? ", " + where : ""}`)}>${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+          return `<div ${recordAttrs("refuel", r.id, `Upraviť tankovanie ${formatDateShort(rec.date)}, ${formatFixedSk(r.liters, 1)}\u00a0l, ${price}${where ? ", " + where : ""}`)}>${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
             + `<span class="what"><strong>Tankovanie</strong>${where ? `<small>${esc(where)}</small>` : ""}</span>`
-            + `<span class="chips"><span class="plain">${esc(formatFixedSk(r.liters, 1))} l</span><span class="plain">${esc(price)}</span></span><span class="num"></span></div>`;
+            + `<span class="chips"><span class="plain">${esc(formatFixedSk(r.liters, 1))}\u00a0l</span><span class="plain">${esc(price)}</span></span><span class="num"></span></div>`;
         }
         const route = r.is_private ? "Súkromná jazda" : [r.start_address, r.end_address].filter(Boolean).join(" – ") || "Jazda";
         const extra = [r.customer_name, r.note].filter(Boolean).join(" · ");
@@ -1607,7 +1607,7 @@
       function fieldLabelSk(loc) {
         // Slovak labels of the request fields (the labels of the forms).
         const FIELD_LABELS_SK = {
-        plate_number: "ŠPZ", model: "Model", expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Objem nádrže (l)",
+        plate_number: "ŠPZ", model: "Model", expected_consumption_l_per_100km: "Spotreba (l/100\u00a0km)", tank_capacity_l: "Objem nádrže (l)",
         default_driver_id: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník", full_name: "Meno", license_number: "Číslo vodičského preukazu",
         name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
         holiday_date: "Dátum", vehicle_id: "Vozidlo", driver_id: "Vodič", year: "Rok", month: "Mesiac", base_address: "Základná adresa",
@@ -1668,10 +1668,10 @@
           return `${modeLabel}: sekcie ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
         }
         if (data.generated_trips !== undefined && data.generated_km !== undefined) {
-          return `Generovanie hotové: ${data.generated_trips} ${tripsWord(data.generated_trips)}, ${formatNumberSk(data.generated_km, 1)} služobných km.`
+          return `Generovanie hotové: ${data.generated_trips} ${tripsWord(data.generated_trips)}, ${formatNumberSk(data.generated_km, 1)}\u00a0služobných km.`
             + ` Evidované služobné km: ${formatNumberSk(data.recorded_service_km, 1)}.`
             + ` Súkromné km: ${formatNumberSk(data.hidden_private_km, 1)}.`
-            + ` Spolu do plánu: ${formatNumberSk(data.total_km_including_private, 1)}/${formatNumberSk(data.target_km, 1)} km.`
+            + ` Spolu do plánu: ${formatNumberSk(data.total_km_including_private, 1)}/${formatNumberSk(data.target_km, 1)}\u00a0km.`
             + (data.warning ? ` Upozornenie: ${data.warning}` : "");
         }
         if (data.deleted && data.id) return `Záznam #${data.id} bol zmazaný.`;
@@ -1748,13 +1748,13 @@
           id: "ID", month_name: "Mesiac", trip_date: "Dátum", trip_end_date: "Dátum do", customer_name: "Zákazník", is_private: "Typ",
           start_address: "Štart", end_address: "Cieľ", distance_km: "Vzdialenosť (km)", fuel_estimate: "Odhad paliva", generated: "Pôvod", note: "Poznámka",
           plate_number: "ŠPZ", model: "Model", default_driver_name: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník",
-          expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského preukazu",
+          expected_consumption_l_per_100km: "Spotreba (l/100\u00a0km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského preukazu",
           name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
           catalog_name: "Číselník", created_at: "Vytvorené", updated_at: "Upravené", year: "Rok", vehicle_plate_number: "Vozidlo", driver_name: "Vodič",
           month_km: "Jazdy spolu (km)", base_address: "Základná adresa", start_odometer_km: "Začiatok (km)", end_odometer_km: "Koniec (km)",
           month_plan_id: "Plán", refuel_date: "Dátum", liters: "Litre (l)", total_price_eur: "Cena (€)", location_city: "Mesto", is_foreign: "Zahraničie",
           odometer_km: "Tachometer (km)", holiday_date: "Dátum", vehicle_id: "Auto", plans_count: "Plánov", total_km: "Najazdené (km)",
-          total_refueled_l: "Natankované (l)", average_consumption_l_per_100km: "Priemerná spotreba (l/100 km)",
+          total_refueled_l: "Natankované (l)", average_consumption_l_per_100km: "Priemerná spotreba (l/100\u00a0km)",
         };
         return Object.prototype.hasOwnProperty.call(titles, column) ? titles[column] : column;
       }
@@ -1772,10 +1772,10 @@
         if (est.cost_eur === null || est.cost_eur === undefined) {
           const why = est.litres === null || est.litres === undefined
             ? "Vozidlo nemá zadanú spotrebu."
-            : `Odhad spotreby ${formatSkNumber(est.litres, 1)} l, ale chýba použiteľné tankovanie s cenou.`;
+            : `Odhad spotreby ${formatSkNumber(est.litres, 1)}\u00a0l, ale chýba použiteľné tankovanie s cenou.`;
           return `<span class="fuel-est fuel-none" title="${esc(`odhad paliva: bez ceny. ${why} Orientačný údaj, nie účtovný doklad.`)}">bez ceny</span>`;
         }
-        const detail = `${formatSkNumber(est.litres, 1)} l × ${formatSkNumber(est.price_per_litre, 3)} €/l, tankovanie ${formatDateSk(est.price_date)}`;
+        const detail = `${formatSkNumber(est.litres, 1)}\u00a0l ×\u00a0${formatSkNumber(est.price_per_litre, 3)}\u00a0€/l, tankovanie ${formatDateSk(est.price_date)}`;
         const title = `odhad paliva: ${detail}. Orientačný údaj, nie účtovný doklad.`;
         // Display copy of the calculation: "10,9 l" and "× 1,660 €/l" are unbreakable groups, a line break can only fall between them.
         const calc = `${formatSkNumber(est.litres, 1)}\u00a0l ×\u00a0${formatSkNumber(est.price_per_litre, 3)}\u00a0€/l, tankovanie ${formatDateSk(est.price_date)}`;
@@ -2401,7 +2401,7 @@
           tripFormAuto.km = null;
           t_dist.value = "";
           recomputeTripKm();
-          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${formatNumberSk(oneWay, 1)} km jedným smerom (orientačný údaj, skontroluj).`;
+          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${formatNumberSk(oneWay, 1)}\u00a0km jedným smerom (orientačný údaj, skontroluj).`;
         } catch (e) {
           const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
           if (seq === tripEstimateSeq && t_end.value.trim() === destination && baseNow === base) t_estimate_msg.textContent = estimateFailureText(e);
@@ -2766,7 +2766,7 @@
         openFormModal("Upraviť auto", `
           <label>ŠPZ</label><input id="edit_plate_number" value="${escapeAttr(row.plate_number)}" />
           <label>Model</label><input id="edit_model" value="${escapeAttr(row.model)}" />
-          <label>Spotreba (l/100 km)</label><input id="edit_consumption" type="number" step="0.1" value="${escapeAttr(row.expected_consumption_l_per_100km)}" />
+          <label>Spotreba (l/100&nbsp;km)</label><input id="edit_consumption" type="number" step="0.1" value="${escapeAttr(row.expected_consumption_l_per_100km)}" />
           <label>Objem nádrže (l)</label><input id="edit_tank_capacity" type="number" step="0.1" value="${escapeAttr(row.tank_capacity_l)}" />
           <label>Hlavný vodič (voliteľne)</label>
           <select id="edit_default_driver">
@@ -2893,7 +2893,7 @@
             <div><label>Začiatočný stav tachometra (km)</label><input id="edit_plan_start" type="number" value="${escapeAttr(row.start_odometer_km)}" /></div>
             <div><label>Konečný stav tachometra (km; voliteľné počas mesiaca)</label><input id="edit_plan_end" type="number" value="${escapeAttr(row.end_odometer_km)}" /></div>
           </div>
-          <label class="inline-check"><input id="edit_plan_private" type="checkbox" style="width:auto;" ${row.private_km_enabled ? "checked" : ""} /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
+          <label class="inline-check"><input id="edit_plan_private" type="checkbox" style="width:auto;" ${row.private_km_enabled ? "checked" : ""} /> Zohľadniť 10&nbsp;% súkromných km mimo evidencie jázd</label>
         `, async () => {
           try {
             const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false });
@@ -3054,7 +3054,7 @@
           if (!id) { showError("Vyber mesačný plán na report."); return; }
           const report = await callApi(`/month-plans/${id}/report`);
           show(report);
-          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km === null || report.average_consumption_l_per_100km === undefined ? "–" : formatNumberSk(report.average_consumption_l_per_100km, 2)} l/100 km | Evidované služobné km: ${formatNumberSk(report.recorded_service_km, 1)} | Súkromné km: ${formatNumberSk(report.hidden_private_km, 1)} | Spolu: ${formatNumberSk(report.total_km, 1)}/${formatNumberSk(report.target_km, 1)} km`;
+          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km === null || report.average_consumption_l_per_100km === undefined ? "–" : formatNumberSk(report.average_consumption_l_per_100km, 2)}\u00a0l/100\u00a0km | Evidované služobné km: ${formatNumberSk(report.recorded_service_km, 1)} | Súkromné km: ${formatNumberSk(report.hidden_private_km, 1)} | Spolu: ${formatNumberSk(report.total_km, 1)}/${formatNumberSk(report.target_km, 1)}\u00a0km`;
         } catch (e) { showError(e); }
       }
 

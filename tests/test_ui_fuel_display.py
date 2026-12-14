@@ -133,7 +133,7 @@ def test_amount_is_a_readable_figure_outside_small_and_uses_the_euro_sign():
     assert not re.search(r"<small[^>]*>[^<]*~9,00", html)          # the figure is never inside a small element
     assert re.search(r'<span class="fuel-label">odhad paliva</span>', html)   # still marked as an estimate
     assert re.search(r'<small class="fuel-calc">6,0\u00a0l ×\u00a01,500\u00a0€/l, tankovanie 02\.03\.2026</small>', html)
-    assert 'title="odhad paliva: 6,0 l × 1,500 €/l, tankovanie 02.03.2026. Orientačný údaj, nie účtovný doklad."' in html
+    assert 'title="odhad paliva: 6,0\u00a0l ×\u00a01,500\u00a0€/l, tankovanie 02.03.2026. Orientačný údaj, nie účtovný doklad."' in html
 
 
 @needs_node

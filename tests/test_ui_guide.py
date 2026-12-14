@@ -320,8 +320,8 @@ def test_rows_say_type_origin_unit_and_open_the_existing_edit_dialog():
     assert "3. 11. 2026" in html and "A – B" in html and "96 km" in html
     assert 'chip service">Služobná' in html and 'chip private">Súkromná' in html and 'chip origin">Generovaná' in html and 'chip origin">Ručná' in html
     assert "Súkromná jazda" in html                                  # a private trip never shows addresses
-    assert "42,0 l" in html and "38,5 l" in html
-    assert "64,50 €" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price, as in the reference
+    assert "42,0\u00a0l" in html and "38,5\u00a0l" in html
+    assert "64,50\u00a0€" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price, as in the reference
     for handler in ("openRecord('trip', 1)", "openRecord('refuel', 2)"):
         assert handler in html
     assert "deleteTrip(" not in html and "deleteRefuel(" not in html and "<button" not in html   # delete lives in the dialog, rows have no buttons

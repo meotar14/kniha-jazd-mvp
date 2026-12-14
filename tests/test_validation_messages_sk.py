@@ -152,7 +152,7 @@ def test_page_composes_one_slovak_sentence_per_error_for_a_list_detail():
     )
     assert out["message"] == (
         "Chyba 422: Štartová adresa: hodnota musí mať aspoň 3 znaky. "
-        "Spotreba (l/100 km): hodnota musí byť väčšia ako 0. "
+        "Spotreba (l/100\u00a0km): hodnota musí byť väčšia ako 0. "
         "Mesiac: hodnota môže byť najviac 12."
     )
     assert "{" not in out["message"] and "[" not in out["message"]

@@ -26,7 +26,27 @@ def test_generation_result_sentence_declines_trips_and_uses_a_decimal_comma():
         console.log(JSON.stringify([1, 3, 5].map(mk)));
         """,
     )
-    assert out[0].startswith("Generovanie hotové: 1 jazda, 612,4 služobných km.")
-    assert out[1].startswith("Generovanie hotové: 3 jazdy, 612,4 služobných km.")
-    assert out[2].startswith("Generovanie hotové: 5 jázd, 612,4 služobných km.")
-    assert out[0].endswith("Súkromné km: 10,5. Spolu do plánu: 700/700 km.")
+    assert out[0].startswith("Generovanie hotové: 1 jazda, 612,4\u00a0služobných km.")
+    assert out[1].startswith("Generovanie hotové: 3 jazdy, 612,4\u00a0služobných km.")
+    assert out[2].startswith("Generovanie hotové: 5 jázd, 612,4\u00a0služobných km.")
+    assert out[0].endswith("Súkromné km: 10,5. Spolu do plánu: 700/700\u00a0km.")
+
+
+def test_display_strings_keep_a_number_and_its_unit_together():
+    """A number and its unit (km, l, €, %, l/100 km) are joined by a no-break space in the page's visible strings."""
+    import re
+
+    from ui_helpers import INDEX_HTML
+
+    code = [ln for ln in INDEX_HTML.read_text(encoding="utf-8").split("\n") if not ln.strip().startswith(("//", "<!--"))]
+    text = "\n".join(code)
+    assert not re.findall(r"\} (?:km|l|€|%)(?![\wá-žÁ-Ž])", text)      # "${value} km" with an ordinary space
+    assert not re.findall(r"\d (?:km|l|€|%)(?![\wá-žÁ-Ž])", text)       # "10 %", "0 km" in literal text
+    assert "100 km" not in text                                          # "l/100 km"
+    assert "10&nbsp;% súkromných km" in text and "l/100&nbsp;km" in text
+
+
+@needs_node
+def test_km_and_refuel_row_use_no_break_spaces():
+    out = run_node("", ["formatNumberSk", "formatKmSk"], "console.log(JSON.stringify([formatKmSk(96.5), formatKmSk(1240)]))")
+    assert out == ["96,5 km", "1 240 km"]
