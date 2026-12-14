@@ -610,10 +610,10 @@
             <label>Adresa</label><input id="c_addr" />
             <div class="row">
               <div><label>Vzdialenosť od základne (km)</label><input id="c_dist" type="number" step="0.1" /></div>
-              <div><label>&nbsp;</label><button onclick="estimateCustomerDistance()">Dopočítať km z mapy</button></div>
+              <div><label>&nbsp;</label><button id="c_calc" onclick="estimateCustomerDistance()">Dopočítať km z mapy</button></div>
             </div>
             <label><input id="c_active_gen" type="checkbox" style="width:auto;" checked /> Používať pri automatickom generovaní jázd</label>
-            <button onclick="createCustomer()">Uložiť zákazníka</button>
+            <button id="c_save" onclick="createCustomer()">Uložiť zákazníka</button>
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam zákazníkov</h2>
@@ -664,7 +664,7 @@
           <div class="card">
             <h2>Dni pracovného voľna</h2>
             <div class="toolbar">
-              <input id="holiday_year" type="number" placeholder="Rok" value="2026" />
+              <input id="holiday_year" type="number" placeholder="Rok" />
               <button onclick="loadHolidays()">Načítať sviatky</button>
             </div>
             <div class="row">
@@ -745,7 +745,7 @@
             <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
             <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Tankovanie v zahraničí</label>
             <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
-            <button class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
+            <button id="r_save" class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
         </div>
       </div>
       <div class="modal" id="modal_plan" role="dialog" aria-modal="true" aria-labelledby="modal_plan_title">
@@ -758,7 +758,7 @@
             <label>Vozidlo</label><select id="m_vid" onchange="handleMonthPlanVehicleChange()"></select>
             <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
             <div class="row">
-              <div><label>Rok</label><input id="m_year" type="number" value="2026" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+              <div><label>Rok</label><input id="m_year" type="number" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
               <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
             </div>
             <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
@@ -1572,11 +1572,19 @@
         }
       }
 
+      // The year fields start with the current year of the browser clock, not a fixed one.
+      function defaultYear() { return new Date().getFullYear(); }
+
+      function applyDefaultYears() {
+        holiday_year.value = String(defaultYear());
+        m_year.value = String(defaultYear());
+      }
+
       // The plan form always starts from the context (vehicle, year, month); the existing prefills then fill the rest.
       function startNewPlanFromContext() {
         openModalById("modal_plan", "m_base");
         if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
-        if (guideCtx.year !== null) m_year.value = String(guideCtx.year);
+        m_year.value = String(guideCtx.year !== null ? guideCtx.year : defaultYear());
         if (guideCtx.month !== null) m_month.value = String(guideCtx.month);
         monthPlanStartTouched = false;
         monthPlanBaseTouched = false;
@@ -2182,16 +2190,36 @@
         return Array.from(document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)).map(el => el.value);
       }
 
+      // One guard for the buttons that save or compute: a second click while the request runs does nothing,
+      // the button is disabled and its label says what is happening; both are restored in a finally (also after an error).
+      // The label is only put back when nothing re-rendered it meanwhile.
+      async function runGuarded(key, button, labelEl, busyText, work) {
+        const busy = runGuarded.busy || (runGuarded.busy = new Set());
+        if (busy.has(key)) return;
+        busy.add(key);
+        const original = labelEl ? labelEl.textContent : null;
+        if (button) button.disabled = true;
+        if (labelEl) labelEl.textContent = busyText;
+        try { return await work(); }
+        finally {
+          busy.delete(key);
+          if (button) button.disabled = false;
+          if (labelEl && labelEl.textContent === busyText) labelEl.textContent = original;
+        }
+      }
+
       async function estimateCustomerDistance() {
-        try {
-          const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
-          if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
-          if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
-          const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
-          const estimate = await callApi(`/distance-estimate?${q}`);
-          c_dist.value = estimate.one_way_km;
-          show(estimate);
-        } catch (e) { showError(e); }
+        return runGuarded("customerKm", c_calc, c_calc, "Počítam…", async () => {
+          try {
+            const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
+            if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
+            if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
+            const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
+            const estimate = await callApi(`/distance-estimate?${q}`);
+            c_dist.value = estimate.one_way_km;
+            show(estimate);
+          } catch (e) { showError(e); }
+        });
       }
 
       async function importCustomersCsv() {
@@ -2591,18 +2619,21 @@
       }
 
       async function createCustomer() {
-        try {
-          const result = await callApi("/customers", "POST", {
-            name: c_name.value,
-            address: c_addr.value,
-            distance_from_base_km: Number(c_dist.value),
-            active_for_generation: Boolean(c_active_gen.checked),
-            vehicle_id: customer_catalog_vehicle.value ? Number(customer_catalog_vehicle.value) : null,
-          });
-          show(result);
-          flashSaved("Zákazník bol uložený.");
-          await loadCustomers();
-        } catch (e) { showError(e); }
+        return runGuarded("customerSave", c_save, c_save, "Ukladám…", async () => {
+          try {
+            const result = await callApi("/customers", "POST", {
+              name: c_name.value,
+              address: c_addr.value,
+              distance_from_base_km: Number(c_dist.value),
+              active_for_generation: Boolean(c_active_gen.checked),
+              vehicle_id: customer_catalog_vehicle.value ? Number(customer_catalog_vehicle.value) : null,
+            });
+            show(result);
+            flashSaved("Zákazník bol uložený.");
+            c_name.value = ""; c_addr.value = ""; c_dist.value = "";   // the form starts empty again (the catalog and the checkbox stay)
+            await loadCustomers();
+          } catch (e) { showError(e); }
+        });
       }
 
       async function bulkSetCustomersGeneration(active) {
@@ -2723,27 +2754,30 @@
       }
 
       async function createRefuel() {
-        try {
-          const odometer = r_odo.value ? Number(r_odo.value) : null;
-          const vehicleId = Number(r_vehicle.value || 0);
-          const refuelDate = r_date.value;
-          if (!refuelDate) { showError("Vyber dátum tankovania."); return; }
-          const result = await callApi("/refuels", "POST", {
-            vehicle_id: vehicleId,
-            refuel_date: refuelDate,
-            liters: Number(r_liters.value),
-            total_price_eur: r_price.value ? Number(r_price.value) : null,
-            location_city: r_city.value || null,
-            is_foreign: Boolean(r_foreign.checked),
-            odometer_km: odometer,
-          });
-          show(result);
-          flashSaved("Tankovanie bolo uložené.");
-          if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
-          await loadRefuelsByMonth();
-          closeModalById("modal_refuel");
-          if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
-        } catch (e) { showError(e); }
+        return runGuarded("refuelSave", r_save, r_save, "Ukladám…", async () => {
+          try {
+            const odometer = r_odo.value ? Number(r_odo.value) : null;
+            const vehicleId = Number(r_vehicle.value || 0);
+            const refuelDate = r_date.value;
+            if (!refuelDate) { showError("Vyber dátum tankovania."); return; }
+            const result = await callApi("/refuels", "POST", {
+              vehicle_id: vehicleId,
+              refuel_date: refuelDate,
+              liters: Number(r_liters.value),
+              total_price_eur: r_price.value ? Number(r_price.value) : null,
+              location_city: r_city.value || null,
+              is_foreign: Boolean(r_foreign.checked),
+              odometer_km: odometer,
+            });
+            show(result);
+            flashSaved("Tankovanie bolo uložené.");
+            r_liters.value = ""; r_price.value = ""; r_city.value = ""; r_odo.value = ""; r_foreign.checked = false;   // vehicle and date stay
+            if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
+            await loadRefuelsByMonth();
+            closeModalById("modal_refuel");
+            if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
+          } catch (e) { showError(e); }
+        });
       }
 
       // The backend picks the plan of a refuel by vehicle and date, not by the context: when it is another plan, say so (the list would not show it).
@@ -2973,8 +3007,35 @@
         }, () => deleteTrip(id));
       }
 
+      // The delete question names the record from the lists already in memory; a stale list falls back to the old text.
+      function recordFromCaches(id, cacheName) {
+        try {
+          const lists = cacheName === "trips"
+            ? [tripsCache, typeof monthData !== "undefined" && monthData ? monthData.trips : []]
+            : [refuelsCache, typeof monthData !== "undefined" && monthData ? monthData.refuels : []];
+          for (const list of lists) { const row = (list || []).find(r => r.id === id); if (row) return row; }
+        } catch (e) { /* fall through */ }
+        return null;
+      }
+
+      function deleteTripQuestion(id) {
+        const r = recordFromCaches(id, "trips");
+        if (!r) return `Zmazať jazdu #${id}?`;
+        let route = r.is_private ? "Súkromná jazda" : [r.start_address, r.end_address].filter(Boolean).join(" – ");
+        if (!route) route = r.customer_name || r.note || "";
+        if (route.length > 60) route = route.slice(0, 59) + "…";
+        return `Zmazať jazdu ${[formatDateShort(r.trip_date), route, `${formatNumberSk(r.distance_km, 1)}\u00a0km`].filter(Boolean).join(", ")}?`;
+      }
+
+      function deleteRefuelQuestion(id) {
+        const r = recordFromCaches(id, "refuels");
+        if (!r) return `Zmazať tankovanie #${id}?`;
+        const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatNumberSk(r.total_price_eur, 2)}\u00a0€`;
+        return `Zmazať tankovanie ${formatDateShort(r.refuel_date)}, ${formatNumberSk(r.liters, 2)}\u00a0l, ${price}?`;
+      }
+
       async function deleteTrip(id) {
-        if (!confirm(`Zmazať jazdu #${id}?`)) return false;
+        if (!confirm(deleteTripQuestion(id))) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/trips/${id}`, "DELETE")); deleted = true; await loadTripsFiltered(); }
         catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }
@@ -3021,7 +3082,7 @@
       }
 
       async function deleteRefuel(id) {
-        if (!confirm(`Zmazať tankovanie #${id}?`)) return false;
+        if (!confirm(deleteRefuelQuestion(id))) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/refuels/${id}`, "DELETE")); deleted = true; await loadRefuelsByMonth(); }
         catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }
@@ -3036,23 +3097,26 @@
       }
 
       async function generateMonth() {
-        try {
-          const id = Number(x_mid.value || 0);
-          if (!id) { showError("Vyber mesačný plán na generovanie."); return; }
-          if (typeof generate_msg !== "undefined") generate_msg.textContent = "";
-          const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
-            private_km_enabled: Boolean(x_private_km.checked),
-            private_km_ratio_percent: 10.0,
-          });
-          show(generated);
-          // with a plans-tab filter the two caches hold different objects: update both until the reload below
-          [plansCache, allPlansCache].forEach(list => {
-            const selectedPlan = list.find(p => p.id === id);
-            if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
-          });
-          await loadTripsFiltered();
-          await loadMonthPlans();
-        } catch (e) { showError(e); }
+        return runGuarded("generate", typeof generate_btn !== "undefined" ? generate_btn : null,
+          typeof generate_label !== "undefined" ? generate_label : null, "Generujem…", async () => {
+          try {
+            const id = Number(x_mid.value || 0);
+            if (!id) { showError("Vyber mesačný plán na generovanie."); return; }
+            if (typeof generate_msg !== "undefined") generate_msg.textContent = "";
+            const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
+              private_km_enabled: Boolean(x_private_km.checked),
+              private_km_ratio_percent: 10.0,
+            });
+            show(generated);
+            // with a plans-tab filter the two caches hold different objects: update both until the reload below
+            [plansCache, allPlansCache].forEach(list => {
+              const selectedPlan = list.find(p => p.id === id);
+              if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
+            });
+            await loadTripsFiltered();
+            await loadMonthPlans();
+          } catch (e) { showError(e); }
+        });
       }
 
       async function loadReport() {
@@ -3105,6 +3169,7 @@
       async function bootstrap() {
         try {
           initTheme();
+          applyDefaultYears();
           refreshTripColumnSelector();
           await loadMeta();
           await loadSettings();

@@ -30,7 +30,7 @@ let generateOptionsPlan = null;
 SYNC_STUBS = """
 function mkEl(v = "") { return { value: v, checked: false, hidden: false, innerHTML: "", textContent: "", options: [] }; }
 const today_line = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
-const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl();
+const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl(), holiday_year = mkEl(), m_year = mkEl();
 let vehiclesCache = [], allPlansCache = [], driversCache = [{ id: 1 }];
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
 const guideCtx = { vehicleId: null, year: null, month: null, planId: null };
@@ -55,7 +55,7 @@ async function loadMonthPlans() {
 }
 async function loadDrivers() { driversCache = [{ id: 1 }]; syncGuideContext(); }
 """
-CTX_FUNCS = ["resolveContextPlan", "pickInitialContext", "contextStateHtml", "renderToday", "syncGuideContext", "setHtmlIfChanged", "bootstrap"]
+CTX_FUNCS = ["resolveContextPlan", "pickInitialContext", "contextStateHtml", "renderToday", "syncGuideContext", "setHtmlIfChanged", "defaultYear", "applyDefaultYears", "bootstrap"]
 
 
 def test_first_visit_lands_on_the_latest_plan_and_nothing_is_stored_before_the_boot_ends():
@@ -103,7 +103,7 @@ def test_generate_month_clears_the_old_result_text_first():
       async function callApi() { seenAtCall = generate_msg.textContent; return { generated_trips: 1 }; }
       function show() {} function showError() {}
       async function loadTripsFiltered() {} async function loadMonthPlans() {}
-    """, ["generateMonth"], """
+    """, ["runGuarded", "generateMonth"], """
       await generateMonth();
       console.log(JSON.stringify({ seenAtCall }));
     """)
@@ -409,7 +409,7 @@ async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
 let modalDeleteHandler = null;
 function closeFormModal() { closed += 1; }
 """
-    out = run_node(stubs, ["deleteTrip", "deleteRefuel", "deleteFromFormModal"], """
+    out = run_node(stubs, ["recordFromCaches", "deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel", "deleteFromFormModal"], """
       modalDeleteHandler = () => deleteTrip(7);
       confirmAnswer = false; await deleteFromFormModal();               // the owner says no
       const refused = { calls: calls.slice(), closed };
@@ -555,7 +555,7 @@ function show() {} function showError(m) { said.push(typeof m === "string" ? m :
 async function loadTripsFiltered() { throw new Error("reload failed"); }
 async function loadRefuelsByMonth() { throw new Error("reload failed"); }
 """
-    out = run_node(stubs, ["deleteTrip", "deleteRefuel"], """
+    out = run_node(stubs, ["recordFromCaches", "deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel"], """
       const trip = await deleteTrip(1), refuel = await deleteRefuel(2);
       const afterReloadFail = { trip, refuel, said: said.slice() };
       said.length = 0; apiFails = true;
