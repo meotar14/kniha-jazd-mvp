@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kniha jazd</title>
+    <title>Kniha jázd</title>
     <style>
       :root {
         --bg: #fff8e1;
@@ -351,7 +351,7 @@
           <span class="brand-mark" id="brand_mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4v-4z"/><path d="M8 13.5h.01M16 13.5h.01"/></svg></span>
           <img id="company_logo" alt="Logo" />
           <div>
-            <h1>Kniha jazd<span class="brand-dot" aria-hidden="true"></span></h1>
+            <h1>Kniha jázd<span class="brand-dot" aria-hidden="true"></span></h1>
             <p id="company_label" class="muted" style="margin:0;">Firemný režim</p>
           </div>
         </div>
@@ -404,7 +404,7 @@
             <div id="summary_body"></div>
             <div class="summary-generate" id="summary_generate" hidden>
               <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
-              <button type="button" id="generate_btn" class="btn-outline-gold" onclick="generateMonth()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 15 9M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M8 4v1"/><path d="m15 9 2 2"/></svg><span id="generate_label">Generuj jazdy (preferuj pracovné dni)</span></button>
+              <button type="button" id="generate_btn" class="btn-outline-gold" onclick="generateMonth()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 15 9M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M8 4v1"/><path d="m15 9 2 2"/></svg><span id="generate_label">Generovať jazdy (uprednostniť pracovné dni)</span></button>
               <p id="generate_msg" class="muted" role="status" style="margin:6px 0 0;"></p>
             </div>
           </div>
@@ -461,7 +461,7 @@
               <select id="plan_filter_vehicle"></select>
               <select id="plan_filter_driver"></select>
               <input id="plan_filter_year" type="number" placeholder="Rok" />
-              <input id="plan_filter_month" type="number" placeholder="Mesiac (1-12)" />
+              <input id="plan_filter_month" type="number" placeholder="Mesiac (1–12)" />
               <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
               <button onclick="loadMonthPlans()">Filtrovať</button>
             </div>
@@ -520,20 +520,20 @@
               <input id="trip_filter_month" type="number" placeholder="Mesiac" />
               <select id="trip_filter_mode">
                 <option value="all">Všetky jazdy</option>
-                <option value="manual">Len manuálne</option>
+                <option value="manual">Len ručné jazdy</option>
                 <option value="generated">Len generované služobné</option>
                 <option value="private">Len súkromné</option>
               </select>
               <button onclick="loadTripsFiltered()">Načítať jazdy</button>
-              <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd CSV</button>
-              <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd Excel</button>
+              <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd (CSV)</button>
+              <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd (Excel)</button>
             </div>
             <details class="group-menu" id="jazdy_columns">
               <summary>Stĺpce</summary>
               <div class="toolbar">
                 <select id="trip_column_select"></select>
-                <button onclick="moveTripColumn(-1)">Posun stĺpec vľavo</button>
-                <button onclick="moveTripColumn(1)">Posun stĺpec vpravo</button>
+                <button onclick="moveTripColumn(-1)">Posunúť stĺpec doľava</button>
+                <button onclick="moveTripColumn(1)">Posunúť stĺpec doprava</button>
                 <button onclick="toggleTripColumnVisibility()">Skryť/Zobraziť stĺpec</button>
               </div>
             </details>
@@ -564,7 +564,7 @@
             <h2>Nové auto</h2>
             <label>ŠPZ</label><input id="v_plate" />
             <label>Model</label><input id="v_model" />
-            <label>Spotreba (l / 100km)</label><input id="v_cons" type="number" step="0.1" />
+            <label>Spotreba (l/100 km)</label><input id="v_cons" type="number" step="0.1" />
             <label>Objem nádrže (l)</label><input id="v_tank" type="number" step="0.1" value="50" />
             <label>Hlavný vodič (voliteľne)</label><select id="v_default_driver"></select>
             <label><input id="v_custom_catalog" type="checkbox" style="width:auto;" /> Použiť vlastný číselník zákazníkov pre toto auto</label>
@@ -586,7 +586,7 @@
           <div class="card">
             <h2>Nový vodič</h2>
             <label>Meno</label><input id="d_name" />
-            <label>Číslo vodičského</label><input id="d_lic" />
+            <label>Číslo vodičského preukazu</label><input id="d_lic" />
             <button onclick="createDriver()">Uložiť vodiča</button>
           </div>
           <div class="card" style="grid-column:1 / -1;">
@@ -637,7 +637,7 @@
         <div class="grid">
           <div class="card">
             <h2>Firemné nastavenia</h2>
-            <p id="settings_release_info" class="muted">Release informácie sa načítavajú.</p>
+            <p id="settings_release_info" class="muted">Informácie o verzii sa načítavajú.</p>
             <label>Názov spoločnosti</label><input id="s_company_name" />
             <label>IČO</label><input id="s_company_ico" />
             <label>Adresa sídla / základne</label><input id="s_company_base" />
@@ -648,7 +648,7 @@
           </div>
           <div class="card">
             <h2>Import zákazníkov</h2>
-            <p class="muted">CSV hlavičky: `name`/`nazov`, `address`/`adresa`, voliteľne `distance_from_base_km`.</p>
+            <p class="muted">CSV hlavičky: <code>name</code>/<code>nazov</code>, <code>address</code>/<code>adresa</code>, voliteľne <code>distance_from_base_km</code>.</p>
             <input id="import_customers_file" type="file" accept=".csv" />
             <select id="import_name_col"></select>
             <select id="import_addr_col"></select>
@@ -716,8 +716,8 @@
             </div>
             <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
             <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
-            <label>Štart adresa</label><input id="t_start" />
-            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
+            <label>Štartová adresa</label><input id="t_start" />
+            <label>Cieľová adresa</label><input id="t_end" oninput="onTripEndTyped()" />
             <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
             <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
             <label>Účel cesty / poznámka</label><input id="t_note" />
@@ -735,9 +735,9 @@
             <label>Vozidlo</label><select id="r_vehicle"></select>
             <label>Dátum</label><input id="r_date" type="date" />
             <label>Litre</label><input id="r_liters" type="number" step="0.1" />
-            <label>Cena tankovania (EUR)</label><input id="r_price" type="number" step="0.01" />
+            <label>Cena tankovania (€)</label><input id="r_price" type="number" step="0.01" />
             <label>Mesto tankovania (voliteľné)</label><input id="r_city" />
-            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Zahraničie</label>
+            <label><input id="r_foreign" type="checkbox" style="width:auto;" /> Tankovanie v zahraničí</label>
             <label>Tachometer (voliteľne)</label><input id="r_odo" type="number" />
             <button class="btn-primary" onclick="createRefuel()">Uložiť tankovanie</button>
         </div>
@@ -757,8 +757,8 @@
             </div>
             <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
             <div class="row">
-              <div><label>Počiatočné km</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
-              <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
+              <div><label>Začiatočný stav tachometra (km)</label><input id="m_start" type="number" oninput="markMonthPlanStartTouched()" /></div>
+              <div><label>Konečný stav tachometra (km; voliteľné počas mesiaca)</label><input id="m_end" type="number" /></div>
             </div>
             <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
             <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
@@ -962,14 +962,14 @@
         if (model.kind === "excess") return row("", "Prekročený nájazd", formatKmSk(model.excessKm));
         if (model.kind === "match") return row("ok", "Nájazd v súlade s plánom", "rozdiel " + formatKmSk(model.diff));
         if (model.kind === "unknown") {
-          return `<p class="diff-row unknown">Koncový stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
+          return `<p class="diff-row unknown">Konečný stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</p>`;
         }
         return "";
       }
 
       function generateButtonLabel(model) {
         if (model && model.kind === "missing") return `Vygenerovať chýbajúcich ${formatKmSk(model.missingKm)}`;
-        return "Generuj jazdy (preferuj pracovné dni)";
+        return "Generovať jazdy (uprednostniť pracovné dni)";
       }
 
       function summaryHtml(plan, data) {
@@ -1065,7 +1065,7 @@
           + `${kv("Služobný cieľ po odpočte súkromných km", model.endKnown ? formatKmSk(report.service_target_km) : "–")}</dl>`
           + diffRowHtml(model)
           + `<dl class="kv-group">${kv("Natankované", `${formatNumberSk(report.refueled_l, 1)} l`)}${kv("Odhad spotreby podľa plánu", model.endKnown ? `${formatNumberSk(report.estimated_fuel_l, 1)} l` : "–")}`
-          + `${kv("Rozdiel natankované a odhad", model.endKnown ? `${formatNumberSk(report.fuel_difference_l, 1)} l` : "–")}`
+          + `${kv("Rozdiel medzi natankovaným a odhadom", model.endKnown ? `${formatNumberSk(report.fuel_difference_l, 1)} l` : "–")}`
           + `${kv("Priemerná spotreba", avg === null || avg === undefined ? "–" : `${formatNumberSk(avg, 2)} l/100 km`)}${kv("Počet jázd", report.trips_count)}</dl>`;
       }
 
@@ -1102,6 +1102,12 @@
       function formatDateShort(value) {
         const m = typeof value === "string" ? value.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
         return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : String(value ?? "");
+      }
+
+      function tripsWord(n) {
+        const m100 = n % 100, m10 = n % 10;
+        if (n === 1) return "jazda";
+        return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? "jazdy" : "jázd";
       }
 
       function recordsWord(n) {
@@ -1491,7 +1497,8 @@
 
       // Writes the context into the controls and the legacy mirrors. Never loads, never generates.
       function renderToday(now) {
-        today_line.textContent = `Dnes je ${now.getDate()}. ${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
+        const genitive = ["januára", "februára", "marca", "apríla", "mája", "júna", "júla", "augusta", "septembra", "októbra", "novembra", "decembra"];
+        today_line.textContent = `Dnes je ${now.getDate()}. ${genitive[now.getMonth()]} ${now.getFullYear()}`;
       }
 
       function syncGuideContext() {
@@ -1537,7 +1544,7 @@
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
           renderToday(new Date());
           setHtmlIfChanged(ctx_plan, resolved.matches.length < 2 ? "" :
-            `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join(""));
+            `<option value="">– vyber plán –</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join(""));
           ctx_plan.value = resolved.planId === null ? "" : String(resolved.planId);
           setHtmlIfChanged(ctx_state, contextStateHtml(resolved.state, vehiclesCache.length > 0, driversCache.length > 0));
           const idText = resolved.planId === null ? "" : String(resolved.planId);
@@ -1616,10 +1623,10 @@
           return `${modeLabel}: sekcie ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
         }
         if (data.generated_trips !== undefined && data.generated_km !== undefined) {
-          return `Generovanie hotové: ${data.generated_trips} jázd, ${data.generated_km} služobných km.`
-            + ` Evidované služobné km: ${data.recorded_service_km}.`
-            + ` Súkromné km: ${data.hidden_private_km}.`
-            + ` Spolu do plánu: ${data.total_km_including_private}/${data.target_km} km.`
+          return `Generovanie hotové: ${data.generated_trips} ${tripsWord(data.generated_trips)}, ${formatNumberSk(data.generated_km, 1)} služobných km.`
+            + ` Evidované služobné km: ${formatNumberSk(data.recorded_service_km, 1)}.`
+            + ` Súkromné km: ${formatNumberSk(data.hidden_private_km, 1)}.`
+            + ` Spolu do plánu: ${formatNumberSk(data.total_km_including_private, 1)}/${formatNumberSk(data.target_km, 1)} km.`
             + (data.warning ? ` Upozornenie: ${data.warning}` : "");
         }
         if (data.deleted && data.id) return `Záznam #${data.id} bol zmazaný.`;
@@ -1681,7 +1688,7 @@
 
       function formatGeneratedPill(value) {
         const klass = value ? "generated" : "manual";
-        const label = value ? "auto" : "manual";
+        const label = value ? "generovaná" : "ručná";
         return `<span class="pill ${klass}">${label}</span>`;
       }
 
@@ -1696,7 +1703,7 @@
           id: "ID", month_name: "Mesiac", trip_date: "Dátum", trip_end_date: "Dátum do", customer_name: "Zákazník", is_private: "Typ",
           start_address: "Štart", end_address: "Cieľ", distance_km: "Vzdialenosť (km)", fuel_estimate: "Odhad paliva", generated: "Pôvod", note: "Poznámka",
           plate_number: "ŠPZ", model: "Model", default_driver_name: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník",
-          expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského",
+          expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského preukazu",
           name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
           catalog_name: "Číselník", created_at: "Vytvorené", updated_at: "Upravené", year: "Rok", vehicle_plate_number: "Vozidlo", driver_name: "Vodič",
           month_km: "Jazdy spolu (km)", base_address: "Základná adresa", start_odometer_km: "Začiatok (km)", end_odometer_km: "Koniec (km)",
@@ -1740,7 +1747,7 @@
         if (!rows || rows.length === 0) {
           return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Žiadne údaje.</td></tr></tbody>";
         }
-        const selectHead = entityKey ? "<th>Vyber</th>" : "";
+        const selectHead = entityKey ? "<th>Výber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
         const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
         const thead = `<thead><tr>${selectHead}${columns.map(c => `<th${txtCols.includes(c) ? " class='txt'" : ""}>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
@@ -1760,6 +1767,7 @@
             if (c.includes("date")) return `<td>${esc(formatDateSk(r[c]) ?? "")}</td>`;
             if (typeof r[c] === "string" && formatDateSk(r[c]) !== r[c]) return `<td>${esc(formatDateSk(r[c]))}</td>`;
             if (typeof r[c] === "boolean") return `<td>${r[c] ? "áno" : "nie"}</td>`;
+            if (typeof r[c] === "number" && !Number.isInteger(r[c])) return `<td>${esc(String(r[c]).replace(".", ","))}</td>`;   // display only: decimal comma
             return `<td>${esc(r[c] ?? "")}</td>`;
           }).join("");
           const actions = actionBuilder ? `<td class='actions-col'><div class=\"actions\">${actionBuilder(r)}</div></td>` : "";
@@ -1779,7 +1787,7 @@
 
       function refreshTripColumnSelector() {
         trip_column_select.innerHTML = tripColumnOrder.map(c => {
-          const hiddenMark = hiddenTripColumns.has(c) ? " (skryty)" : "";
+          const hiddenMark = hiddenTripColumns.has(c) ? " (skrytý)" : "";
           return `<option value=\"${esc(c)}\">${esc(tripColumnLabel(c))}${hiddenMark}</option>`;
         }).join("");
       }
@@ -1890,7 +1898,7 @@
         const select = document.getElementById(selectId);
         const currentValue = select.value;
         const opts = [];
-        if (includePlaceholder) opts.push(`<option value="">-- vyber --</option>`);
+        if (includePlaceholder) opts.push(`<option value="">– vyber –</option>`);
         opts.push(...items.map(item => `<option value="${esc(item[valueKey])}">${esc(formatter(item))}</option>`));
         select.innerHTML = opts.join("");
         if (currentValue) select.value = currentValue;
@@ -1910,7 +1918,7 @@
         fillSelect("trip_filter_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
         const selectedPlan = allPlansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0));
         const tripCustomers = customersForVehicle(selectedPlan ? selectedPlan.vehicle_id : null);
-        fillSelect("t_customer", tripCustomers, c => `${c.name} (${c.distance_from_base_km} km)`, "id", true);
+        fillSelect("t_customer", tripCustomers, c => `${c.name} (${formatKmSk(c.distance_from_base_km)})`, "id", true);
         const formatPlan = p => `${p.month_name} ${p.year} | ${p.vehicle_plate_number} | ${p.driver_name}`;
         ["t_mid", "x_mid", "list_mid_refuels"].forEach(id => fillSelect(id, allPlansCache, formatPlan));
         fillSelect("trip_filter_plan", allPlansCache, formatPlan, "id", true);
@@ -2034,8 +2042,8 @@
       function applyMeta() {
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
-        settings_release_info.textContent = `Release ${metaCache.version} | Kontakt: ${contacts}`;
-        footer_brand.innerHTML = `made by <strong>meotar</strong> | release ${metaCache.version} | ${contacts}`;
+        settings_release_info.textContent = `Verzia ${metaCache.version} | Kontakt: ${contacts}`;
+        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${metaCache.version} | ${contacts}`;
       }
 
       async function loadMeta() {
@@ -2061,13 +2069,13 @@
             company_logo_url: s_company_logo.value || null,
           });
           applySettingsToHeader();
-          show("Nastavenia uložené");
+          show("Nastavenia boli uložené.");
         } catch (e) { showError(e); }
       }
 
       async function uploadLogo() {
         const fileInput = document.getElementById("s_logo_file");
-        if (!fileInput.files || !fileInput.files.length) { showError("Vyber logo súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber súbor s logom."); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -2077,7 +2085,7 @@
           settingsCache = payload;
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
-          show("Logo nahraté");
+          show("Logo bolo nahrané.");
         } catch (e) { showError(e); }
       }
 
@@ -2174,7 +2182,7 @@
         const cols = split(semicolons > commas ? ";" : ",");
         while (cols.length && cols[cols.length - 1] === "") cols.pop();  // empty trailing cell
         if (!cols.length) return "";
-        return ["<option value=''>-- auto-detekcia --</option>"]
+        return ["<option value=''>– automatická detekcia –</option>"]
           .concat(cols.map(c => `<option value=\"${esc(c)}\">${esc(c)}</option>`))
           .join("");
       }
@@ -2240,7 +2248,7 @@
         let text = "";
         if (String(t_dist.value ?? "").trim() !== "") {
           if (holdsUserValue(t_dist.value, tripFormAuto.km)) text = "zadané ručne";
-          else if (tripFormAuto.source === "catalog") text = "z katalógu zákazníka";
+          else if (tripFormAuto.source === "catalog") text = "z číselníka zákazníkov";
           else if (tripFormAuto.source === "estimate") text = "odhad vzdialenosti";
         }
         t_dist_source.textContent = text;
@@ -2323,8 +2331,8 @@
         const plan = selectedTripPlan();
         const base = t_start.value.trim() || (plan && plan.base_address) || "";
         const destination = t_end.value.trim();
-        if (!base) { t_estimate_msg.textContent = "Najprv vyplň štart adresu."; return; }
-        if (!destination) { t_estimate_msg.textContent = "Najprv vyplň cieľ adresu."; return; }
+        if (!base) { t_estimate_msg.textContent = "Najprv vyplň štartovú adresu."; return; }
+        if (!destination) { t_estimate_msg.textContent = "Najprv vyplň cieľovú adresu."; return; }
         const seq = tripEstimateSeq += 1;
         t_estimate.disabled = true;
         t_estimate_msg.textContent = "Odhad vzdialenosti sa počíta…";
@@ -2345,7 +2353,7 @@
           tripFormAuto.km = null;
           t_dist.value = "";
           recomputeTripKm();
-          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${oneWay.toFixed(1)} km jedným smerom (orientačný údaj, skontroluj).`;
+          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${formatNumberSk(oneWay, 1)} km jedným smerom (orientačný údaj, skontroluj).`;
         } catch (e) {
           const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
           if (seq === tripEstimateSeq && t_end.value.trim() === destination && baseNow === base) t_estimate_msg.textContent = estimateFailureText(e);
@@ -2491,7 +2499,7 @@
 
       async function loadRefuelsByMonth() {
         const planId = Number(list_mid_refuels.value || x_mid.value || 0);
-        if (!planId) { clearRefuelsView(); showError("Vyber mesačný plán pre tankovania"); return; }
+        if (!planId) { clearRefuelsView(); showError("Vyber mesačný plán, aby sa zobrazili tankovania."); return; }
         refuelsCache = await callApi(`/month-plans/${planId}/refuels`);
         pruneSelectionToRows("refuels", refuelsCache);
         render("refuels_table", tableHtml(["id", "month_plan_id", "refuel_date", "liters", "total_price_eur", "location_city", "is_foreign", "odometer_km"], refuelsCache,
@@ -2564,8 +2572,8 @@
         try {
           monthPlanStartTouched = false;
           monthPlanBaseTouched = false;
-          const startOdometerKm = parseIntegerField(m_start.value, "Počiatočné km", { required: false });
-          const endOdometerKm = parseIntegerField(m_end.value, "Koncové km", { required: false });
+          const startOdometerKm = parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false });
+          const endOdometerKm = parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false });
           const result = await callApi("/month-plans", "POST", {
             vehicle_id: Number(m_vid.value),
             driver_id: Number(m_did.value),
@@ -2710,11 +2718,11 @@
         openFormModal("Upraviť auto", `
           <label>ŠPZ</label><input id="edit_plate_number" value="${escapeAttr(row.plate_number)}" />
           <label>Model</label><input id="edit_model" value="${escapeAttr(row.model)}" />
-          <label>Spotreba (l / 100km)</label><input id="edit_consumption" type="number" step="0.1" value="${escapeAttr(row.expected_consumption_l_per_100km)}" />
+          <label>Spotreba (l/100 km)</label><input id="edit_consumption" type="number" step="0.1" value="${escapeAttr(row.expected_consumption_l_per_100km)}" />
           <label>Objem nádrže (l)</label><input id="edit_tank_capacity" type="number" step="0.1" value="${escapeAttr(row.tank_capacity_l)}" />
           <label>Hlavný vodič (voliteľne)</label>
           <select id="edit_default_driver">
-            <option value="">-- bez predvoleného vodiča --</option>
+            <option value="">– bez hlavného vodiča –</option>
             ${driversCache.map(d => `<option value="${d.id}" ${d.id === row.default_driver_id ? "selected" : ""}>${escapeAttr(d.full_name)} | ${escapeAttr(d.license_number)}</option>`).join("")}
           </select>
           <label class="inline-check"><input id="edit_vehicle_catalog" type="checkbox" style="width:auto;" ${row.use_custom_customer_catalog ? "checked" : ""} /> Použiť vlastný číselník zákazníkov pre toto auto</label>
@@ -2753,7 +2761,7 @@
         if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
         openFormModal("Upraviť vodiča", `
           <label>Meno</label><input id="edit_driver_name" value="${escapeAttr(row.full_name)}" />
-          <label>Číslo vodičského</label><input id="edit_driver_license" value="${escapeAttr(row.license_number)}" />
+          <label>Číslo vodičského preukazu</label><input id="edit_driver_license" value="${escapeAttr(row.license_number)}" />
         `, async () => {
           try {
             show(await callApi(`/drivers/${id}`, "PUT", {
@@ -2834,14 +2842,14 @@
           </div>
           <label>Základná adresa</label><input id="edit_plan_base" value="${escapeAttr(row.base_address)}" />
           <div class="row">
-            <div><label>Počiatočné km</label><input id="edit_plan_start" type="number" value="${escapeAttr(row.start_odometer_km)}" /></div>
-            <div><label>Koncové km (voliteľné počas mesiaca)</label><input id="edit_plan_end" type="number" value="${escapeAttr(row.end_odometer_km)}" /></div>
+            <div><label>Začiatočný stav tachometra (km)</label><input id="edit_plan_start" type="number" value="${escapeAttr(row.start_odometer_km)}" /></div>
+            <div><label>Konečný stav tachometra (km; voliteľné počas mesiaca)</label><input id="edit_plan_end" type="number" value="${escapeAttr(row.end_odometer_km)}" /></div>
           </div>
           <label class="inline-check"><input id="edit_plan_private" type="checkbox" style="width:auto;" ${row.private_km_enabled ? "checked" : ""} /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
         `, async () => {
           try {
-            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Počiatočné km", { required: false });
-            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Koncové km", { required: false });
+            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false });
+            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Konečný stav tachometra", { required: false });
             show(await callApi(`/month-plans/${id}`, "PUT", {
               vehicle_id: Number(document.getElementById("edit_plan_vehicle").value),
               driver_id: Number(document.getElementById("edit_plan_driver").value),
@@ -2882,15 +2890,15 @@
           <label>Mesačný plán</label>
           <select id="edit_trip_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Zákazník</label>
-          <select id="edit_trip_customer"><option value="">-- bez zákazníka --</option>${tripCustomers.map(c => `<option value="${c.id}" ${c.id === row.customer_id ? "selected" : ""}>${escapeAttr(c.name)} (${escapeAttr(c.distance_from_base_km)} km)</option>`).join("")}</select>
+          <select id="edit_trip_customer"><option value="">– bez zákazníka –</option>${tripCustomers.map(c => `<option value="${c.id}" ${c.id === row.customer_id ? "selected" : ""}>${escapeAttr(c.name)} (${escapeAttr(formatKmSk(c.distance_from_base_km))})</option>`).join("")}</select>
           <div class="row">
             <div><label>Dátum</label><input id="edit_trip_date" type="date" value="${escapeAttr(isoDatePart(row.trip_date))}" /></div>
             <div><label>Dátum do</label><input id="edit_trip_date_to" type="date" value="${escapeAttr(isoDatePart(row.trip_end_date))}" /></div>
           </div>
-          <label>Štart adresa</label><input id="edit_trip_start" value="${escapeAttr(row.start_address)}" />
-          <label>Cieľ adresa</label><input id="edit_trip_end" value="${escapeAttr(row.end_address)}" />
+          <label>Štartová adresa</label><input id="edit_trip_start" value="${escapeAttr(row.start_address)}" />
+          <label>Cieľová adresa</label><input id="edit_trip_end" value="${escapeAttr(row.end_address)}" />
           <label>Vzdialenosť (km)</label><input id="edit_trip_distance" type="number" step="0.1" value="${escapeAttr(row.distance_km)}" />
-          <label>Účel / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
+          <label>Účel cesty / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
         `, async () => {
           try {
             if (!document.getElementById("edit_trip_date").value) { showError("Vyber dátum."); return; }
@@ -2914,7 +2922,7 @@
         if (!confirm(`Zmazať jazdu #${id}?`)) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/trips/${id}`, "DELETE")); deleted = true; await loadTripsFiltered(); }
-        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }
         return deleted;
       }
 
@@ -2935,9 +2943,9 @@
           <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Dátum</label><input id="edit_refuel_date" type="date" value="${escapeAttr(isoDatePart(row.refuel_date))}" />
           <label>Litre</label><input id="edit_refuel_liters" type="number" step="0.1" value="${escapeAttr(row.liters)}" />
-          <label>Cena tankovania (EUR)</label><input id="edit_refuel_price" type="number" step="0.01" value="${escapeAttr(row.total_price_eur)}" />
+          <label>Cena tankovania (€)</label><input id="edit_refuel_price" type="number" step="0.01" value="${escapeAttr(row.total_price_eur)}" />
           <label>Mesto tankovania</label><input id="edit_refuel_city" value="${escapeAttr(row.location_city)}" />
-          <label class="inline-check"><input id="edit_refuel_foreign" type="checkbox" style="width:auto;" ${row.is_foreign ? "checked" : ""} /> Zahraničie</label>
+          <label class="inline-check"><input id="edit_refuel_foreign" type="checkbox" style="width:auto;" ${row.is_foreign ? "checked" : ""} /> Tankovanie v zahraničí</label>
           <label>Tachometer</label><input id="edit_refuel_odo" type="number" value="${escapeAttr(row.odometer_km)}" />
         `, async () => {
           try {
@@ -2961,7 +2969,7 @@
         if (!confirm(`Zmazať tankovanie #${id}?`)) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/refuels/${id}`, "DELETE")); deleted = true; await loadRefuelsByMonth(); }
-        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }
         return deleted;
       }
 
@@ -2975,7 +2983,7 @@
       async function generateMonth() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { showError("Vyber mesačný plán pre generovanie"); return; }
+          if (!id) { showError("Vyber mesačný plán na generovanie."); return; }
           if (typeof generate_msg !== "undefined") generate_msg.textContent = "";
           const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
             private_km_enabled: Boolean(x_private_km.checked),
@@ -2995,28 +3003,28 @@
       async function loadReport() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { showError("Vyber mesačný plán pre report"); return; }
+          if (!id) { showError("Vyber mesačný plán na report."); return; }
           const report = await callApi(`/month-plans/${id}/report`);
           show(report);
-          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km ?? "-"} l/100km | Evidované služobné km: ${report.recorded_service_km} | Súkromné km: ${report.hidden_private_km} | Spolu: ${report.total_km}/${report.target_km} km`;
+          report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km === null || report.average_consumption_l_per_100km === undefined ? "–" : formatNumberSk(report.average_consumption_l_per_100km, 2)} l/100 km | Evidované služobné km: ${formatNumberSk(report.recorded_service_km, 1)} | Súkromné km: ${formatNumberSk(report.hidden_private_km, 1)} | Spolu: ${formatNumberSk(report.total_km, 1)}/${formatNumberSk(report.target_km, 1)} km`;
         } catch (e) { showError(e); }
       }
 
       function downloadTripsCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
         window.open(`/month-plans/${id}/trips.csv?mode=all`, "_blank");
       }
 
       function downloadTripsXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
         window.open(`/month-plans/${id}/trips.xlsx?mode=all`, "_blank");
       }
 
       function downloadMonthPlanFullXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán pre export."); return; }
+        if (!id) { showError("Vyber mesačný plán na export."); return; }
         window.open(`/month-plans/${id}/full-export.xlsx`, "_blank");
       }
 
@@ -3030,7 +3038,7 @@
 
       function downloadReportCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán pre export reportu"); return; }
+        if (!id) { showError("Vyber mesačný plán na export reportu."); return; }
         window.open(`/month-plans/${id}/report.csv`, "_blank");
       }
 

@@ -137,7 +137,7 @@ def generate_missing_trips(db: Session, month_plan: models.MonthPlan) -> tuple[i
                 distance_km=round(trip_km, 1),
                 generated=True,
                 is_private=False,
-                note="Automaticky generovana jazda",
+                note="Automaticky generovaná jazda",
             )
         )
         generated_km_by_day[trip_date] = round(generated_km_by_day.get(trip_date, 0.0) + trip_km, 1)
@@ -232,7 +232,7 @@ def generate_missing_trips(db: Session, month_plan: models.MonthPlan) -> tuple[i
                         distance_km=distance_km,
                         generated=True,
                         is_private=True,
-                        note="Sukromna jazda",
+                        note="Súkromná jazda",
                     )
                 )
 

@@ -601,3 +601,16 @@ def test_exports_follow_the_context_plan_after_a_switch_and_never_open_without_a
     assert out["first"] == ["/month-plans/3/trips.csv?mode=all", "/month-plans/3/trips.xlsx?mode=all", "/month-plans/3/full-export.xlsx", "/month-plans/3/report.csv"]
     assert out["second"] == [u.replace("/3/", "/8/") for u in out["first"]]
     assert out["none"] == 0 and out["said"] == 4
+
+
+@needs_node
+def test_trips_word_declines_jazda_jazdy_jazd():
+    out = run_node("", ["tripsWord"], "console.log(JSON.stringify([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 24, 25, 100, 112].map(n => `${n} ${tripsWord(n)}`)));")
+    assert out == ["0 jázd", "1 jazda", "2 jazdy", "4 jazdy", "5 jázd", "11 jázd", "12 jázd", "14 jázd",
+                   "21 jázd", "22 jazdy", "24 jazdy", "25 jázd", "100 jázd", "112 jázd"]
+
+
+@needs_node
+def test_today_line_uses_the_genitive_of_the_month():
+    out = run_node("const today_line = { textContent: '' };", ["renderToday"], "renderToday(new Date(2026, 11, 14)); const a = today_line.textContent; renderToday(new Date(2026, 4, 1)); console.log(JSON.stringify([a, today_line.textContent]));")
+    assert out == ["Dnes je 14. decembra 2026", "Dnes je 1. mája 2026"]

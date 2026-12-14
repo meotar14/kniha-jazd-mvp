@@ -21,23 +21,40 @@ from . import fuel, generator, models, schemas
 from .db import Base, engine, get_db
 from .version import APP_CONTACTS, APP_VERSION
 
-app = FastAPI(title="Kniha jazd API", version=APP_VERSION)
+app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 TRIPS_TEMPLATE_XLSX = Path(__file__).parent / "templates" / "kniha_jazd_template.xlsx"
 MONTH_NAMES_SK = {
-    1: "januar",
-    2: "februar",
+    1: "január",
+    2: "február",
     3: "marec",
-    4: "april",
-    5: "maj",
-    6: "jun",
-    7: "jul",
+    4: "apríl",
+    5: "máj",
+    6: "jún",
+    7: "júl",
     8: "august",
     9: "september",
-    10: "oktober",
+    10: "október",
     11: "november",
     12: "december",
 }
+# Notes of generated trips: the old rows in the database keep the form without diacritics, new rows use the correct one.
+AUTO_GENERATED_MARKERS = ("auto-generated", "automaticky generovana jazda", "automaticky generovaná jazda")
+# The notes the generator writes, in both forms (old rows have no diacritics): one group per meaning.
+NOTE_GROUPS = {
+    "auto": ("Automaticky generovana jazda", "Automaticky generovaná jazda"),
+    "private": ("Sukromna jazda", "Súkromná jazda"),
+}
+
+
+def _note_group(note):
+    """Identity of a trip note for the backup import: both forms of a generated note count as one, others stay exact."""
+    for group, forms in NOTE_GROUPS.items():
+        if note in forms:
+            return ("generated-note", group)
+    return ("note", note)   # a tuple: can never equal a user's note, even a note that is literally "auto"
+
+
 FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
 
@@ -161,7 +178,7 @@ def create_holiday(payload: schemas.HolidayCreate, db: Session = Depends(get_db)
 def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(models.Holiday, holiday_id)
     if not row:
-        raise HTTPException(status_code=404, detail="holiday not found")
+        raise HTTPException(status_code=404, detail="Sviatok sa nenašiel")
     db.delete(row)
     db.commit()
     return {"deleted": True, "id": holiday_id}
@@ -172,11 +189,11 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
-        raise HTTPException(status_code=400, detail="unsupported logo format")
+        raise HTTPException(status_code=400, detail="Nepodporovaný formát loga. Povolené sú PNG, JPG, JPEG, WEBP a SVG.")
 
     content = file.file.read()
     if not content:
-        raise HTTPException(status_code=400, detail="empty logo file")
+        raise HTTPException(status_code=400, detail="Súbor s logom je prázdny")
 
     uploads_dir = Path(__file__).parent / "static" / "uploads"
     uploads_dir.mkdir(parents=True, exist_ok=True)
@@ -201,7 +218,7 @@ def assets(filename: str) -> FileResponse:
     for asset_path in candidates:
         if asset_path.exists():
             return FileResponse(asset_path)
-    raise HTTPException(status_code=404, detail="asset not found")
+    raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
 
 def _parse_backup_date(value: str | None) -> date | None:
@@ -527,7 +544,7 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
 
 def _trip_identity(plan_id: int, trip: dict, trip_date, trip_end_date) -> tuple:
     """The fields merge mode uses to recognise 'the same trip', from a backup dict."""
-    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), trip.get("note"))
+    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), _note_group(trip.get("note")))
 
 
 def _merge_backup_sections(db: Session, payload: dict, sections: list[str], replace_existing: bool) -> dict:
@@ -686,7 +703,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 .all()
             )
             for old in stored:
-                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), old[6]), []).append(old[7])
+                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), _note_group(old[6])), []).append(old[7])
             db.query(models.Trip).filter(models.Trip.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
     imported_trips = 0
@@ -707,8 +724,12 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 models.Trip.distance_km == float(t["distance_km"]),
                 models.Trip.generated == bool(t.get("generated", False)),
                 models.Trip.is_private == bool(t.get("is_private", False)),
-                models.Trip.note == t.get("note"),
             )
+            incoming_kind, incoming_value = _note_group(t.get("note"))
+            if incoming_kind == "generated-note":
+                query = query.filter(models.Trip.note.in_(NOTE_GROUPS[incoming_value]))
+            else:
+                query = query.filter(models.Trip.note == t.get("note"))
             row = None if replace_existing else query.first()
             if not row:
                 if replace_existing:
@@ -808,20 +829,20 @@ async def import_backup_json(
     db: Session = Depends(get_db),
 ) -> dict:
     if not file.filename.lower().endswith(".json"):
-        raise HTTPException(status_code=400, detail="only .json backup files are supported")
+        raise HTTPException(status_code=400, detail="Podporované sú iba súbory zálohy vo formáte .json")
     try:
         payload = json.loads((await file.read()).decode("utf-8"))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="invalid backup json") from exc
+        raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
 
     if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="invalid backup json: top level must be an object")
+        raise HTTPException(status_code=400, detail="Neplatný súbor zálohy: na najvyššej úrovni musí byť objekt JSON")
 
     meta = payload.get("meta")
     payload_sections = meta.get("sections") if isinstance(meta, dict) else None
     selected_sections = _normalize_backup_sections(sections or payload_sections)
     if not any(section in payload for section in selected_sections):
-        raise HTTPException(status_code=400, detail="backup json does not contain selected sections")
+        raise HTTPException(status_code=400, detail="Súbor zálohy neobsahuje žiadnu z vybraných sekcií")
 
     is_full_restore = replace_existing and set(selected_sections) == set(BACKUP_SECTIONS)
     if is_full_restore:
@@ -829,7 +850,7 @@ async def import_backup_json(
         if missing:
             raise HTTPException(
                 status_code=400,
-                detail=f"full restore needs a complete backup; missing sections: {', '.join(missing)}. Nothing was changed.",
+                detail=f"Úplné obnovenie vyžaduje kompletnú zálohu. Chýbajúce sekcie: {', '.join(missing)}. Nič sa nezmenilo.",
             )
 
     try:
@@ -837,7 +858,7 @@ async def import_backup_json(
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail=f"backup import failed: {exc}") from exc
+        raise HTTPException(status_code=400, detail=f"Import zálohy zlyhal: {exc}") from exc
 
     return {
         "imported": True,
@@ -869,7 +890,7 @@ def _http_get_json(url: str, params: dict, what: str):
             response.raise_for_status()
             return response.json()
     except httpx.TimeoutException as exc:
-        raise HTTPException(status_code=504, detail=f"Služba na vyhľadanie {what} neodpovedala včas, skúste to neskôr") from exc
+        raise HTTPException(status_code=504, detail=f"Služba na vyhľadanie {what} neodpovedala včas, skús to neskôr") from exc
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} vrátila chybu {exc.response.status_code}") from exc
     except httpx.RequestError as exc:
@@ -1057,11 +1078,11 @@ def serialize_trip(trip: models.Trip) -> dict:
 def validate_trip_range(month_plan: models.MonthPlan, trip_date, trip_end_date) -> None:
     end_date = trip_end_date or trip_date
     if end_date < trip_date:
-        raise HTTPException(status_code=400, detail="trip_end_date must be >= trip_date")
+        raise HTTPException(status_code=400, detail="Dátum do nesmie byť skôr ako dátum jazdy")
     if trip_date.year != month_plan.year or trip_date.month != month_plan.month:
-        raise HTTPException(status_code=400, detail="trip_date must be inside selected month plan")
+        raise HTTPException(status_code=400, detail="Dátum jazdy musí byť v mesiaci vybraného plánu")
     if end_date.year != month_plan.year or end_date.month != month_plan.month:
-        raise HTTPException(status_code=400, detail="trip_end_date must be inside selected month plan")
+        raise HTTPException(status_code=400, detail="Dátum do musí byť v mesiaci vybraného plánu")
 
 
 def serialize_settings(row: models.AppSettings) -> dict:
@@ -1082,17 +1103,17 @@ def serialize_settings(row: models.AppSettings) -> dict:
 
 def trip_purpose_label(trip: models.Trip) -> str:
     if trip.is_private:
-        return "Sukromna jazda"
+        return "Súkromná jazda"
     if trip.note:
         note = trip.note.strip()
         normalized_note = note.lower()
         if not trip.generated and note:
             return note
-        if "auto-generated" not in normalized_note and "automaticky generovana jazda" not in normalized_note:
+        if not any(marker in normalized_note for marker in AUTO_GENERATED_MARKERS):
             return note
     if trip.customer:
-        return f"Cesta k zakaznikovi: {trip.customer.name}"
-    return "Sluzobna cesta"
+        return f"Cesta k zákazníkovi: {trip.customer.name}"
+    return "Služobná cesta"
 
 
 def format_date_sk(date_iso: str) -> str:
@@ -1124,15 +1145,15 @@ def render_trip_export_csv(rows: list[dict]) -> str:
     writer = csv.writer(buffer)
     writer.writerow(
         [
-            "Meno vodica",
-            "SPZ",
-            "Datum cesty",
-            "Km na zaciatku",
+            "Meno vodiča",
+            "ŠPZ",
+            "Dátum cesty",
+            "Km na začiatku",
             "Km na konci",
-            "Ucel cesty",
-            "Start adresa",
-            "Ciel adresa",
-            "Vzdialenost km",
+            "Účel cesty",
+            "Štartová adresa",
+            "Cieľová adresa",
+            "Vzdialenosť (km)",
         ]
     )
     for row in rows:
@@ -1155,17 +1176,17 @@ def render_trip_export_csv(rows: list[dict]) -> str:
 def render_trip_export_xlsx(rows: list[dict]) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "Kniha jazd"
+    sheet.title = "Kniha jázd"
     headers = [
-        "Meno vodica",
-        "SPZ",
-        "Datum cesty",
-        "Km na zaciatku",
+        "Meno vodiča",
+        "ŠPZ",
+        "Dátum cesty",
+        "Km na začiatku",
         "Km na konci",
-        "Ucel cesty",
-        "Start adresa",
-        "Ciel adresa",
-        "Vzdialenost km",
+        "Účel cesty",
+        "Štartová adresa",
+        "Cieľová adresa",
+        "Vzdialenosť (km)",
     ]
     sheet.append(headers)
     for row in rows:
@@ -1213,7 +1234,7 @@ def _resolve_template_sheet(workbook, month: int, year: int):
         return workbook[preferred_sheet]
     elif fallback_sheet in workbook.sheetnames:
         return workbook[fallback_sheet]
-    raise HTTPException(status_code=400, detail=f"template sheet for month {month} not found")
+    raise HTTPException(status_code=400, detail=f"V šablóne sa nenašiel hárok pre mesiac {month}")
 
 
 def _fill_template_month_sheet(
@@ -1231,7 +1252,7 @@ def _fill_template_month_sheet(
 
     month_name_display = MONTH_NAMES_SK.get(month_plan.month, str(month_plan.month)).capitalize()
     sheet["D2"] = month_plan.driver.full_name
-    sheet["J2"] = company_name or "Spolocnost"
+    sheet["J2"] = company_name or "Spoločnosť"
     sheet["A3"] = f"ŠPZ : {month_plan.vehicle.plate_number}"
     sheet["A4"] = f"Značka vozidla: {month_plan.vehicle.model}"
     sheet["E4"] = month_plan.vehicle.expected_consumption_l_per_100km
@@ -1408,7 +1429,7 @@ def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
 @app.post("/vehicles")
 def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)) -> dict:
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
-        raise HTTPException(status_code=404, detail="default driver not found")
+        raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
     if _plate_taken(db, payload.plate_number):
         raise duplicate
@@ -1433,9 +1454,9 @@ def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)
 def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
-        raise HTTPException(status_code=404, detail="vehicle not found")
+        raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
-        raise HTTPException(status_code=404, detail="default driver not found")
+        raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
     try:
@@ -1444,19 +1465,28 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="vehicle update conflicts with existing data") from exc
+        raise HTTPException(status_code=409, detail="Vozidlo sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(vehicle)
     return serialize_vehicle(vehicle)
+
+
+def _num_sk(value: float) -> str:
+    """Number for a Slovak sentence: decimal comma, no trailing zeros (612,4 / 700)."""
+    text = f"{round(float(value), 2):.2f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+BLOCKER_VEHICLE_IN_MONTH_PLANS = "používa sa v mesačných plánoch"
 
 
 def _vehicle_delete_blocker(db: Session, vehicle_id: int) -> str | None:
     """Why a vehicle cannot be deleted, or None. The schema refers to a vehicle from month_plans.vehicle_id and
     customers.vehicle_id (its own catalog, deleted with it); those catalog customers may in turn be used by trips."""
     if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
-        return "used in month plans"
+        return BLOCKER_VEHICLE_IN_MONTH_PLANS
     catalog_ids = db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle_id)
     if db.query(models.Trip).filter(models.Trip.customer_id.in_(catalog_ids)).first():
-        return "customers used in trips"
+        return "zákazníci z vlastného číselníka sa používajú v jazdách"
     return None
 
 
@@ -1472,12 +1502,12 @@ def _delete_vehicle_rows(db: Session, vehicle: models.Vehicle) -> None:
 def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
-        raise HTTPException(status_code=404, detail="vehicle not found")
+        raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     blocker = _vehicle_delete_blocker(db, vehicle_id)
-    if blocker == "used in month plans":
-        raise HTTPException(status_code=409, detail="vehicle is used in month plans")
+    if blocker == BLOCKER_VEHICLE_IN_MONTH_PLANS:
+        raise HTTPException(status_code=409, detail="Vozidlo sa nedá zmazať, používa sa v mesačných plánoch")
     if blocker:
-        raise HTTPException(status_code=409, detail="vehicle's customers are used in trips")
+        raise HTTPException(status_code=409, detail="Vozidlo sa nedá zmazať, zákazníci z jeho vlastného číselníka sa používajú v jazdách")
     _delete_vehicle_rows(db, vehicle)
     db.commit()
     return {"deleted": True, "id": vehicle_id}
@@ -1509,14 +1539,14 @@ def list_drivers(db: Session = Depends(get_db)) -> list[dict]:
 def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
-        raise HTTPException(status_code=404, detail="driver not found")
+        raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="driver update conflicts with existing data") from exc
+        raise HTTPException(status_code=409, detail="Vodiča sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(driver)
     return serialize_driver(driver)
 
@@ -1525,11 +1555,11 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
 def delete_driver(driver_id: int, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
-        raise HTTPException(status_code=404, detail="driver not found")
+        raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
     if db.query(models.MonthPlan).filter(models.MonthPlan.driver_id == driver_id).first():
-        raise HTTPException(status_code=409, detail="driver is used in month plans")
+        raise HTTPException(status_code=409, detail="Vodič sa nedá zmazať, používa sa v mesačných plánoch")
     if db.query(models.Vehicle).filter(models.Vehicle.default_driver_id == driver_id).first():
-        raise HTTPException(status_code=409, detail="driver is used as default driver on a vehicle")
+        raise HTTPException(status_code=409, detail="Vodič sa nedá zmazať, je nastavený ako hlavný vodič vozidla")
     db.delete(driver)
     db.commit()
     return {"deleted": True, "id": driver_id}
@@ -1538,7 +1568,7 @@ def delete_driver(driver_id: int, db: Session = Depends(get_db)) -> dict:
 @app.post("/customers")
 def create_customer(payload: schemas.CustomerCreate, db: Session = Depends(get_db)) -> dict:
     if payload.vehicle_id and not db.get(models.Vehicle, payload.vehicle_id):
-        raise HTTPException(status_code=404, detail="vehicle not found")
+        raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     customer = models.Customer(**payload.model_dump())
     db.add(customer)
     db.commit()
@@ -1575,16 +1605,16 @@ def list_customers(
 def update_customer(customer_id: int, payload: schemas.CustomerUpdate, db: Session = Depends(get_db)) -> dict:
     customer = db.get(models.Customer, customer_id)
     if not customer:
-        raise HTTPException(status_code=404, detail="customer not found")
+        raise HTTPException(status_code=404, detail="Zákazník sa nenašiel")
     if payload.vehicle_id and not db.get(models.Vehicle, payload.vehicle_id):
-        raise HTTPException(status_code=404, detail="vehicle not found")
+        raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     for key, value in payload.model_dump().items():
         setattr(customer, key, value)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="customer update conflicts with existing data") from exc
+        raise HTTPException(status_code=409, detail="Zákazníka sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(customer)
     return serialize_customer(customer)
 
@@ -1593,7 +1623,7 @@ def update_customer(customer_id: int, payload: schemas.CustomerUpdate, db: Sessi
 def bulk_update_customer_generation(payload: schemas.BulkCustomerGenerationUpdate, db: Session = Depends(get_db)) -> dict:
     rows = db.query(models.Customer).filter(models.Customer.id.in_(payload.ids)).all()
     if not rows:
-        raise HTTPException(status_code=404, detail="no customers found")
+        raise HTTPException(status_code=404, detail="Nenašli sa žiadni zákazníci")
     for row in rows:
         row.active_for_generation = payload.active_for_generation
     db.commit()
@@ -1616,9 +1646,9 @@ def _detach_customer_copies(db: Session, customer_ids: list[int]) -> None:
 def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     customer = db.get(models.Customer, customer_id)
     if not customer:
-        raise HTTPException(status_code=404, detail="customer not found")
+        raise HTTPException(status_code=404, detail="Zákazník sa nenašiel")
     if db.query(models.Trip).filter(models.Trip.customer_id == customer_id).first():
-        raise HTTPException(status_code=409, detail="customer is used in trips")
+        raise HTTPException(status_code=409, detail="Zákazník sa nedá zmazať, používa sa v jazdách")
     _detach_customer_copies(db, [customer_id])
     db.delete(customer)
     db.commit()
@@ -1634,14 +1664,14 @@ def import_customers_csv(
     db: Session = Depends(get_db),
 ) -> dict:
     if not file.filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="only .csv files are supported")
+        raise HTTPException(status_code=400, detail="Podporované sú iba súbory .csv")
 
     content = file.file.read().decode("utf-8-sig")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
     delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
     if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="csv has no header")
+        raise HTTPException(status_code=400, detail="Súbor CSV nemá hlavičku")
 
     normalized_fields = {f.lower().strip(): f for f in reader.fieldnames}
     name_key = name_column if name_column in reader.fieldnames else normalized_fields.get("name") or normalized_fields.get("nazov")
@@ -1655,7 +1685,7 @@ def import_customers_csv(
             or normalized_fields.get("vzdialenost_km")
         )
     if not name_key or not addr_key:
-        raise HTTPException(status_code=400, detail="csv must contain name/nazov and address/adresa columns")
+        raise HTTPException(status_code=400, detail="Súbor CSV musí obsahovať stĺpce name/nazov a address/adresa")
 
     settings_row = ensure_settings_row(db)
     created = 0
@@ -1668,7 +1698,7 @@ def import_customers_csv(
         address = (row.get(addr_key) or "").strip()
         if not name or not address:
             failed += 1
-            errors.append({"row": row_idx, "reason": "missing name or address"})
+            errors.append({"row": row_idx, "reason": "chýba názov alebo adresa"})
             continue
         distance_value = (row.get(dist_key) or "").strip() if dist_key else ""
         distance_km: float | None = None
@@ -1677,7 +1707,7 @@ def import_customers_csv(
                 distance_km = float(distance_value.replace(",", "."))
             except ValueError:
                 distance_km = None
-                errors.append({"row": row_idx, "reason": f"invalid distance value: {distance_value}"})
+                errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}"})
         if distance_km is None and settings_row.company_base_address:
             try:
                 estimate = distance_estimate(settings_row.company_base_address, address)
@@ -1686,7 +1716,7 @@ def import_customers_csv(
                 distance_km = None
         if distance_km is None:
             failed += 1
-            errors.append({"row": row_idx, "reason": "distance missing and auto-distance failed"})
+            errors.append({"row": row_idx, "reason": "vzdialenosť chýba a automatický odhad zlyhal"})
             continue
 
         existing = db.query(models.Customer).filter(models.Customer.name == name, models.Customer.address == address).first()
@@ -1713,7 +1743,7 @@ def create_month_plan(payload: schemas.MonthPlanCreate, db: Session = Depends(ge
     vehicle = db.get(models.Vehicle, payload.vehicle_id)
     driver = db.get(models.Driver, payload.driver_id)
     if not vehicle or not driver:
-        raise HTTPException(status_code=404, detail="vehicle or driver not found")
+        raise HTTPException(status_code=404, detail="Vozidlo alebo vodič sa nenašli")
 
     start_odometer_km = resolve_month_plan_start_odometer(
         db,
@@ -1724,7 +1754,7 @@ def create_month_plan(payload: schemas.MonthPlanCreate, db: Session = Depends(ge
     )
     end_odometer_km = resolve_month_plan_end_odometer(payload.end_odometer_km, start_odometer_km)
     if end_odometer_km < start_odometer_km:
-        raise HTTPException(status_code=400, detail="end_odometer_km must be >= start_odometer_km")
+        raise HTTPException(status_code=400, detail="Konečný stav tachometra nesmie byť nižší ako začiatočný stav")
 
     duplicate = HTTPException(status_code=409, detail=f"Plán pre vozidlo na {payload.month}/{payload.year} už existuje")
     if _period_taken(db, payload.vehicle_id, payload.year, payload.month):
@@ -1767,7 +1797,7 @@ def resolve_month_plan_start_odometer(
     if not previous_plan or previous_plan.end_odometer_km is None:
         raise HTTPException(
             status_code=400,
-            detail="start_odometer_km is required when no previous month plan exists for this vehicle",
+            detail="Začiatočný stav tachometra je povinný, ak pre vozidlo neexistuje plán na predchádzajúci mesiac",
         )
     return previous_plan.end_odometer_km
 
@@ -1805,11 +1835,11 @@ def list_month_plans(
 def update_month_plan(month_plan_id: int, payload: schemas.MonthPlanUpdate, db: Session = Depends(get_db)) -> dict:
     month_plan = db.get(models.MonthPlan, month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
     if not db.get(models.Vehicle, payload.vehicle_id):
-        raise HTTPException(status_code=404, detail="vehicle not found")
+        raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     if not db.get(models.Driver, payload.driver_id):
-        raise HTTPException(status_code=404, detail="driver not found")
+        raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
 
     start_odometer_km = resolve_month_plan_start_odometer(
         db,
@@ -1820,7 +1850,7 @@ def update_month_plan(month_plan_id: int, payload: schemas.MonthPlanUpdate, db: 
     )
     end_odometer_km = resolve_month_plan_end_odometer(payload.end_odometer_km, start_odometer_km)
     if end_odometer_km < start_odometer_km:
-        raise HTTPException(status_code=400, detail="end_odometer_km must be >= start_odometer_km")
+        raise HTTPException(status_code=400, detail="Konečný stav tachometra nesmie byť nižší ako začiatočný stav")
 
     for key, value in (payload.model_dump() | {"start_odometer_km": start_odometer_km, "end_odometer_km": end_odometer_km}).items():
         setattr(month_plan, key, value)
@@ -1828,7 +1858,7 @@ def update_month_plan(month_plan_id: int, payload: schemas.MonthPlanUpdate, db: 
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="month plan conflicts with existing period for vehicle") from exc
+        raise HTTPException(status_code=409, detail="Plán pre vozidlo na toto obdobie už existuje") from exc
     db.refresh(month_plan)
     return serialize_month_plan(month_plan)
 
@@ -1837,7 +1867,7 @@ def update_month_plan(month_plan_id: int, payload: schemas.MonthPlanUpdate, db: 
 def delete_month_plan(month_plan_id: int, db: Session = Depends(get_db)) -> dict:
     month_plan = db.get(models.MonthPlan, month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
     db.delete(month_plan)
     db.commit()
     return {"deleted": True, "id": month_plan_id}
@@ -1852,11 +1882,11 @@ def resolve_month_plan_for_refuel(payload: schemas.RefuelCreate, db: Session) ->
             .first()
         )
         if not month_plan:
-            raise HTTPException(status_code=404, detail="month plan not found")
+            raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
         return month_plan
 
     if not payload.vehicle_id:
-        raise HTTPException(status_code=400, detail="month_plan_id or vehicle_id is required")
+        raise HTTPException(status_code=400, detail="Zadaj mesačný plán alebo vozidlo")
 
     month_plan = (
         db.query(models.MonthPlan)
@@ -1871,7 +1901,7 @@ def resolve_month_plan_for_refuel(payload: schemas.RefuelCreate, db: Session) ->
     if not month_plan:
         raise HTTPException(
             status_code=404,
-            detail="no month plan found for selected vehicle and refuel date",
+            detail="Pre vybrané vozidlo a dátum tankovania sa nenašiel mesačný plán",
         )
     return month_plan
 
@@ -1882,7 +1912,7 @@ def create_refuel(payload: schemas.RefuelCreate, db: Session = Depends(get_db)) 
     if payload.liters > month_plan.vehicle.tank_capacity_l:
         raise HTTPException(
             status_code=400,
-            detail=f"refuel liters exceed tank capacity ({month_plan.vehicle.tank_capacity_l} l)",
+            detail=f"Natankované litre presahujú kapacitu nádrže ({_num_sk(month_plan.vehicle.tank_capacity_l)} l)",
         )
 
     refuel_data = payload.model_dump(exclude={"vehicle_id"})
@@ -1897,7 +1927,7 @@ def create_refuel(payload: schemas.RefuelCreate, db: Session = Depends(get_db)) 
 @app.get("/month-plans/{month_plan_id}/refuels")
 def list_refuels(month_plan_id: int, db: Session = Depends(get_db)) -> list[dict]:
     if not db.get(models.MonthPlan, month_plan_id):
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     rows = (
         db.query(models.Refuel)
@@ -1912,12 +1942,12 @@ def list_refuels(month_plan_id: int, db: Session = Depends(get_db)) -> list[dict
 def update_refuel(refuel_id: int, payload: schemas.RefuelUpdate, db: Session = Depends(get_db)) -> dict:
     refuel = db.get(models.Refuel, refuel_id)
     if not refuel:
-        raise HTTPException(status_code=404, detail="refuel not found")
+        raise HTTPException(status_code=404, detail="Tankovanie sa nenašlo")
     month_plan = resolve_month_plan_for_refuel(payload, db)
     if payload.liters > month_plan.vehicle.tank_capacity_l:
         raise HTTPException(
             status_code=400,
-            detail=f"refuel liters exceed tank capacity ({month_plan.vehicle.tank_capacity_l} l)",
+            detail=f"Natankované litre presahujú kapacitu nádrže ({_num_sk(month_plan.vehicle.tank_capacity_l)} l)",
         )
 
     update_data = payload.model_dump(exclude={"vehicle_id"})
@@ -1933,7 +1963,7 @@ def update_refuel(refuel_id: int, payload: schemas.RefuelUpdate, db: Session = D
 def delete_refuel(refuel_id: int, db: Session = Depends(get_db)) -> dict:
     refuel = db.get(models.Refuel, refuel_id)
     if not refuel:
-        raise HTTPException(status_code=404, detail="refuel not found")
+        raise HTTPException(status_code=404, detail="Tankovanie sa nenašlo")
     db.delete(refuel)
     db.commit()
     return {"deleted": True, "id": refuel_id}
@@ -1943,9 +1973,9 @@ def delete_refuel(refuel_id: int, db: Session = Depends(get_db)) -> dict:
 def create_trip(payload: schemas.TripCreate, db: Session = Depends(get_db)) -> dict:
     month_plan = db.get(models.MonthPlan, payload.month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
     if payload.customer_id and not db.get(models.Customer, payload.customer_id):
-        raise HTTPException(status_code=404, detail="customer not found")
+        raise HTTPException(status_code=404, detail="Zákazník sa nenašiel")
     validate_trip_range(month_plan, payload.trip_date, payload.trip_end_date)
 
     trip = models.Trip(**payload.model_dump(), generated=False)
@@ -1958,7 +1988,7 @@ def create_trip(payload: schemas.TripCreate, db: Session = Depends(get_db)) -> d
 @app.get("/month-plans/{month_plan_id}/trips")
 def list_trips(month_plan_id: int, db: Session = Depends(get_db)) -> list[dict]:
     if not db.get(models.MonthPlan, month_plan_id):
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     rows = (
         db.query(models.Trip)
@@ -2041,12 +2071,12 @@ def list_all_trips(
 def update_trip(trip_id: int, payload: schemas.TripUpdate, db: Session = Depends(get_db)) -> dict:
     trip = db.get(models.Trip, trip_id)
     if not trip:
-        raise HTTPException(status_code=404, detail="trip not found")
+        raise HTTPException(status_code=404, detail="Jazda sa nenašla")
     month_plan = db.get(models.MonthPlan, payload.month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
     if payload.customer_id and not db.get(models.Customer, payload.customer_id):
-        raise HTTPException(status_code=404, detail="customer not found")
+        raise HTTPException(status_code=404, detail="Zákazník sa nenašiel")
     validate_trip_range(month_plan, payload.trip_date, payload.trip_end_date)
 
     generated_flag = trip.generated
@@ -2062,7 +2092,7 @@ def update_trip(trip_id: int, payload: schemas.TripUpdate, db: Session = Depends
 def delete_trip(trip_id: int, db: Session = Depends(get_db)) -> dict:
     trip = db.get(models.Trip, trip_id)
     if not trip:
-        raise HTTPException(status_code=404, detail="trip not found")
+        raise HTTPException(status_code=404, detail="Jazda sa nenašla")
     db.delete(trip)
     db.commit()
     return {"deleted": True, "id": trip_id}
@@ -2096,10 +2126,10 @@ def bulk_delete_drivers(payload: schemas.BulkDeleteRequest, db: Session = Depend
         if not driver:
             continue
         if db.query(models.MonthPlan).filter(models.MonthPlan.driver_id == entity_id).first():
-            skipped.append({"id": entity_id, "reason": "used in month plans"})
+            skipped.append({"id": entity_id, "reason": "používa sa v mesačných plánoch"})
             continue
         if db.query(models.Vehicle).filter(models.Vehicle.default_driver_id == entity_id).first():
-            skipped.append({"id": entity_id, "reason": "default driver of a vehicle"})
+            skipped.append({"id": entity_id, "reason": "je hlavným vodičom vozidla"})
             continue
         db.delete(driver)
         deleted += 1
@@ -2116,7 +2146,7 @@ def bulk_delete_customers(payload: schemas.BulkDeleteRequest, db: Session = Depe
         if not customer:
             continue
         if db.query(models.Trip).filter(models.Trip.customer_id == entity_id).first():
-            skipped.append({"id": entity_id, "reason": "used in trips"})
+            skipped.append({"id": entity_id, "reason": "používa sa v jazdách"})
             continue
         _detach_customer_copies(db, [entity_id])
         db.delete(customer)
@@ -2172,7 +2202,7 @@ def generate_month_trips(
 ) -> schemas.GenerateResponse:
     month_plan = db.get(models.MonthPlan, month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
     ensure_holidays_for_year(db, month_plan.year)
     if payload is not None:
         month_plan.private_km_enabled = payload.private_km_enabled
@@ -2195,15 +2225,16 @@ def generate_month_trips(
     delta = round(total_refueled - estimated_fuel, 1)
     if abs(delta) > 10:
         warning = (
-            "Rozdiel medzi odhadovanou spotrebou a tankovanim je vacsi ako 10 l. "
-            "Skontroluj manualne jazdy alebo spotrebu vozidla."
+            "Rozdiel medzi odhadovanou spotrebou a tankovaním je väčší ako 10 l. "
+            "Skontroluj ručné jazdy alebo spotrebu vozidla."
         )
 
     km_difference = round(total_km - target_km, 1)
     if abs(km_difference) >= 1.0:  # the generator itself tolerates 0.2 km
+        direction = "viac" if km_difference > 0 else "menej"
         km_warning = (
-            f"Spolu km za mesiac: {total_km:g}, plan na mesiac: {target_km:g} km "
-            f"({'viac' if km_difference > 0 else 'menej'} o {abs(km_difference):g} km)."
+            f"Spolu km za mesiac: {_num_sk(total_km)}, plán na mesiac: {_num_sk(target_km)} km "
+            f"({direction} o {_num_sk(abs(km_difference))} km)."
         )
         warning = f"{warning} {km_warning}" if warning else km_warning
 
@@ -2226,7 +2257,7 @@ def generate_month_trips(
 def get_month_report(month_plan_id: int, db: Session = Depends(get_db)) -> schemas.MonthReport:
     month_plan = db.get(models.MonthPlan, month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     all_trips = db.query(models.Trip).filter(models.Trip.month_plan_id == month_plan_id).all()
     recorded_service_km = round(sum(t.distance_km for t in all_trips if not t.is_private), 1)
@@ -2266,7 +2297,7 @@ def export_trips_csv(
         .first()
     )
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     query = db.query(models.Trip).options(joinedload(models.Trip.customer)).filter(models.Trip.month_plan_id == month_plan_id)
     if mode == "manual":
@@ -2300,7 +2331,7 @@ def export_trips_xlsx(
         .first()
     )
     if not target_month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     settings_row = ensure_settings_row(db)
     workbook = _load_template_workbook(target_month_plan.year)
@@ -2348,7 +2379,7 @@ def query_filtered_trips_for_export(
     db: Session | None = None,
 ) -> list[models.Trip]:
     if db is None:
-        raise ValueError("db session is required")
+        raise ValueError("Chýba databázová relácia")
     query = (
         db.query(models.Trip)
         .join(models.MonthPlan, models.MonthPlan.id == models.Trip.month_plan_id)
@@ -2453,7 +2484,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
         .first()
     )
     if not target_month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     year_plans = (
         db.query(models.MonthPlan)
@@ -2490,7 +2521,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
     )
 
     refuels_sheet = wb.create_sheet(title="Tankovania")
-    refuels_sheet.append(["Mesiac", "Datum", "Litre", "Cena EUR", "Mesto", "Zahranicie", "Tachometer km"])
+    refuels_sheet.append(["Mesiac", "Dátum", "Litre", "Cena (€)", "Mesto", "Zahraničie", "Tachometer (km)"])
     for row in refuels:
         refuels_sheet.append(
             [
@@ -2499,7 +2530,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
                 row.liters,
                 row.total_price_eur,
                 row.location_city,
-                "ano" if row.is_foreign else "nie",
+                "áno" if row.is_foreign else "nie",
                 row.odometer_km,
             ]
         )
@@ -2518,7 +2549,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
 def export_report_csv(month_plan_id: int, db: Session = Depends(get_db)) -> Response:
     month_plan = db.get(models.MonthPlan, month_plan_id)
     if not month_plan:
-        raise HTTPException(status_code=404, detail="month plan not found")
+        raise HTTPException(status_code=404, detail="Mesačný plán sa nenašiel")
 
     all_trips = db.query(models.Trip).filter(models.Trip.month_plan_id == month_plan_id).all()
     recorded_service_km = round(sum(t.distance_km for t in all_trips if not t.is_private), 1)
