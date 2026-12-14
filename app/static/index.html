@@ -2312,8 +2312,13 @@
         return Boolean(button && typeof document !== "undefined" && document.activeElement === button);
       }
 
+      // Only when the focus was lost (nothing, the page body or the button itself has it): a focus that sits on another element
+      // (for example the first invalid input that showError just marked) stays where it is.
       function giveFocusBack(button, hadFocus) {
         if (!hadFocus || !button || button.isConnected === false || typeof button.focus !== "function") return;
+        const active = typeof document !== "undefined" ? document.activeElement : null;
+        const lost = !active || active === button || active === document.body || active === document.documentElement;
+        if (!lost) return;
         try { button.focus(); } catch (_) { /* hidden or gone: nothing to do */ }
       }
 

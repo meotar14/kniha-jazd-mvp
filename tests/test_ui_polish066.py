@@ -422,3 +422,74 @@ dom["tab-jazdy"] = { classList: { add() {}, remove() {} } };
       console.log(JSON.stringify({ during, marked: marked(), notes: notes(), marks: fieldState.marks.length }));
     """)
     assert out == {"during": ["c_name"], "marked": [], "notes": [], "marks": 0}
+
+# ---- D1: the focus restore never overrides a focus that is somewhere else ----
+
+FOCUS_LOG_STUBS = DOM_STUBS + """
+FakeEl.prototype.focus = function () { focusLog.push(this.id); document.activeElement = this; };
+document.body = { isBody: true }; document.documentElement = { isRoot: true };
+function mkBtn(id) { const b = new FakeEl(id); b.disabled = false; b.textContent = "Uložiť"; return b; }
+"""
+FOCUS_FUNCS = ["focusSnapshot", "giveFocusBack", "runGuarded"]
+
+
+@needs_node
+def test_a_guarded_save_with_a_422_leaves_the_focus_on_the_marked_input():
+    out = run_node(FOCUS_LOG_STUBS, FIELD_FUNCS + FOCUS_FUNCS, """
+      addInputs("c_name"); const btn = mkBtn("c_save");
+      document.activeElement = btn;
+      await runGuarded("k", btn, btn, "Ukladám…", async () => {
+        document.activeElement = null;   // the browser drops the focus of a disabled button
+        nextResponse = { status: 422, body: { detail: [{ loc: ["body", "name"], msg: "Hodnota je povinná.", type: "x" }] } };
+        try { await callApi("/customers", "POST", {}); } catch (e) { showError(e, "customer"); }
+      });
+      console.log(JSON.stringify({ active: document.activeElement && document.activeElement.id, focusLog }));
+    """)
+    assert out == {"active": "c_name", "focusLog": ["c_name"]}
+
+
+@needs_node
+def test_trip_save_with_a_422_leaves_the_focus_on_the_marked_input():
+    out = run_node(EST_STUBS + """
+const document = { activeElement: null, body: { isBody: true } };
+t_save.isConnected = true; t_save.focused = 0; t_save.focus = function () { this.focused += 1; document.activeElement = this; };
+const t_start_el = { id: "t_start" };
+""", EST_FUNCS + FOCUS_FUNCS[:2], "document.activeElement = t_save;" + FILLED + """
+      callApi = async () => { document.activeElement = null; throw new Error("Chyba 422: x"); };
+      showError = () => { document.activeElement = t_start_el; };   // what showError(e, "trip") does: focus the first marked input
+      await createTrip();
+      console.log(JSON.stringify({ active: document.activeElement.id, restored: t_save.focused }));
+    """)
+    assert out == {"active": "t_start", "restored": 0}
+
+
+@needs_node
+def test_focus_moved_to_another_input_meanwhile_stays_and_focus_lost_to_body_returns():
+    out = run_node(FOCUS_LOG_STUBS, FIELD_FUNCS + FOCUS_FUNCS, """
+      const other = new FakeEl("other"); const a = mkBtn("a"), b = mkBtn("b"), c = mkBtn("c"), d = mkBtn("d");
+      document.activeElement = a;
+      await runGuarded("a", a, a, "…", async () => { document.activeElement = other; });
+      const keptOther = document.activeElement.id;
+      document.activeElement = b;
+      await runGuarded("b", b, b, "…", async () => { document.activeElement = document.body; });
+      const afterBody = document.activeElement.id;
+      document.activeElement = c;
+      await runGuarded("c", c, c, "…", async () => { document.activeElement = document.documentElement; });
+      const afterRoot = document.activeElement.id;
+      document.activeElement = d;
+      await runGuarded("d", d, d, "…", async () => {});   // still on the button itself
+      console.log(JSON.stringify({ keptOther, afterBody, afterRoot, d: document.activeElement.id }));
+    """)
+    assert out == {"keptOther": "other", "afterBody": "b", "afterRoot": "c", "d": "d"}
+
+
+@needs_node
+def test_a_detached_button_never_throws_and_gets_no_focus():
+    out = run_node(FOCUS_LOG_STUBS, FIELD_FUNCS + FOCUS_FUNCS, """
+      const a = mkBtn("a"); document.activeElement = a;
+      await runGuarded("a", a, a, "…", async () => { document.activeElement = null; a.isConnected = false; });
+      console.log(JSON.stringify({ active: document.activeElement, focusLog }));
+    """)
+    assert out == {"active": None, "focusLog": []}
+
+
