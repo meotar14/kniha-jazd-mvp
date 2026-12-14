@@ -2769,6 +2769,9 @@
           await loadSettings();
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
+          // the lists arrive in any order: choose the starting context once, when all of them are here
+          guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null;
+          syncGuideContext();
         } catch (e) {
           show(e.message);
         }
