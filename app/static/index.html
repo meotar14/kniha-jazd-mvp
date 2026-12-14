@@ -1153,7 +1153,10 @@
       }
 
       function onTripPlanChange() {
+        const before = allCustomersCache.find(c => c.id === Number(t_customer.value));
         syncSelectors();
+        // the new plan's catalog may not have the chosen customer: its address goes too, a destination the user typed stays
+        if (before && !t_customer.value && t_end.value === before.address) t_end.value = "";
         applyTripStartPrefill();
         syncTripKmBasis();
         updateTripDuplicateWarning();

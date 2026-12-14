@@ -511,3 +511,38 @@ def test_switching_from_a_normal_to_an_unknown_distance_clears_the_automatic_val
 def test_unknown_distance_customer_then_estimate_still_works_and_toggle_follows_the_estimate():
     out = _src("pick(3); tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; recomputeTripKm(); toggle(false);")
     assert out == {"src": "odhad vzdialenosti", "dist": "12.0"}
+
+
+# ---- C4 plan change that drops the customer clears that customer's address, not a typed destination ----
+
+PLAN_CHANGE_FUNCS = KM_FUNCS + ["selectedTripPlan", "applyTripStartPrefill", "onTripPlanChange"]
+PLAN_CHANGE_STUBS = KM_STUBS + """
+const t_start = mkEl();
+let plansCache = [{ id: 1, base_address: "Base Street 1, Testville" }, { id: 2, base_address: "Other Base 2, Testville" }];
+let allPlansCache = plansCache;
+// the new plan's vehicle has another catalog: fillSelect would leave the customer select empty
+let dropCustomer = true;
+function syncSelectors() { if (dropCustomer) t_customer.value = ""; }
+"""
+
+
+def _plan_change(scenario):
+    return run_node(PLAN_CHANGE_STUBS, PLAN_CHANGE_FUNCS, scenario + "console.log(JSON.stringify({ end: t_end.value, dist: t_dist.value, cust: t_customer.value }));")
+
+
+@needs_node
+def test_plan_change_that_drops_the_customer_clears_the_old_customers_address():
+    out = _plan_change("t_mid.value = '1'; pick(1); t_mid.value = '2'; onTripPlanChange();")
+    assert out == {"end": "", "dist": "", "cust": ""}
+
+
+@needs_node
+def test_plan_change_keeps_a_destination_the_user_typed_or_changed():
+    out = _plan_change("t_mid.value = '1'; pick(1); t_end.value = 'My own place'; t_mid.value = '2'; onTripPlanChange();")
+    assert out["end"] == "My own place" and out["dist"] == ""
+
+
+@needs_node
+def test_plan_change_that_keeps_the_customer_keeps_the_address():
+    out = _plan_change("dropCustomer = false; t_mid.value = '1'; pick(1); t_mid.value = '2'; onTripPlanChange();")
+    assert out == {"end": "Alpha Street 1", "dist": "20.0", "cust": "1"}
