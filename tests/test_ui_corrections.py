@@ -410,7 +410,7 @@ async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
 let modalDeleteHandler = null;
 function closeFormModal() { closed += 1; }
 """
-    out = run_node(stubs, ["deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel", "deleteFromFormModal"], """
+    out = run_node(stubs, ["formatFixedSk", "deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel", "deleteFromFormModal"], """
       modalDeleteHandler = () => deleteTrip(7);
       confirmAnswer = false; await deleteFromFormModal();               // the owner says no
       const refused = { calls: calls.slice(), closed };
@@ -557,7 +557,7 @@ function show() {} function showError(m) { said.push(typeof m === "string" ? m :
 async function loadTripsFiltered() { throw new Error("reload failed"); }
 async function loadRefuelsByMonth() { throw new Error("reload failed"); }
 """
-    out = run_node(stubs, ["deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel"], """
+    out = run_node(stubs, ["formatFixedSk", "deleteTripQuestion", "deleteRefuelQuestion", "formatNumberSk", "formatDateShort", "deleteTrip", "deleteRefuel"], """
       const trip = await deleteTrip(1), refuel = await deleteRefuel(2);
       const afterReloadFail = { trip, refuel, said: said.slice() };
       said.length = 0; apiFails = true;

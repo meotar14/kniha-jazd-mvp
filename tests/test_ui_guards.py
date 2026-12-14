@@ -16,7 +16,7 @@ async function callApi(p, m) { calls.push(m + " " + p); return {}; }
 function show() {} function showError(e) { asked.push("ERR " + e); }
 async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
 """
-DELETE_FUNCS = FMT_FUNCS + ["deleteTripQuestion", "deleteRefuelQuestion", "deleteTrip", "deleteRefuel"]
+DELETE_FUNCS = FMT_FUNCS + ["formatFixedSk", "deleteTripQuestion", "deleteRefuelQuestion", "deleteTrip", "deleteRefuel"]
 
 
 def _del(scenario):
@@ -50,8 +50,8 @@ def test_delete_refuel_names_date_litres_and_price_or_no_price():
       await deleteRefuel(7); await deleteRefuel(8);
       console.log(JSON.stringify(asked));
     """)
-    assert out[0] == f"Zmazať tankovanie 9. 3. 2026, 40,25{NB}l, 61,5{NB}€?"
-    assert out[1] == f"Zmazať tankovanie 10. 3. 2026, 30{NB}l, bez ceny?"
+    assert out[0] == f"Zmazať tankovanie 9. 3. 2026, 40,3{NB}l, 61,50{NB}€?"
+    assert out[1] == f"Zmazať tankovanie 10. 3. 2026, 30,0{NB}l, bez ceny?"
 
 
 @needs_node
@@ -74,7 +74,7 @@ def test_a_row_passed_in_wins_over_an_older_copy_in_the_cache_and_the_cache_serv
       console.log(JSON.stringify(asked));
     """)
     assert out[0] == f"Zmazať jazdu 1. 4. 2026, Nová – Cesta, 7{NB}km?"
-    assert out[1] == f"Zmazať tankovanie 2. 4. 2026, 10{NB}l, 20{NB}€?"
+    assert out[1] == f"Zmazať tankovanie 2. 4. 2026, 10,0{NB}l, 20,00{NB}€?"
     assert out[2].startswith("Zmazať jazdu 5. 3. 2026") and out[3].startswith("Zmazať tankovanie 9. 3. 2026")
 
 

@@ -3021,8 +3021,8 @@
       function deleteRefuelQuestion(id, row) {
         const r = row || refuelsCache.find(t => t.id === id);
         if (!r) return `Zmazať tankovanie #${id}?`;
-        const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatNumberSk(r.total_price_eur, 2)}\u00a0€`;
-        return `Zmazať tankovanie ${formatDateShort(r.refuel_date)}, ${formatNumberSk(r.liters, 2)}\u00a0l, ${price}?`;
+        const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatFixedSk(r.total_price_eur, 2)}\u00a0€`;
+        return `Zmazať tankovanie ${formatDateShort(r.refuel_date)}, ${formatFixedSk(r.liters, 1)}\u00a0l, ${price}?`;
       }
 
       async function deleteTrip(id, row = null) {
