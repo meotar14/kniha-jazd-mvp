@@ -269,6 +269,8 @@
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
       input.field-invalid, select.field-invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
       .field-error { color: var(--danger); font-size: var(--fs-small); margin: 4px 0 0; }
+      .bulk-pair { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .bulk-pair > button { width: auto; flex: 1 1 auto; }
       .sel-count { color: var(--muted); font-size: var(--fs-small); margin: 0 10px 0 4px; white-space: nowrap; }
       .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
       @media (max-width: 700px), (pointer: coarse) {
@@ -471,7 +473,7 @@
               <select id="plan_filter_driver"></select>
               <input id="plan_filter_year" type="number" placeholder="Rok" />
               <input id="plan_filter_month" type="number" placeholder="Mesiac (1–12)" />
-              <button onclick="bulkDeletePlans()">Zmazať vybrané</button><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span>
+              <span class="bulk-pair"><button onclick="bulkDeletePlans()">Zmazať vybrané</button><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></span>
               <button onclick="loadMonthPlans()">Filtrovať</button>
             </div>
             <div class="table-wrap"><table id="plans_table"></table></div>
@@ -549,9 +551,9 @@
             <details class="group-menu" id="jazdy_bulk">
               <summary>Hromadné akcie</summary>
               <div class="toolbar">
-                <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button><span class="sel-count" id="sel_count_trips" aria-live="polite">Vybrané: 0</span>
+                <span class="bulk-pair"><button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button><span class="sel-count" id="sel_count_trips" aria-live="polite">Vybrané: 0</span></span>
                 <select id="list_mid_refuels"></select>
-                <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button><span class="sel-count" id="sel_count_refuels" aria-live="polite">Vybrané: 0</span>
+                <span class="bulk-pair"><button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button><span class="sel-count" id="sel_count_refuels" aria-live="polite">Vybrané: 0</span></span>
                 <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
               </div>
             </details>

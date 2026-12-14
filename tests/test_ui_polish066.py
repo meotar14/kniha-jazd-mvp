@@ -493,3 +493,13 @@ def test_a_detached_button_never_throws_and_gets_no_focus():
     assert out == {"active": None, "focusLog": []}
 
 
+
+# ---- D2: the count and its button are one cell of the toolbar grid ----
+
+def test_the_count_sits_in_a_wrapper_with_its_bulk_button_only():
+    for entity, button in [("plans", "bulkDeletePlans"), ("trips", "bulkDeleteTrips"), ("refuels", "bulkDeleteRefuels")]:
+        assert re.search(rf'<span class="bulk-pair"><button onclick="{button}\(\)">[^<]+</button><span class="sel-count" id="sel_count_{entity}" '
+                         rf'aria-live="polite">Vybrané: 0</span></span>', HTML), entity
+    assert re.search(r"\.bulk-pair\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*gap:\s*8px[^}]*flex-wrap:\s*wrap", HTML)
+
+
