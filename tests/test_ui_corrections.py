@@ -477,3 +477,37 @@ let generateOptionsPlan = null;
       console.log(JSON.stringify({ checked: x_private_km.checked }));
     """)
     assert out == {"checked": True}
+
+
+def test_a_plain_result_clears_itself_and_an_error_stays_until_dismissed():
+    stubs = """
+function mkCls() { const set = new Set(); return { set, add(...c) { c.forEach(x => set.add(x)); }, remove(...c) { c.forEach(x => set.delete(x)); }, toggle(c, v) { v ? set.add(c) : set.delete(c); } }; }
+const action_bar = { classList: mkCls() };
+const action_status = { textContent: "x", classList: mkCls() };
+let statusTimer = null;
+const STATUS_RESULT_MS = 6000;
+const timerLog = [];
+const timers = { set(fn, ms) { timerLog.push(ms); return { fn }; }, clear(t) { timerLog.push("clear"); } };
+"""
+    out = run_node(stubs, ["trackStatus", "clearStatus"], """
+      trackStatus(false, timers.set, timers.clear);
+      const plain = { shown: action_bar.classList.set.has("show"), timer: statusTimer !== null };
+      statusTimer.fn();                                                    // the timer fires
+      const afterTimer = { text: action_status.textContent, shown: action_bar.classList.set.has("show") };
+      action_status.textContent = "Chyba";
+      trackStatus(true, timers.set, timers.clear);
+      const error = { shown: action_bar.classList.set.has("show"), err: action_bar.classList.set.has("error"), timer: statusTimer };
+      console.log(JSON.stringify({ plain, afterTimer, error, timerLog, text: action_status.textContent }));
+    """)
+    assert out["plain"] == {"shown": True, "timer": True}
+    assert out["afterTimer"] == {"text": "", "shown": False}
+    assert out["error"] == {"shown": True, "err": True, "timer": None}   # no timer: an error is not auto-cleared
+    assert 6000 in out["timerLog"] and out["text"] == "Chyba"
+
+
+def test_changing_the_tab_or_the_context_plan_clears_the_status_line():
+    from ui_helpers import extract_function, inline_script
+    script = inline_script()
+    assert 'clearStatus()' in extract_function(script, "openTab")
+    assert 'clearStatus()' in extract_function(script, "syncGuideContext")
+    assert 'id="action_dismiss"' in _html() and 'class="top-stack"' in _html()

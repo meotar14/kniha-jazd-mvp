@@ -176,8 +176,7 @@
       .modal-actions #edit_modal_delete { margin-right: auto; }
       .modal-actions [hidden] { display: none; }
       .notice {
-        position: sticky; top: 0; z-index: 40;
-        display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; font-weight: 700;
+        display: none; margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 700;
         border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
       }
       .notice.show { display: block; }
@@ -227,10 +226,14 @@
       .list-strip:empty { display: none; }
       .list-strip a { color: var(--ink); font-weight: 500; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
       .empty-box { padding: 24px; text-align: center; color: var(--muted); }
-      .action-status { margin: 0 0 12px; min-height: 0; font-weight: 600; position: sticky; top: 0; z-index: 30; background: var(--card); border-radius: 10px; padding: 10px 14px; border: 1px solid var(--line); }
+      .top-stack { position: sticky; top: 0; z-index: 40; }
+      .action-bar { display: none; align-items: center; gap: 8px; margin: 0 0 12px; background: var(--card); border-radius: 10px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+      .action-bar.show { display: flex; }
+      .action-bar.error { border-color: var(--danger); }
+      .action-bar button { margin: 0; }
+      .action-status { margin: 0; flex: 1; min-height: 0; font-weight: 600; }
       .action-status:empty, .modal-msg:empty { display: none; }
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
-      .action-status.error { border-color: var(--danger); }
       .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
       @media (max-width: 700px), (pointer: coarse) {
         input, select, textarea { font-size: 16px; }
@@ -339,8 +342,13 @@
       </div>
     </header>
     <div class="wrap" id="main" tabindex="-1">
-      <div id="save_notice" class="notice" role="status">Uložené.</div>
-      <p id="action_status" class="action-status" role="status" aria-live="polite"></p>
+      <div class="top-stack">
+        <div id="save_notice" class="notice" role="status">Uložené.</div>
+        <div class="action-bar" id="action_bar">
+          <p id="action_status" class="action-status" role="status" aria-live="polite"></p>
+          <button type="button" id="action_dismiss" class="btn-small" aria-label="Zavrieť správu" title="Zavrieť správu" onclick="clearStatus()">×</button>
+        </div>
+      </div>
 
       <section id="tab-mesiac" class="tab-panel active">
         <div class="page-head">
@@ -866,6 +874,7 @@
         if (!panel || !button) return;   // resolve both first: a half switch would leave no panel shown
         document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-current"); });
+        if (typeof clearStatus === "function") clearStatus();
         panel.classList.add("active");
         button.classList.add("active");
         button.setAttribute("aria-current", "page");
@@ -1290,8 +1299,27 @@
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
         target.textContent = text;
+        if (target === action_status && typeof trackStatus === "function") trackStatus(isError);
         target.classList.toggle("error", Boolean(isError));
         target.setAttribute("role", isError ? "alert" : "status");   // an error interrupts the reader, a plain result does not
+      }
+
+      // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.
+      const STATUS_RESULT_MS = 6000;
+      let statusTimer = null;
+      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout) {
+        action_bar.classList.add("show");
+        action_bar.classList.toggle("error", Boolean(isError));
+        clearT(statusTimer);
+        statusTimer = isError ? null : setT(clearStatus, STATUS_RESULT_MS);
+      }
+
+      function clearStatus() {
+        clearTimeout(statusTimer);
+        statusTimer = null;
+        action_status.textContent = "";
+        action_status.classList.remove("error");
+        action_bar.classList.remove("show", "error");
       }
 
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
@@ -1478,6 +1506,7 @@
             list_mid_refuels.value = idText;
             t_mid.value = idText;
             guideMirroredPlan = guideCtx.planId;
+            if (typeof clearStatus === "function") clearStatus();   // an answer about another month does not stay on top
             if (typeof generate_msg !== "undefined") generate_msg.textContent = "";   // the result of another month does not stay under this button
           }
           syncGenerateOptionsFromPlan();
