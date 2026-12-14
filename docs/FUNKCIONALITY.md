@@ -61,7 +61,7 @@ Tento dokument popisuje hlavné moduly aplikácie `kniha-jazd-mvp`, rozdiely med
 - konfigurovateľné stĺpce v zozname jázd
 - viditeľné potvrdenie uloženia po vytvorení záznamu
 - ručné jazdy s rozsahom dátumov
-- rýchle zadanie služobnej cesty: štart z adresy základne plánu, vzdialenosť z číselníka zákazníkov s uvedeným zdrojom, voľba `Cesta tam a späť`, tlačidlo `Odhadnúť vzdialenosť` pre cieľ mimo katalógu, upozornenie na rovnaký deň a zákazníka, ochrana proti dvojitému uloženiu
+- rýchle zadanie služobnej cesty: štart z adresy základne plánu, vzdialenosť z číselníka zákazníkov s uvedeným zdrojom, voľba `Cesta tam a späť`, tlačidlo `Odhadnúť vzdialenosť` pre cieľ mimo číselníka zákazníkov, upozornenie na rovnaký deň a zákazníka, ochrana proti dvojitému uloženiu
 - informatívny odhad paliva pri ručných jazdách (stĺpec `Odhad paliva`, `GET /trips?fuel_estimate=true`, odpoveď ostáva zoznam a každý riadok má navyše kľúč `fuel_estimate`): len odhad, nikam sa neukladá a nie je v exportoch ani zálohe
 - import zákazníkov z CSV s mapovaním stĺpcov a dôvodmi chýb
 - odhad vzdialenosti zákazníka podľa adresy základne a adresy zákazníka

@@ -2043,7 +2043,7 @@
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
         settings_release_info.textContent = `Verzia ${metaCache.version} | Kontakt: ${contacts}`;
-        footer_brand.innerHTML = `made by <strong>meotar</strong> | release ${metaCache.version} | ${contacts}`;
+        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${metaCache.version} | ${contacts}`;
       }
 
       async function loadMeta() {
