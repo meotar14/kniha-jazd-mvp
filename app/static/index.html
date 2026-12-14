@@ -1283,7 +1283,7 @@
       async function createHoliday() {
         try {
           const holidayDate = holiday_date.value;
-          if (!holidayDate) { show("Zadaj dátum vo formáte dd.mm.rrrr."); return; }
+          if (!holidayDate) { show("Vyber dátum."); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
           await loadHolidays();
         } catch (e) { show(e.message); }
@@ -1321,7 +1321,7 @@
           const planId = Number(t_mid.value || x_mid.value || 0);
           const tripDate = t_date.value;
           const tripEndDate = t_date_to.value || null;
-          if (!tripDate) { show("Zadaj dátum jazdy vo formáte dd.mm.rrrr."); return; }
+          if (!tripDate) { show("Vyber dátum jazdy."); return; }
           const customerId = t_customer.value ? Number(t_customer.value) : null;
           const result = await callApi("/trips", "POST", {
             month_plan_id: planId,
@@ -1344,7 +1344,7 @@
           const odometer = r_odo.value ? Number(r_odo.value) : null;
           const vehicleId = Number(r_vehicle.value || 0);
           const refuelDate = r_date.value;
-          if (!refuelDate) { show("Zadaj dátum tankovania vo formáte dd.mm.rrrr."); return; }
+          if (!refuelDate) { show("Vyber dátum tankovania."); return; }
           const result = await callApi("/refuels", "POST", {
             vehicle_id: vehicleId,
             refuel_date: refuelDate,
