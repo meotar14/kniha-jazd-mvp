@@ -71,3 +71,106 @@ def test_generate_with_private_km(client, seed):
     assert abs(sum(t["distance_km"] for t in service) - 540.0) <= 0.2
     # One private row per service row (this is why private km roughly doubles the xlsx row count).
     assert len(private) == len(service)
+
+
+class _BoundedRandom(__import__("random").Random):
+    """Fails fast instead of looping forever: the old generator spins on rng.choice when a trip adds 0 km."""
+
+    calls = 0
+
+    def choice(self, seq):
+        type(self).calls += 1
+        if type(self).calls > 5000:
+            raise RuntimeError("generator loop did not terminate (more than 5000 picks)")
+        return super().choice(seq)
+
+
+def _tiny_customer(db, name="Customer Tiny", km=0.02):
+    c = models.Customer(name=name, address=f"{name} Street 1, Testville", distance_from_base_km=km)
+    db.add(c)
+    db.commit()
+    return c.id
+
+
+def test_b4_customer_with_zero_km_roundtrip_is_not_eligible_and_generation_ends(client, seed, db, monkeypatch):
+    """B4: 0.02 km one way rounds to a 0.0 km round trip; as the only eligible customer it used to loop forever."""
+    from app import generator
+
+    for cid in seed["customer_ids"]:
+        db.get(models.Customer, cid).active_for_generation = False
+    tiny = _tiny_customer(db)
+    _BoundedRandom.calls = 0
+    monkeypatch.setattr(generator, "Random", _BoundedRandom)
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    assert r.json()["generated_trips"] == 0
+    assert db.query(models.Trip).filter(models.Trip.customer_id == tiny).count() == 0
+
+
+def test_b4_zero_km_customer_among_normal_ones_never_gets_a_zero_km_trip(client, seed, db, monkeypatch):
+    from app import generator
+
+    tiny = _tiny_customer(db)
+    _BoundedRandom.calls = 0
+    monkeypatch.setattr(generator, "Random", _BoundedRandom)
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    trips = db.query(models.Trip).filter(models.Trip.month_plan_id == seed["plan_id"]).all()
+    assert trips and all(t.distance_km > 0 for t in trips)
+    assert all(t.customer_id != tiny for t in trips)
+
+
+def test_generate_warns_when_month_total_is_over_the_target_and_changes_nothing(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 70, km=10.0)  # 700 km, target 600
+    before = _trips(client, seed["plan_id"])
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["generated_trips"] == 0
+    assert body["warning"] and "700" in body["warning"] and "600" in body["warning"] and "viac" in body["warning"]
+    assert "zmaz" not in body["warning"].lower() and "znova" not in body["warning"].lower()  # no delete-and-regenerate advice
+    assert _trips(client, seed["plan_id"]) == before
+
+
+def test_generate_warns_when_month_total_stays_under_the_target(client, seed, db):
+    from helpers import add_manual_trips
+
+    for cid in seed["customer_ids"]:
+        db.get(models.Customer, cid).active_for_generation = False
+    db.commit()
+    add_manual_trips(client, seed["plan_id"], 5, km=10.0)  # 50 km, nothing can be generated
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    body = r.json()
+    assert body["generated_trips"] == 0
+    assert body["warning"] and "50" in body["warning"] and "600" in body["warning"] and "menej" in body["warning"]
+
+
+def test_generate_without_km_difference_has_no_km_warning(client, seed):
+    # the seed has no refuels, so the existing fuel warning may be present; the km warning must not be
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" not in warning
+
+
+def test_generate_keeps_the_fuel_warning_next_to_the_km_warning(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 70, km=10.0)
+    client.post("/refuels", json={"month_plan_id": seed["plan_id"], "refuel_date": "2026-03-10", "liters": 500.0})
+    w = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"]
+    assert "spotrebou" in w and "viac" in w
+
+
+def test_cr1_b2_a_difference_of_0_2_km_does_not_warn_but_1_0_km_does(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 60, km=10.0)  # exactly the 600 km plan
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-03", "start_address": "Test Start", "end_address": "Test End", "distance_km": 0.2})
+    assert r.status_code == 200, r.text
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" not in warning  # 600.2 vs 600: inside the generator's own tolerance
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-04", "start_address": "Test Start", "end_address": "Test End", "distance_km": 0.8})
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" in warning and "viac o 1 km" in warning, warning

@@ -1,6 +1,9 @@
 import csv
 from copy import copy
 import json
+import re
+import threading
+import time
 from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -165,13 +168,13 @@ def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 @app.post("/settings/logo")
-async def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(status_code=400, detail="unsupported logo format")
 
-    content = await file.read()
+    content = file.file.read()
     if not content:
         raise HTTPException(status_code=400, detail="empty logo file")
 
@@ -401,26 +404,38 @@ def _build_backup_payload(db: Session, sections: list[str]) -> dict:
     return payload
 
 
+def _apply_settings(row: models.AppSettings, s: dict) -> None:
+    """Assign only the keys the file's settings object has: a partial object never blanks the other fields."""
+    if "company_name" in s:
+        row.company_name = (s.get("company_name") or "").strip()
+    if "company_ico" in s:
+        row.company_ico = (s.get("company_ico") or "").strip()
+    if "company_logo_url" in s:
+        row.company_logo_url = s.get("company_logo_url")
+    if "company_base_address" in s:
+        row.company_base_address = s.get("company_base_address")
+
+
 def _full_restore_backup(db: Session, payload: dict) -> dict:
-    db.query(models.Holiday).delete()
+    new_settings = payload.get("settings")
+    replace_settings = isinstance(new_settings, dict) and bool(new_settings)  # null or {} keeps the stored settings
+    replace_holidays = "holidays" in payload  # older backups lack it: keep the stored holidays then
+
+    if replace_holidays:
+        db.query(models.Holiday).delete()
     db.query(models.Refuel).delete()
     db.query(models.Trip).delete()
     db.query(models.MonthPlan).delete()
     db.query(models.Customer).delete()
+    db.query(models.Vehicle).delete()  # before drivers: vehicles.default_driver_id points at drivers
     db.query(models.Driver).delete()
-    db.query(models.Vehicle).delete()
-    db.query(models.AppSettings).delete()
 
-    s = payload.get("settings") or {}
-    db.add(
-        models.AppSettings(
-            id=1,
-            company_name=(s.get("company_name") or "").strip(),
-            company_ico=(s.get("company_ico") or "").strip(),
-            company_logo_url=s.get("company_logo_url"),
-            company_base_address=s.get("company_base_address"),
-        )
-    )
+    if replace_settings:
+        row = db.query(models.AppSettings).filter(models.AppSettings.id == 1).first()
+        if row is None:  # no commit here: the restore is one transaction
+            row = models.AppSettings(id=1, company_name="", company_ico="", company_logo_url=None, company_base_address=None)
+            db.add(row)
+        _apply_settings(row, new_settings)
 
     for d in payload.get("drivers", []):
         db.add(models.Driver(id=int(d["id"]), full_name=d["full_name"], license_number=d["license_number"]))
@@ -506,8 +521,13 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
         "month_plans": len(payload.get("month_plans", [])),
         "trips": len(payload.get("trips", [])),
         "refuels": len(payload.get("refuels", [])),
-        "holidays": len(payload.get("holidays", [])),
+        "holidays": len(payload.get("holidays", [])) if replace_holidays else 0,
     }
+
+
+def _trip_identity(plan_id: int, trip: dict, trip_date, trip_end_date) -> tuple:
+    """The fields merge mode uses to recognise 'the same trip', from a backup dict."""
+    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), trip.get("note"))
 
 
 def _merge_backup_sections(db: Session, payload: dict, sections: list[str], replace_existing: bool) -> dict:
@@ -522,15 +542,13 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
     # absent sections would then fall into the identity-map branches and the replace-mode deletes below
     # would act on raw ids that belong to another database.
     present = {name for name in sections if name in payload}
+    if not (isinstance(payload.get("settings"), dict) and payload["settings"]):
+        present.discard("settings")  # null or {} would blank the stored settings: treated as absent
     skipped_dependents = {"customers": 0, "month_plans": 0, "trips": 0, "refuels": 0}
 
     if "settings" in sections and "settings" in present:
-        s = payload.get("settings") or {}
-        row = ensure_settings_row(db)
-        row.company_name = (s.get("company_name") or "").strip()
-        row.company_ico = (s.get("company_ico") or "").strip()
-        row.company_logo_url = s.get("company_logo_url")
-        row.company_base_address = s.get("company_base_address")
+        s = payload["settings"]
+        _apply_settings(ensure_settings_row(db), s)
 
     if "drivers" in sections:
         existing_by_license = {d.license_number: d for d in db.query(models.Driver).all()}
@@ -656,10 +674,19 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         if imported_plan_ids:
             db.query(models.Refuel).filter(models.Refuel.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
+    stored_customer_links: dict[tuple, list] = {}  # replace mode: customer links of the trips about to be deleted
     if "trips" in sections and replace_existing:
         imported_plan_ids = [month_plan_id_map.get(int(t["month_plan_id"])) for t in payload.get("trips", [])]
         imported_plan_ids = [plan_id for plan_id in imported_plan_ids if plan_id]
         if imported_plan_ids:
+            stored = (  # plain column rows, not entities: the bulk delete below does not synchronise the session
+                db.query(models.Trip.month_plan_id, models.Trip.trip_date, models.Trip.trip_end_date, models.Trip.distance_km, models.Trip.generated, models.Trip.is_private, models.Trip.note, models.Trip.customer_id)
+                .filter(models.Trip.month_plan_id.in_(imported_plan_ids))
+                .order_by(models.Trip.id.asc())
+                .all()
+            )
+            for old in stored:
+                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), old[6]), []).append(old[7])
             db.query(models.Trip).filter(models.Trip.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
     imported_trips = 0
@@ -684,6 +711,13 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
             )
             row = None if replace_existing else query.first()
             if not row:
+                if replace_existing:
+                    # every incoming trip consumes one stored counterpart of its identity, so the queue stays aligned;
+                    # the stored link is used only when the file's customer cannot be mapped (same rule as merge mode)
+                    links = stored_customer_links.get(_trip_identity(plan_id, t, trip_date, trip_end_date))
+                    stored_link = links.pop(0) if links else None
+                    if customer_unmapped:
+                        customer_id = stored_link
                 row = models.Trip(
                     month_plan_id=plan_id,
                     trip_date=trip_date,
@@ -742,8 +776,8 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
         "mode": "replace_selected" if replace_existing else "merge",
         "vehicles": len(payload.get("vehicles", [])) if "vehicles" in sections else 0,
         "drivers": len(payload.get("drivers", [])) if "drivers" in sections else 0,
-        "customers": len(payload.get("customers", [])) if "customers" in sections else 0,
-        "month_plans": len(payload.get("month_plans", [])) if "month_plans" in sections else 0,
+        "customers": len(payload.get("customers", [])) - skipped_dependents["customers"] if "customers" in sections else 0,
+        "month_plans": len(payload.get("month_plans", [])) - skipped_dependents["month_plans"] if "month_plans" in sections else 0,
         "trips": imported_trips,
         "refuels": imported_refuels,
         "holidays": len(payload.get("holidays", [])) if "holidays" in sections else 0,
@@ -765,6 +799,7 @@ def export_backup_json(sections: list[str] = Query(default=[]), db: Session = De
     )
 
 
+# The handler stays async; item 4 (blocking handlers) did not change that.
 @app.post("/backup/import")
 async def import_backup_json(
     file: UploadFile = File(...),
@@ -810,40 +845,82 @@ async def import_backup_json(
     }
 
 
+GEOCODE_CACHE_MAX_ENTRIES = 256
+GEOCODE_PAUSE_SECONDS = 1.0  # the public geocoding service allows about one request per second
+_GEOCODE_CACHE: dict[str, tuple[float, float]] = {}
+_GEOCODE_LOCK = threading.Lock()
+
+
+def _geocode_pause() -> None:
+    """Pause between two geocode calls. Module-level so tests replace it. It sleeps a worker thread only:
+    distance_estimate is a plain def and runs in the threadpool, never on the event loop."""
+    time.sleep(GEOCODE_PAUSE_SECONDS)
+
+
+def _geocode_key(address: str) -> str:
+    return " ".join((address or "").split()).casefold()
+
+
+def _http_get_json(url: str, params: dict, what: str):
+    """GET JSON from an external service; failures become an HTTP status with a Slovak message."""
+    try:
+        with httpx.Client(timeout=15) as client:
+            response = client.get(url, params=params, headers={"User-Agent": "kniha-jazd-mvp/0.2.0"})
+            response.raise_for_status()
+            return response.json()
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail=f"Služba na vyhľadanie {what} neodpovedala včas, skúste to neskôr") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} vrátila chybu {exc.response.status_code}") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} nie je dostupná") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Služba na vyhľadanie {what} vrátila neplatnú odpoveď") from exc
+
+
 def geocode_address(address: str) -> tuple[float, float]:
-    with httpx.Client(timeout=15) as client:
-        response = client.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={"q": address, "format": "json", "limit": 1},
-            headers={"User-Agent": "kniha-jazd-mvp/0.2.0"},
-        )
-        response.raise_for_status()
-        data = response.json()
-        if not data:
-            raise HTTPException(status_code=404, detail=f"address not found: {address}")
-        return float(data[0]["lat"]), float(data[0]["lon"])
+    key = _geocode_key(address)
+    with _GEOCODE_LOCK:
+        cached = _GEOCODE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    data = _http_get_json("https://nominatim.openstreetmap.org/search", {"q": address, "format": "json", "limit": 1}, "adresy")
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Adresa sa nenašla: {address}")
+    try:
+        result = (float(data[0]["lat"]), float(data[0]["lon"]))
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Služba na vyhľadanie adresy vrátila neplatnú odpoveď") from exc
+    with _GEOCODE_LOCK:
+        while len(_GEOCODE_CACHE) >= GEOCODE_CACHE_MAX_ENTRIES:
+            _GEOCODE_CACHE.pop(next(iter(_GEOCODE_CACHE)))  # oldest first
+        _GEOCODE_CACHE[key] = result
+    return result
 
 
 @app.get("/distance-estimate")
 def distance_estimate(base_address: str, destination_address: str) -> dict:
+    needs_pause = _geocode_key(base_address) not in _GEOCODE_CACHE and _geocode_key(destination_address) not in _GEOCODE_CACHE
     start_lat, start_lon = geocode_address(base_address)
+    if needs_pause:
+        _geocode_pause()
     end_lat, end_lon = geocode_address(destination_address)
-    with httpx.Client(timeout=15) as client:
-        route_response = client.get(
-            f"https://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}",
-            params={"overview": "false"},
-            headers={"User-Agent": "kniha-jazd-mvp/0.2.0"},
-        )
-        route_response.raise_for_status()
-        route_data = route_response.json()
-        routes = route_data.get("routes") or []
-        if not routes:
-            raise HTTPException(status_code=404, detail="route not found")
+    route_data = _http_get_json(
+        f"https://router.project-osrm.org/route/v1/driving/{start_lon},{start_lat};{end_lon},{end_lat}",
+        {"overview": "false"},
+        "trasy",
+    )
+    routes = route_data.get("routes") if isinstance(route_data, dict) else None
+    if not routes:
+        raise HTTPException(status_code=404, detail="Trasa sa nenašla")
+    try:
         one_way_km = routes[0]["distance"] / 1000.0
-        return {
-            "one_way_km": round(one_way_km, 1),
-            "roundtrip_km": round(one_way_km * 2, 1),
-        }
+    except (KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=502, detail="Služba na vyhľadanie trasy vrátila neplatnú odpoveď") from exc
+    return {
+        "one_way_km": round(one_way_km, 1),
+        "roundtrip_km": round(one_way_km * 2, 1),
+    }
 
 
 def serialize_vehicle(vehicle: models.Vehicle) -> dict:
@@ -1110,6 +1187,25 @@ def render_trip_export_xlsx(rows: list[dict]) -> bytes:
     return stream.getvalue()
 
 
+def _retitle_month_sheets(workbook, year: int) -> None:
+    """Rename every month tab (MM_YYYY) of an exported workbook to MM_<year>, keeping the template order. A tab whose
+    new name is already taken is left as it is: a sheet is never overwritten or dropped. The template has no defined
+    names, print areas, hyperlinks or formulas that refer to a sheet by title, so nothing else needs updating."""
+    for sheet in list(workbook.worksheets):
+        match = re.fullmatch(r"(\d{2})_(\d{4})", sheet.title)
+        if not match or int(match.group(2)) == year:
+            continue
+        new_title = f"{match.group(1)}_{year}"
+        if new_title not in workbook.sheetnames:
+            sheet.title = new_title
+
+
+def _load_template_workbook(year: int):
+    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
+    _retitle_month_sheets(workbook, year)
+    return workbook
+
+
 def _resolve_template_sheet(workbook, month: int, year: int):
     preferred_sheet = f"{month:02d}_{year}"
     fallback_sheet = f"{month:02d}_2026"
@@ -1153,6 +1249,12 @@ def _fill_template_month_sheet(
         for rng in summary_merges:
             rng.shift(row_shift=extra_rows)
             sheet.merged_cells.add(rng)
+        # Row heights are not moved by insert_rows either: shift the heights of the summary block with it.
+        moved_heights = {r: dim.height for r, dim in list(sheet.row_dimensions.items()) if r >= summary_base_row}
+        for r in moved_heights:
+            sheet.row_dimensions[r].height = None
+        for r, height in moved_heights.items():
+            sheet.row_dimensions[r + extra_rows].height = height
         for i in range(extra_rows):
             src_row = data_start_row + base_capacity - 1
             dst_row = src_row + 1 + i
@@ -1203,23 +1305,6 @@ def _fill_template_month_sheet(
     target_title = f"{month_plan.month:02d}_{month_plan.year}"
     if sheet.title != target_title and target_title not in sheet.parent.sheetnames:
         sheet.title = target_title
-
-
-def render_template_trip_export_xlsx(
-    month_plan: models.MonthPlan,
-    trips: list[models.Trip],
-    company_name: str | None,
-) -> bytes:
-    if not TRIPS_TEMPLATE_XLSX.exists():
-        raise HTTPException(status_code=500, detail="xlsx template not found on server")
-
-    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
-    sheet = _resolve_template_sheet(workbook, month_plan.month, month_plan.year)
-    _fill_template_month_sheet(sheet, month_plan, trips, company_name)
-
-    stream = BytesIO()
-    workbook.save(stream)
-    return stream.getvalue()
 
 
 def build_export_rows_for_month_plan(month_plan: models.MonthPlan, trips: list[models.Trip]) -> list[dict]:
@@ -1303,16 +1388,44 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
+def _plate_taken(db: Session, plate_number: str) -> bool:
+    return db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number).first() is not None
+
+
+def _licence_taken(db: Session, license_number: str) -> bool:
+    return db.query(models.Driver.id).filter(models.Driver.license_number == license_number).first() is not None
+
+
+def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
+    return (
+        db.query(models.MonthPlan.id)
+        .filter(models.MonthPlan.vehicle_id == vehicle_id, models.MonthPlan.year == year, models.MonthPlan.month == month)
+        .first()
+        is not None
+    )
+
+
 @app.post("/vehicles")
 def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)) -> dict:
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="default driver not found")
+    duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
+    if _plate_taken(db, payload.plate_number):
+        raise duplicate
     vehicle = models.Vehicle(**payload.model_dump())
     db.add(vehicle)
-    db.commit()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
+    try:
+        ensure_vehicle_customer_catalog(db, vehicle)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Vozidlo sa nepodarilo uložiť, koliduje s existujúcimi údajmi") from exc
     db.refresh(vehicle)
-    ensure_vehicle_customer_catalog(db, vehicle)
-    db.commit()
     return {"id": vehicle.id, "plate_number": vehicle.plate_number}
 
 
@@ -1336,24 +1449,52 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
     return serialize_vehicle(vehicle)
 
 
+def _vehicle_delete_blocker(db: Session, vehicle_id: int) -> str | None:
+    """Why a vehicle cannot be deleted, or None. The schema refers to a vehicle from month_plans.vehicle_id and
+    customers.vehicle_id (its own catalog, deleted with it); those catalog customers may in turn be used by trips."""
+    if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
+        return "used in month plans"
+    catalog_ids = db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle_id)
+    if db.query(models.Trip).filter(models.Trip.customer_id.in_(catalog_ids)).first():
+        return "customers used in trips"
+    return None
+
+
+def _delete_vehicle_rows(db: Session, vehicle: models.Vehicle) -> None:
+    catalog_ids = [row[0] for row in db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle.id).all()]
+    if catalog_ids:
+        _detach_customer_copies(db, catalog_ids)
+        db.query(models.Customer).filter(models.Customer.id.in_(catalog_ids)).delete(synchronize_session=False)
+    db.delete(vehicle)
+
+
 @app.delete("/vehicles/{vehicle_id}")
 def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
         raise HTTPException(status_code=404, detail="vehicle not found")
-    if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
+    blocker = _vehicle_delete_blocker(db, vehicle_id)
+    if blocker == "used in month plans":
         raise HTTPException(status_code=409, detail="vehicle is used in month plans")
-    db.query(models.Customer).filter(models.Customer.vehicle_id == vehicle_id).delete(synchronize_session=False)
-    db.delete(vehicle)
+    if blocker:
+        raise HTTPException(status_code=409, detail="vehicle's customers are used in trips")
+    _delete_vehicle_rows(db, vehicle)
     db.commit()
     return {"deleted": True, "id": vehicle_id}
 
 
 @app.post("/drivers")
 def create_driver(payload: schemas.DriverCreate, db: Session = Depends(get_db)) -> dict:
+    duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
+    if _licence_taken(db, payload.license_number):
+        raise duplicate
     driver = models.Driver(**payload.model_dump())
     db.add(driver)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
     db.refresh(driver)
     return {"id": driver.id, "full_name": driver.full_name}
 
@@ -1485,7 +1626,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 @app.post("/customers/import-csv")
-async def import_customers_csv(
+def import_customers_csv(
     file: UploadFile = File(...),
     name_column: str | None = Form(default=None),
     address_column: str | None = Form(default=None),
@@ -1495,7 +1636,7 @@ async def import_customers_csv(
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="only .csv files are supported")
 
-    content = (await file.read()).decode("utf-8-sig")
+    content = file.file.read().decode("utf-8-sig")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
     delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
@@ -1585,9 +1726,16 @@ def create_month_plan(payload: schemas.MonthPlanCreate, db: Session = Depends(ge
     if end_odometer_km < start_odometer_km:
         raise HTTPException(status_code=400, detail="end_odometer_km must be >= start_odometer_km")
 
+    duplicate = HTTPException(status_code=409, detail=f"Plán pre vozidlo na {payload.month}/{payload.year} už existuje")
+    if _period_taken(db, payload.vehicle_id, payload.year, payload.month):
+        raise duplicate
     month_plan = models.MonthPlan(**(payload.model_dump() | {"start_odometer_km": start_odometer_km, "end_odometer_km": end_odometer_km}))
     db.add(month_plan)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
     db.refresh(month_plan)
     return {"id": month_plan.id, "year": month_plan.year, "month": month_plan.month}
 
@@ -1892,17 +2040,20 @@ def delete_trip(trip_id: int, db: Session = Depends(get_db)) -> dict:
 @app.post("/vehicles/bulk-delete")
 def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         vehicle = db.get(models.Vehicle, entity_id)
         if not vehicle:
             continue
-        if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == entity_id).first():
+        blocker = _vehicle_delete_blocker(db, entity_id)
+        if blocker:
+            skipped.append({"id": entity_id, "reason": blocker})
             continue
-        db.query(models.Customer).filter(models.Customer.vehicle_id == entity_id).delete(synchronize_session=False)
-        db.delete(vehicle)
+        _delete_vehicle_rows(db, vehicle)
+        db.flush()
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/drivers/bulk-delete")
@@ -2017,6 +2168,14 @@ def generate_month_trips(
             "Skontroluj manualne jazdy alebo spotrebu vozidla."
         )
 
+    km_difference = round(total_km - target_km, 1)
+    if abs(km_difference) >= 1.0:  # the generator itself tolerates 0.2 km
+        km_warning = (
+            f"Spolu km za mesiac: {total_km:g}, plan na mesiac: {target_km:g} km "
+            f"({'viac' if km_difference > 0 else 'menej'} o {abs(km_difference):g} km)."
+        )
+        warning = f"{warning} {km_warning}" if warning else km_warning
+
     return schemas.GenerateResponse(
         generated_trips=generated_trips,
         generated_km=generated_km,
@@ -2113,7 +2272,7 @@ def export_trips_xlsx(
         raise HTTPException(status_code=404, detail="month plan not found")
 
     settings_row = ensure_settings_row(db)
-    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
+    workbook = _load_template_workbook(target_month_plan.year)
     year_plans = (
         db.query(models.MonthPlan)
         .options(joinedload(models.MonthPlan.vehicle), joinedload(models.MonthPlan.driver))
@@ -2278,7 +2437,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
     year_plan_ids = [p.id for p in year_plans]
 
     settings_row = ensure_settings_row(db)
-    wb = load_workbook(TRIPS_TEMPLATE_XLSX)
+    wb = _load_template_workbook(target_month_plan.year)
     for plan in year_plans:
         trips = (
             db.query(models.Trip)

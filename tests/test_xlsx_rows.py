@@ -109,3 +109,27 @@ def test_35_rows_summary_ranges_moved_by_exactly_one_row_literal(client, seed, d
     assert not ({"B42:C42", "D42:I42", "J44:K44"} & merged)
     header = {"A1:K1", "A2:C2", "D2:G2", "H2:I2", "J2:K2", "A3:B3", "E3:G3", "H3:I3", "J3:K3", "A4:B4", "E4:G4", "H4:I4", "J4:K4", "A5:A6", "B5:B6", "C5:D5", "E5:F5", "G5:I5", "J5:J6", "K5:K6"}
     assert merged == header | {"B43:C43", "D43:I43", "B44:C44", "D44:I44", "B45:C45", "D45:I45", "J45:K45"}
+
+
+def _height(ws, row):
+    dim = ws.row_dimensions.get(row)
+    return dim.height if dim is not None else None
+
+
+@pytest.mark.parametrize("count", [34, 35, 36, 45, 68])
+def test_item13_row_heights_move_with_the_summary_block(client, seed, db, count):
+    """openpyxl's insert_rows moves cells but not row heights: the 16 pt rows of the summary block must follow the
+    block, the inserted rows get the height of the last trip row, and no stale height stays behind."""
+    _make_trips(db, seed, count, False)
+    ws = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))["03_2026"]
+    template = load_workbook(TRIPS_TEMPLATE_XLSX)["03_2026"]
+    extra = max(0, count - BASE_CAPACITY)
+    last = template.max_row + extra + 2
+    for row in range(1, last + 1):
+        if row < SUMMARY_ROW:
+            expected = _height(template, row)
+        elif row < SUMMARY_ROW + extra:
+            expected = _height(template, SUMMARY_ROW - 1)  # inserted rows copy the last trip row
+        else:
+            expected = _height(template, row - extra)
+        assert _height(ws, row) == expected, f"row {row}: {_height(ws, row)} != {expected} (count {count})"

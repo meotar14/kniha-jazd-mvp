@@ -39,6 +39,7 @@ def generate_missing_trips(db: Session, month_plan: models.MonthPlan) -> tuple[i
         for c in customers
         if c.active_for_generation
         and c.distance_from_base_km > 0
+        and round(c.distance_from_base_km * 2, 1) > 0  # a round trip that rounds to 0 km would never advance the loops
         and (c.address or "").strip().casefold() != base_normalized
     ]
     customer_lookup = {c.id: c for c in eligible_customers}

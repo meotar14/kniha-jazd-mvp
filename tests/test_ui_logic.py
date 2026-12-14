@@ -42,7 +42,7 @@ def test_f03_bulk_delete_sends_only_rows_still_visible_after_filter_change():
         """,
     )
     assert out["posts"] == [{"path": "/trips/bulk-delete", "method": "POST", "body": {"ids": [3]}}], out
-    assert out["confirms"] == ["Zmazať 1 vybraných jázd?"], out
+    assert out["confirms"] == ["Zmazať vybrané jazdy (počet: 1)?"], out
 
 
 def test_f03_stale_selection_without_reload_is_still_limited_to_visible_rows():
@@ -58,7 +58,7 @@ def test_f03_stale_selection_without_reload_is_still_limited_to_visible_rows():
         """,
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[3]], out
-    assert out["confirms"] == ["Zmazať 1 vybraných jázd? (1 vybraných jázd mimo aktuálneho zoznamu sa nezmaže.)"], out
+    assert out["confirms"] == ["Zmazať vybrané jazdy (počet: 1)? (Mimo aktuálneho zoznamu sa nezmaže: 1.)"], out
 
 
 def test_f03_all_selected_rows_visible_are_all_deleted_and_nothing_hidden_means_no_extra_text():
@@ -74,7 +74,7 @@ def test_f03_all_selected_rows_visible_are_all_deleted_and_nothing_hidden_means_
         """,
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[1, 2]], out
-    assert out["confirms"] == ["Zmazať 2 vybraných jázd?"], out
+    assert out["confirms"] == ["Zmazať vybrané jazdy (počet: 2)?"], out
     assert out["left"] == [], out
 
 
