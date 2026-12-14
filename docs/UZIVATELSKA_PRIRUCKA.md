@@ -208,6 +208,8 @@ Pri zákazníkoch môžeš tiež:
 
 Každý záznam je možné upraviť tlačidlom `Upraviť`. V zozname na `Mesiaci` nemajú riadky tlačidlá: klikni na riadok (alebo naň prejdi klávesnicou a stlač Enter), otvorí sa okno úpravy a v ňom je aj tlačidlo `Zmazať` s potvrdením.
 
+Výsledok akcie sa zobrazí v pruhu pod horným panelom. Obyčajný výsledok zmizne po približne 6 sekundách alebo pri zmene záložky či výberu vozidla a mesiaca. Chyba zostane, kým ju nezavrieš tlačidlom `×` alebo ju nenahradí iná správa.
+
 Po vytvorení nového záznamu aplikácia zobrazí aj viditeľné potvrdenie uloženia, aby nevznikali duplicitné kliknutia.
 
 Editácia sa otvára ako plný formulár, kde vidíš všetky polia naraz. To platí pre:
