@@ -1275,23 +1275,6 @@ def _fill_template_month_sheet(
         sheet.title = target_title
 
 
-def render_template_trip_export_xlsx(
-    month_plan: models.MonthPlan,
-    trips: list[models.Trip],
-    company_name: str | None,
-) -> bytes:
-    if not TRIPS_TEMPLATE_XLSX.exists():
-        raise HTTPException(status_code=500, detail="xlsx template not found on server")
-
-    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
-    sheet = _resolve_template_sheet(workbook, month_plan.month, month_plan.year)
-    _fill_template_month_sheet(sheet, month_plan, trips, company_name)
-
-    stream = BytesIO()
-    workbook.save(stream)
-    return stream.getvalue()
-
-
 def build_export_rows_for_month_plan(month_plan: models.MonthPlan, trips: list[models.Trip]) -> list[dict]:
     rows: list[dict] = []
     for trip_row in build_trip_odometer_rows(month_plan, trips):
