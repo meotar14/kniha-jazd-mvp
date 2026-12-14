@@ -165,7 +165,7 @@
         <div class="grid">
           <div class="card">
             <h2>Ručná jazda</h2>
-            <label>Mesačný plán</label><select id="t_mid" onchange="syncSelectors()"></select>
+            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
             <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
             <div class="row">
               <div><label>Dátum</label><input id="t_date" type="date" /></div>
@@ -1082,6 +1082,40 @@
         delete t_dist.dataset.auto;
       }
 
+      // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
+      const tripFormAuto = { start: "" };
+
+      // True when the field holds something the page did not put there: not empty and different from the last automatic value.
+      // One rule for the start address and for the km field (numbers compare as numbers).
+      function holdsUserValue(current, lastAuto) {
+        const c = String(current ?? "").trim();
+        if (c === "") return false;
+        if (lastAuto === null || lastAuto === undefined || lastAuto === "") return true;
+        const a = String(lastAuto).trim();
+        if (c === a) return false;
+        return !(Number.isFinite(Number(c)) && Number.isFinite(Number(a)) && Number(c) === Number(a));
+      }
+
+      function selectedTripPlan() {
+        return plansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0)) || null;
+      }
+
+      // The start address comes from the selected plan's base address (already in the cache, no fetch).
+      // A start address the user typed (differs from the last prefill) is not overwritten.
+      function applyTripStartPrefill() {
+        const plan = selectedTripPlan();
+        const base = plan && plan.base_address ? plan.base_address : "";
+        if (!base) return;
+        if (holdsUserValue(t_start.value, tripFormAuto.start)) return;
+        t_start.value = base;
+        tripFormAuto.start = base;
+      }
+
+      function onTripPlanChange() {
+        syncSelectors();
+        applyTripStartPrefill();
+      }
+
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
         if (!customer) {
@@ -1315,6 +1349,7 @@
           t_mid.value = String(result.id);
           list_mid_refuels.value = String(result.id);
           syncGenerateOptionsFromPlan();
+          applyTripStartPrefill();
         } catch (e) { show(e.message); }
       }
 
