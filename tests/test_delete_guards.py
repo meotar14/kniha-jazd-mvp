@@ -29,7 +29,7 @@ def test_bulk_delete_drivers_skips_default_driver_of_a_vehicle(client, seed, db)
     body = r.json()
     assert body["deleted"] == 1, body
     skipped = {s["id"]: s["reason"] for s in body["skipped"]}
-    assert skipped == {default_id: "default driver of a vehicle", seed["driver_id"]: "used in month plans"}, body
+    assert skipped == {default_id: "je hlavným vodičom vozidla", seed["driver_id"]: "používa sa v mesačných plánoch"}, body
 
     db.expire_all()
     assert db.get(models.Driver, default_id) is not None
@@ -71,7 +71,7 @@ def test_bulk_delete_customers_detaches_copies_and_reports_skipped(client, seed,
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["deleted"] == 1, body
-    assert body["skipped"] == [{"id": used_id, "reason": "used in trips"}], body
+    assert body["skipped"] == [{"id": used_id, "reason": "používa sa v jazdách"}], body
     db.expire_all()
     assert db.get(models.Customer, seed["customer_ids"][0]) is None
     assert db.get(models.Customer, used_id) is not None
@@ -120,7 +120,7 @@ def test_bulk_delete_vehicles_detaches_copies_and_reports_skipped(client, seed, 
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["deleted"] == 1, body
-    assert body["skipped"] == [{"id": seed["vehicle_id"], "reason": "used in month plans"}], body
+    assert body["skipped"] == [{"id": seed["vehicle_id"], "reason": "používa sa v mesačných plánoch"}], body
     db.expire_all()
     assert db.get(models.Vehicle, vehicle_id) is None and db.get(models.Vehicle, seed["vehicle_id"]) is not None
     y = db.get(models.Customer, y_id)
@@ -147,6 +147,6 @@ def test_bulk_delete_vehicles_skips_a_vehicle_whose_catalog_customer_is_used_in_
     _trip_on_catalog_customer(client, seed, x_id)
     r = client.post("/vehicles/bulk-delete", json={"ids": [vehicle_id]})
     assert r.status_code == 200, r.text
-    assert r.json() == {"deleted": 0, "skipped": [{"id": vehicle_id, "reason": "customers used in trips"}]}
+    assert r.json() == {"deleted": 0, "skipped": [{"id": vehicle_id, "reason": "zákazníci z vlastného číselníka sa používajú v jazdách"}]}
     db.expire_all()
     assert db.get(models.Vehicle, vehicle_id) is not None and db.get(models.Customer, x_id) is not None

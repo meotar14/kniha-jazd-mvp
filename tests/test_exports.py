@@ -105,3 +105,15 @@ def test_item15_retitle_never_overwrites_or_drops_a_sheet():
     _retitle_month_sheets(wb, 2027)
     assert wb.sheetnames == ["01_2026", "02_2027", "01_2027", "Notes"]
     assert wb["01_2027"]["A1"].value == "keep me"
+
+
+def test_month_names_have_diacritics_in_api_and_export(client, seed, db):
+    from app import models
+
+    plan = db.get(models.MonthPlan, seed["plan_id"])
+    plan.month = 5
+    db.commit()
+    add_manual_trips(client, seed["plan_id"], 1, month=5)
+    assert [p["month_name"] for p in client.get("/month-plans").json()] == ["máj"]
+    wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))
+    assert wb["05_2026"]["J3"].value == "Máj"
