@@ -172,6 +172,7 @@
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
               <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
+            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
             <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
             <label>Štart adresa</label><input id="t_start" />
             <label>Cieľ adresa</label><input id="t_end" />
@@ -1078,7 +1079,7 @@
       });
 
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
-      const tripFormAuto = { start: "", km: null, oneWayKm: null };
+      const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };  // source of oneWayKm: "catalog" | "estimate" | ""
 
       // True when the field holds something the page did not put there: not empty and different from the last automatic value.
       // One rule for the start address and for the km field (numbers compare as numbers).
@@ -1109,6 +1110,7 @@
       function onTripPlanChange() {
         syncSelectors();
         applyTripStartPrefill();
+        syncTripKmBasis();
       }
 
       // Distance field. The page keeps ONE one-way basis (oneWayKm: the customer's catalog distance) and fills the field
@@ -1119,27 +1121,49 @@
         return Number(tripFormAuto.oneWayKm * (t_roundtrip.checked ? 2 : 1)).toFixed(1);
       }
 
+      // Plain-Slovak source of the number in the km field.
+      function updateTripKmSource() {
+        let text = "";
+        if (String(t_dist.value ?? "").trim() !== "") {
+          if (holdsUserValue(t_dist.value, tripFormAuto.km)) text = "zadané ručne";
+          else if (tripFormAuto.source === "catalog") text = "z katalógu zákazníka";
+          else if (tripFormAuto.source === "estimate") text = "odhad vzdialenosti";
+        }
+        t_dist_source.textContent = text;
+      }
+
       function recomputeTripKm() {
         if (!holdsUserValue(t_dist.value, tripFormAuto.km)) {
           const next = tripKmFromBasis();
           t_dist.value = next === null ? "" : next;
           tripFormAuto.km = next;
         }
+        updateTripKmSource();
       }
 
       // Typing in the field is an input event (a programmatic .value change does not fire one).
       function markTripDistanceTyped() {
+        updateTripKmSource();
+      }
+
+      // Takes the one-way basis from the selected customer (a plan change can drop the customer from the list too).
+      // An estimate for a destination outside the catalog stays the basis while no customer is selected.
+      function syncTripKmBasis() {
+        const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
+        if (customer) {
+          tripFormAuto.oneWayKm = Number(customer.distance_from_base_km);
+          tripFormAuto.source = "catalog";
+        } else if (tripFormAuto.source === "catalog") {
+          tripFormAuto.oneWayKm = null;
+          tripFormAuto.source = "";
+        }
+        recomputeTripKm();
       }
 
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (customer) {
-          t_end.value = customer.address;
-          tripFormAuto.oneWayKm = Number(customer.distance_from_base_km);
-        } else {
-          tripFormAuto.oneWayKm = null;
-        }
-        recomputeTripKm();
+        if (customer) t_end.value = customer.address;
+        syncTripKmBasis();
       }
 
       async function loadVehicles() {

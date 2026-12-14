@@ -64,14 +64,14 @@ const allCustomersCache = [
   { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
 ];
 function mkEl(v = "") { return { value: v, checked: false, textContent: "", dataset: {} }; }
-const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl();
+const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
 t_roundtrip.checked = true;
-const tripFormAuto = { start: "", km: null, oneWayKm: null };
+const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }
 function toggle(on) { t_roundtrip.checked = on; recomputeTripKm(); }
 """
-KM_FUNCS = ["holdsUserValue", "tripKmFromBasis", "recomputeTripKm", "markTripDistanceTyped", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 
@@ -109,3 +109,49 @@ def test_a_typed_value_equal_to_the_last_automatic_value_is_overwritten_again():
 @needs_node
 def test_typed_value_survives_a_customer_change_and_a_toggle():
     assert _km("pick(1); userTypes('33'); pick(2); toggle(false);")["dist"] == "33"
+
+
+# ---- A3 the source of the km value is shown in plain Slovak ----
+
+def _src(scenario):
+    return run_node(KM_STUBS, KM_FUNCS, scenario + "console.log(JSON.stringify({ src: t_dist_source.textContent, dist: t_dist.value }));")
+
+
+@needs_node
+def test_source_label_catalog_manual_and_empty():
+    assert _src("pick(1);")["src"] == "z katalógu zákazníka"
+    assert _src("pick(1); userTypes('33');")["src"] == "zadané ručne"
+    assert _src("")["src"] == ""
+    assert _src("userTypes('7');")["src"] == "zadané ručne"
+
+
+@needs_node
+def test_typing_the_automatic_value_again_goes_back_to_the_catalog_label_and_deselecting_clears_label_and_value():
+    assert _src("pick(1); userTypes('33'); userTypes('20');")["src"] == "z katalógu zákazníka"
+    out = _src("pick(1); pick(null);")
+    assert out == {"src": "", "dist": ""}
+
+
+@needs_node
+def test_estimate_source_survives_deselecting_a_customer_and_a_manual_value_keeps_its_label_after_toggle():
+    out = _src("tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; recomputeTripKm();")
+    assert out == {"src": "odhad vzdialenosti", "dist": "24.0"}
+    out = _src("tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; recomputeTripKm(); pick(null); toggle(false);")
+    assert out == {"src": "odhad vzdialenosti", "dist": "12.0"}
+    out = _src("pick(1); userTypes('33'); toggle(false);")
+    assert out == {"src": "zadané ručne", "dist": "33"}
+
+
+@needs_node
+def test_plan_change_that_drops_the_customer_reruns_the_km_rule():
+    # fillSelect resets t_customer to the placeholder when the new vehicle's catalog lacks the customer
+    out = _src("pick(1); t_customer.value = ''; syncTripKmBasis();")
+    assert out == {"src": "", "dist": ""}
+    out = _src("pick(1); userTypes('33'); t_customer.value = ''; syncTripKmBasis();")
+    assert out == {"src": "zadané ručne", "dist": "33"}
+
+
+def test_page_has_the_roundtrip_checkbox_and_the_source_line():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert re.search(r'<input id="t_roundtrip" type="checkbox"[^>]*\bchecked\b[^>]*onchange="recomputeTripKm\(\)"', html)
+    assert 'id="t_dist_source"' in html and "Cesta tam a späť" in html
