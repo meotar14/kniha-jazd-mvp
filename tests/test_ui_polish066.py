@@ -503,3 +503,42 @@ def test_the_count_sits_in_a_wrapper_with_its_bulk_button_only():
     assert re.search(r"\.bulk-pair\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*gap:\s*8px[^}]*flex-wrap:\s*wrap", HTML)
 
 
+
+# ---- D3: CSV header names ----
+
+CSV_FUNCS = ["escapeAttr", "esc", "csvHeaderOptions", "fillImportColumns", "importFileChanged"]
+CSV_STUBS = """
+const mk = () => ({ innerHTML: "" });
+const import_name_col = mk(), import_addr_col = mk(), import_dist_col = mk();
+const selects = () => [import_name_col.innerHTML, import_addr_col.innerHTML, import_dist_col.innerHTML];
+const fileEvent = text => ({ target: { files: text === null ? [] : [{ text: async () => text }] } });
+"""
+PLACEHOLDER = "<option value=''>– najprv vyber CSV súbor –</option>"
+
+
+@needs_node
+def test_a_header_with_spaces_keeps_its_exact_value_and_shows_the_trimmed_text():
+    out = run_node(CSV_STUBS, CSV_FUNCS, """
+      await importFileChanged(fileEvent(' Meno ;Adresa ; Km\\nx;y;1'));
+      console.log(JSON.stringify(selects()));
+    """)
+    assert out[0] == out[1] == out[2]
+    assert '<option value=" Meno ">Meno</option>' in out[0]
+    assert '<option value="Adresa ">Adresa</option>' in out[0] and '<option value=" Km">Km</option>' in out[0]
+    assert out[0].startswith("<option value=''>– automatická detekcia –</option>")
+
+
+@needs_node
+def test_clearing_the_file_or_a_headerless_file_restores_the_placeholder_in_all_three_selects():
+    out = run_node(CSV_STUBS, CSV_FUNCS, """
+      await importFileChanged(fileEvent("a;b\\n1;2"));
+      const loaded = selects();
+      await importFileChanged(fileEvent(null)); const cleared = selects();
+      await importFileChanged(fileEvent("a;b\\n1;2")); await importFileChanged(fileEvent("\\n1;2")); const headerless = selects();
+      console.log(JSON.stringify({ loaded, cleared, headerless }));
+    """)
+    assert all("automatická detekcia" in x for x in out["loaded"])
+    assert out["cleared"] == [PLACEHOLDER] * 3 and out["headerless"] == [PLACEHOLDER] * 3
+    assert HTML.count(PLACEHOLDER.replace("'", '"')) == 3   # the markup shows the same text before any file
+
+

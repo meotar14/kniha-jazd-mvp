@@ -2391,26 +2391,32 @@
             }
           }
           cells.push(cell);
-          return cells.map(c => c.trim());
+          return cells;   // exactly as in the file: the server compares the chosen name with the header character by character
         };
         const semicolons = split(";").length;
         const commas = split(",").length;
         const cols = split(semicolons > commas ? ";" : ",");
-        while (cols.length && cols[cols.length - 1] === "") cols.pop();  // empty trailing cell
+        while (cols.length && cols[cols.length - 1].trim() === "") cols.pop();  // empty trailing cell
         if (!cols.length) return "";
         return ["<option value=''>– automatická detekcia –</option>"]
-          .concat(cols.map(c => `<option value=\"${esc(c)}\">${esc(c)}</option>`))
+          .concat(cols.map(c => `<option value=\"${c.trim() === "" ? "" : esc(c)}\">${esc(c.trim())}</option>`))
           .join("");
       }
 
-      document.getElementById("import_customers_file").addEventListener("change", async (event) => {
-        const file = event.target.files && event.target.files[0];
-        if (!file) return;
-        const options = csvHeaderOptions(await file.text());
+      // The three column selects: the header names of the file, or the placeholder when there is no file or it has no header columns.
+      function fillImportColumns(optionsHtml) {
+        const options = optionsHtml || "<option value=''>– najprv vyber CSV súbor –</option>";
         import_name_col.innerHTML = options;
         import_addr_col.innerHTML = options;
         import_dist_col.innerHTML = options;
-      });
+      }
+
+      async function importFileChanged(event) {
+        const file = event.target.files && event.target.files[0];
+        fillImportColumns(file ? csvHeaderOptions(await file.text()) : "");
+      }
+
+      document.getElementById("import_customers_file").addEventListener("change", importFileChanged);
 
       document.addEventListener("input", onFieldEdited);
       document.addEventListener("change", onFieldEdited);
