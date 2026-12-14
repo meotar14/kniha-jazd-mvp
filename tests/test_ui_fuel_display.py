@@ -92,5 +92,25 @@ def test_page_requests_the_flag_only_while_the_column_is_shown_and_accepts_both_
 
 def test_estimate_column_is_registered_and_the_summary_line_exists():
     html = INDEX_HTML.read_text(encoding="utf-8")
-    assert re.search(r'const allTripColumns = \[[^\]]*"fuel_estimate"\]', html)
+    assert re.search(r'const allTripColumns = \[[^\]]*"fuel_estimate"', html)
     assert 'id="trips_fuel_summary"' in html
+
+
+def test_estimate_column_sits_next_to_the_distance_by_default_and_for_an_older_stored_order():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    cols = re.search(r'const allTripColumns = \[([^\]]*)\]', html).group(1)
+    assert '"distance_km", "fuel_estimate"' in cols
+    # an order stored by an older page version (no estimate column) gets it right after distance_km
+    out = run_node("""
+      const allTripColumns = ["id", "distance_km", "fuel_estimate", "generated", "note"];
+      let tripColumnOrder = ["note", "id", "distance_km", "generated"];
+    """, [], """
+      allTripColumns.forEach((c, i) => {
+        if (tripColumnOrder.includes(c)) return;
+        const prev = i > 0 ? tripColumnOrder.indexOf(allTripColumns[i - 1]) : -1;
+        if (prev >= 0) tripColumnOrder.splice(prev + 1, 0, c); else tripColumnOrder.push(c);
+      });
+      console.log(JSON.stringify(tripColumnOrder));
+    """)
+    assert out == ["note", "id", "distance_km", "fuel_estimate", "generated"]
+    assert "tripColumnOrder.splice(prev + 1, 0, c)" in html

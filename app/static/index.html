@@ -467,7 +467,7 @@
       let monthPlanBaseTouched = false;
       let settingsCache = null;
       let metaCache = null;
-      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "generated", "note", "fuel_estimate"];
+      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "fuel_estimate", "generated", "note"];
       // Browser storage can throw (private mode, blocked storage) or hold garbage: always fall back to a default.
       function storageGetText(key, fallback = null) {
         try {
@@ -535,7 +535,12 @@
       };
 
       tripColumnOrder = tripColumnOrder.filter(c => allTripColumns.includes(c));
-      allTripColumns.forEach(c => { if (!tripColumnOrder.includes(c)) tripColumnOrder.push(c); });
+      // A column that is new to a stored order goes right after its predecessor in the default order (not at the far end).
+      allTripColumns.forEach((c, i) => {
+        if (tripColumnOrder.includes(c)) return;
+        const prev = i > 0 ? tripColumnOrder.indexOf(allTripColumns[i - 1]) : -1;
+        if (prev >= 0) tripColumnOrder.splice(prev + 1, 0, c); else tripColumnOrder.push(c);
+      });
       hiddenTripColumns = new Set(Array.from(hiddenTripColumns).filter(c => allTripColumns.includes(c)));
 
       function selectedCustomerCatalogVehicleId() {
