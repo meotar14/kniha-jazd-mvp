@@ -1303,16 +1303,40 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
+def _plate_taken(db: Session, plate_number: str) -> bool:
+    return db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number).first() is not None
+
+
+def _licence_taken(db: Session, license_number: str) -> bool:
+    return db.query(models.Driver.id).filter(models.Driver.license_number == license_number).first() is not None
+
+
+def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
+    return (
+        db.query(models.MonthPlan.id)
+        .filter(models.MonthPlan.vehicle_id == vehicle_id, models.MonthPlan.year == year, models.MonthPlan.month == month)
+        .first()
+        is not None
+    )
+
+
 @app.post("/vehicles")
 def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)) -> dict:
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="default driver not found")
+    duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
+    if _plate_taken(db, payload.plate_number):
+        raise duplicate
     vehicle = models.Vehicle(**payload.model_dump())
     db.add(vehicle)
-    db.commit()
+    try:
+        db.flush()
+        ensure_vehicle_customer_catalog(db, vehicle)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
     db.refresh(vehicle)
-    ensure_vehicle_customer_catalog(db, vehicle)
-    db.commit()
     return {"id": vehicle.id, "plate_number": vehicle.plate_number}
 
 
@@ -1351,9 +1375,16 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
 
 @app.post("/drivers")
 def create_driver(payload: schemas.DriverCreate, db: Session = Depends(get_db)) -> dict:
+    duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
+    if _licence_taken(db, payload.license_number):
+        raise duplicate
     driver = models.Driver(**payload.model_dump())
     db.add(driver)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
     db.refresh(driver)
     return {"id": driver.id, "full_name": driver.full_name}
 
@@ -1585,9 +1616,16 @@ def create_month_plan(payload: schemas.MonthPlanCreate, db: Session = Depends(ge
     if end_odometer_km < start_odometer_km:
         raise HTTPException(status_code=400, detail="end_odometer_km must be >= start_odometer_km")
 
+    duplicate = HTTPException(status_code=409, detail=f"Plán pre vozidlo na {payload.month}/{payload.year} už existuje")
+    if _period_taken(db, payload.vehicle_id, payload.year, payload.month):
+        raise duplicate
     month_plan = models.MonthPlan(**(payload.model_dump() | {"start_odometer_km": start_odometer_km, "end_odometer_km": end_odometer_km}))
     db.add(month_plan)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise duplicate from exc
     db.refresh(month_plan)
     return {"id": month_plan.id, "year": month_plan.year, "month": month_plan.month}
 
