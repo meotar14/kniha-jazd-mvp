@@ -407,8 +407,8 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
     db.query(models.Trip).delete()
     db.query(models.MonthPlan).delete()
     db.query(models.Customer).delete()
+    db.query(models.Vehicle).delete()  # before drivers: vehicles.default_driver_id points at drivers
     db.query(models.Driver).delete()
-    db.query(models.Vehicle).delete()
     db.query(models.AppSettings).delete()
 
     s = payload.get("settings") or {}

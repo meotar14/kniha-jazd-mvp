@@ -353,3 +353,16 @@ def test_full_restore_from_backup_without_holidays_currently_empties_the_holiday
     r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
     assert r.status_code == 200 and r.json()["mode"] == "replace_all", r.text
     assert table_counts(db)["holidays"] == 0
+
+
+def test_b3_full_restore_on_the_same_database_with_a_default_driver_set(client, seed, db):
+    """B3: vehicles must be deleted before drivers, else FK ON fails (vehicles.default_driver_id -> drivers)."""
+    _populate(client, seed)
+    precondition(db.query(models.Vehicle).one().default_driver_id == seed["driver_id"], "default driver not set")
+    payload = _export(client)
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "replace_all"
+    db.expire_all()
+    assert db.query(models.Vehicle).one().default_driver_id == seed["driver_id"]
+    assert _export(client) == payload
