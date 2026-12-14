@@ -1,6 +1,7 @@
 import csv
 from copy import copy
 import json
+import re
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -1180,6 +1181,25 @@ def render_trip_export_xlsx(rows: list[dict]) -> bytes:
     return stream.getvalue()
 
 
+def _retitle_month_sheets(workbook, year: int) -> None:
+    """Rename every month tab (MM_YYYY) of an exported workbook to MM_<year>, keeping the template order. A tab whose
+    new name is already taken is left as it is: a sheet is never overwritten or dropped. The template has no defined
+    names, print areas, hyperlinks or formulas that refer to a sheet by title, so nothing else needs updating."""
+    for sheet in list(workbook.worksheets):
+        match = re.fullmatch(r"(\d{2})_(\d{4})", sheet.title)
+        if not match or int(match.group(2)) == year:
+            continue
+        new_title = f"{match.group(1)}_{year}"
+        if new_title not in workbook.sheetnames:
+            sheet.title = new_title
+
+
+def _load_template_workbook(year: int):
+    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
+    _retitle_month_sheets(workbook, year)
+    return workbook
+
+
 def _resolve_template_sheet(workbook, month: int, year: int):
     preferred_sheet = f"{month:02d}_{year}"
     fallback_sheet = f"{month:02d}_2026"
@@ -2242,7 +2262,7 @@ def export_trips_xlsx(
         raise HTTPException(status_code=404, detail="month plan not found")
 
     settings_row = ensure_settings_row(db)
-    workbook = load_workbook(TRIPS_TEMPLATE_XLSX)
+    workbook = _load_template_workbook(target_month_plan.year)
     year_plans = (
         db.query(models.MonthPlan)
         .options(joinedload(models.MonthPlan.vehicle), joinedload(models.MonthPlan.driver))
@@ -2407,7 +2427,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
     year_plan_ids = [p.id for p in year_plans]
 
     settings_row = ensure_settings_row(db)
-    wb = load_workbook(TRIPS_TEMPLATE_XLSX)
+    wb = _load_template_workbook(target_month_plan.year)
     for plan in year_plans:
         trips = (
             db.query(models.Trip)

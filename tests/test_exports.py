@@ -69,3 +69,41 @@ def test_xlsx_2026_golden_whole_workbook_3_rows(client, seed):
 def test_xlsx_2026_golden_whole_workbook_34_rows(client, seed):
     add_manual_trips(client, seed["plan_id"], 34, km=10.0)
     assert_matches_golden("xlsx_2026_34_rows", dump_workbook(load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))))
+
+
+def test_item15_2027_full_export_has_twelve_tabs_named_for_2027(client, seed):
+    r = client.post(
+        "/month-plans",
+        json={"vehicle_id": seed["vehicle_id"], "driver_id": seed["driver_id"], "year": 2027, "month": 5, "base_address": "Test Base Street 1, Testville", "start_odometer_km": 20000, "end_odometer_km": 20100},
+    )
+    assert r.status_code == 200, r.text
+    plan_id = r.json()["id"]
+    for url in (f"/month-plans/{plan_id}/trips.xlsx", f"/month-plans/{plan_id}/full-export.xlsx"):
+        resp = client.get(url)
+        if resp.status_code == 404:
+            continue
+        assert resp.status_code == 200, (url, resp.status_code)
+        names = load_xlsx(resp).sheetnames
+        assert [n for n in names if n[:2].isdigit()] == [f"{m:02d}_2027" for m in range(1, 13)], (url, names)
+        assert not [n for n in names if n.endswith("_2026")], names
+
+
+def test_item15_2026_export_keeps_the_template_tab_names(client, seed):
+    names = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx")).sheetnames
+    assert names == [f"{m:02d}_2026" for m in range(1, 13)]
+
+
+def test_item15_retitle_never_overwrites_or_drops_a_sheet():
+    from openpyxl import Workbook
+
+    from app.main import _retitle_month_sheets
+
+    wb = Workbook()
+    wb.active.title = "01_2026"
+    wb.create_sheet("02_2026")
+    wb.create_sheet("01_2027")  # collision for 01_2026 -> 01_2027
+    wb.create_sheet("Notes")
+    wb["01_2027"]["A1"] = "keep me"
+    _retitle_month_sheets(wb, 2027)
+    assert wb.sheetnames == ["01_2026", "02_2027", "01_2027", "Notes"]
+    assert wb["01_2027"]["A1"].value == "keep me"
