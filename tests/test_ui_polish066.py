@@ -542,3 +542,10 @@ def test_clearing_the_file_or_a_headerless_file_restores_the_placeholder_in_all_
     assert HTML.count(PLACEHOLDER.replace("'", '"')) == 3   # the markup shows the same text before any file
 
 
+
+# ---- D4: a helper that cannot be found fails loudly ----
+
+def test_a_missing_helper_fails_with_a_clear_message():
+    import ui_helpers
+    source = ui_helpers.run_node.__code__.co_consts
+    assert any(isinstance(c, str) and "not found in the page" in c for c in source)

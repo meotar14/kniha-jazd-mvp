@@ -82,7 +82,9 @@ def run_node(stubs: str, function_names: list[str], scenario: str):
             if helper in codes or re.search(rf"(function|const|let|var)\s+{helper}\b", stubs):
                 continue
             if any(re.search(rf"\b{helper}\b", code) for code in codes.values()):
-                codes[helper] = extract_function(script, helper) or extract_const(script, helper)
+                code = extract_function(script, helper) or extract_const(script, helper)
+                assert code, f"helper {helper} not found in the page"
+                codes[helper] = code
                 changed = True
     prelude = ""
     if not re.search(r"\bdocument\s*=|(const|let|var)\s+document\b", stubs):
