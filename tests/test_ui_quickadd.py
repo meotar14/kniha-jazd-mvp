@@ -181,6 +181,7 @@ let reloads = 0;
 async function loadTripsFiltered() { reloads += 1; }
 const t_save = mkEl();
 let tripSaving = false;
+let tripEstimateSeq = 0;
 """
 EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "applyTripStartPrefill", "resetTripForm", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
 
@@ -448,3 +449,39 @@ def test_date_and_warning_line_are_wired_in_the_page():
     assert 'onchange="updateTripDuplicateWarning()"' in tag
     assert 'id="t_dup_warn"' in html
     assert "confirm(" not in re.search(r"async function createTrip\(\)(.*?)\n      }\n", html, re.S).group(1)
+
+
+# ---- C1 a late estimate answer must not be applied to another destination or to a reset form ----
+
+LATE_SETUP = """
+  t_mid.value = "1"; t_end.value = "Place A"; t_start.value = "Base Street 1, Testville";
+  let release;
+  estimateBehaviour = () => new Promise(r => { release = r; });
+  const pending = estimateTripDistance();
+"""
+LATE_REPORT = "console.log(JSON.stringify({ km: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent, btn: t_estimate.disabled }));"
+
+
+@needs_node
+def test_late_estimate_after_the_destination_changed_is_ignored():
+    out = _est(LATE_SETUP + """
+      t_end.value = "Place B"; onTripEndTyped();
+      release({ one_way_km: 12.3 }); await pending;
+    """ + LATE_REPORT)
+    assert out["km"] == "" and out["src"] == "" and "Place A" not in out["msg"] and out["btn"] is False
+
+
+@needs_node
+def test_late_estimate_after_the_form_was_reset_is_ignored():
+    out = _est(LATE_SETUP + """
+      t_date.value = "2026-03-02"; t_dist.value = "5";
+      await createTrip();
+      release({ one_way_km: 12.3 }); await pending;
+    """ + LATE_REPORT)
+    assert out["km"] == "" and out["src"] == "" and out["msg"] == ""
+
+
+@needs_node
+def test_estimate_for_the_still_current_destination_is_applied():
+    out = _est(LATE_SETUP + "release({ one_way_km: 12.3 }); await pending;" + LATE_REPORT)
+    assert out["km"] == "24.6" and out["src"] == "odhad vzdialenosti" and "Place A" in out["msg"]

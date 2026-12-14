@@ -1212,11 +1212,14 @@
 
       // The estimate belongs to the destination it was made for: typing another destination drops it
       // (an automatic km value goes with it, a value the user typed stays).
+      let tripEstimateSeq = 0;   // bumped when the destination changes or the form is reset: an older answer is then ignored
+
       function onTripEndTyped() {
+        tripEstimateSeq += 1;
+        t_estimate_msg.textContent = "";
         if (tripFormAuto.source !== "estimate") return;
         tripFormAuto.oneWayKm = null;
         tripFormAuto.source = "";
-        t_estimate_msg.textContent = "";
         recomputeTripKm();
       }
 
@@ -1234,11 +1237,14 @@
         const destination = t_end.value.trim();
         if (!base) { t_estimate_msg.textContent = "Najprv vyplň štart adresu."; return; }
         if (!destination) { t_estimate_msg.textContent = "Najprv vyplň cieľ adresu."; return; }
+        const seq = tripEstimateSeq += 1;
         t_estimate.disabled = true;
         t_estimate_msg.textContent = "Odhad vzdialenosti sa počíta…";
         try {
           const q = `base_address=${encodeURIComponent(base)}&destination_address=${encodeURIComponent(destination)}`;
           const estimate = await callApi(`/distance-estimate?${q}`);
+          // the answer belongs to the destination it was asked for; the form may have moved on meanwhile
+          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination) return;
           const oneWay = Number(estimate && estimate.one_way_km);
           if (!Number.isFinite(oneWay) || oneWay <= 0) throw new Error("Chyba 502: neplatná odpoveď");
           tripFormAuto.oneWayKm = oneWay;
@@ -1249,7 +1255,7 @@
           recomputeTripKm();
           t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${oneWay.toFixed(1)} km jedným smerom (orientačný údaj, skontroluj).`;
         } catch (e) {
-          t_estimate_msg.textContent = estimateFailureText(e);
+          if (seq === tripEstimateSeq && t_end.value.trim() === destination) t_estimate_msg.textContent = estimateFailureText(e);
         } finally {
           t_estimate.disabled = false;
         }
@@ -1497,6 +1503,7 @@
         t_end.value = "";
         t_note.value = "";
         t_roundtrip.checked = true;
+        tripEstimateSeq += 1;
         tripFormAuto.start = "";
         tripFormAuto.km = null;
         tripFormAuto.oneWayKm = null;
