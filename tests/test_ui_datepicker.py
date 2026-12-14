@@ -25,13 +25,45 @@ def test_date_field_is_native_date_input(field_id):
     assert "dd.mm.rrrr" not in tag, "Slovak-format placeholder must be gone"
 
 
+def _all_input_tags(html: str) -> list[str]:
+    return re.findall(r"<input\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", html)
+
+
+def _attr(tag: str, name: str):
+    m = re.search(rf"\b{name}\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", tag)
+    return (m.group(1) if m.group(1) is not None else m.group(2)) if m else None
+
+
 def test_no_other_text_input_looks_like_a_date_field():
     html = INDEX_HTML.read_text(encoding="utf-8")
-    for tag in re.findall(r"<input\b[^>]*>", html):
-        m = re.search(r'\bid="([^"]+)"', tag)
-        if m and re.search(r"date", m.group(1)):
-            assert m.group(1) in DATE_FIELD_IDS, f"date-like input {m.group(1)} is not in DATE_FIELD_IDS"
-            assert 'type="date"' in tag
+    tags = _all_input_tags(html)
+    assert len(tags) > 30, "input scan found suspiciously few inputs"
+    for tag in tags:
+        field_id = _attr(tag, "id")
+        if field_id and "date" in field_id:
+            assert field_id in DATE_FIELD_IDS, f"date-like input {field_id} is not in DATE_FIELD_IDS"
+            assert _attr(tag, "type") == "date", tag
+        placeholder = _attr(tag, "placeholder") or ""
+        assert not re.search(r"dd\.mm|rrrr", placeholder, re.I), f"date-format placeholder left: {tag}"
+
+
+def test_single_quoted_input_is_scanned():
+    assert _all_input_tags("<input id='x_date' type='date' />") == ["<input id='x_date' type='date' />"]
+    assert _attr("<input id='x_date' placeholder='dd.mm.rrrr' />", "placeholder") == "dd.mm.rrrr"
+
+
+def test_removed_date_conversion_leaves_no_trace():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert "normalizeDateForApi" not in html
+    assert "dd.mm.rrrr" not in html
+
+
+def test_dark_theme_sets_color_scheme_dark_and_light_default():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    dark = re.search(r'body\[data-theme="dark"\]\s*\{([^}]*)\}', html).group(1)
+    assert re.search(r"color-scheme:\s*dark", dark)
+    root = re.search(r":root\s*\{([^}]*)\}", html).group(1)
+    assert re.search(r"color-scheme:\s*light", root)
 
 
 ISO_CASES = [
@@ -57,7 +89,7 @@ EDIT_STUBS = """
 let captured = {};
 function openFormModal(title, html, onSubmit) { captured = { html, onSubmit }; }
 function closeFormModal() {}
-function show() {}
+function show(m) { messages.push(m); }
 async function loadTripsFiltered() {}
 async function loadRefuelsByMonth() {}
 function customersForVehicle() { return []; }
@@ -67,7 +99,10 @@ const refuelsCache = [ROW_REFUEL];
 let sent = null;
 async function callApi(url, method, body) { sent = { url, method, body }; return {}; }
 // minimal DOM: values are read back out of the generated markup, so what the user would see is what is saved
+const overrides = {};
+const messages = [];
 const document = { getElementById(id) {
+  if (id in overrides) return { value: overrides[id], checked: false };
   const m = captured.html.match(new RegExp("<(input|select)[^>]*\\\\bid=\\"" + id + "\\"[^>]*>"));
   if (!m) return { value: "", checked: false };
   const v = m[0].match(/\\bvalue="([^"]*)"/);
@@ -119,3 +154,44 @@ def test_edit_refuel_save_without_change_returns_same_iso(refuel_date):
     row = {"id": 7, "month_plan_id": 1, "refuel_date": refuel_date, "liters": 40, "total_price_eur": None,
            "location_city": None, "is_foreign": False, "odometer_km": None}
     assert _roundtrip("refuel", row)["body"]["refuel_date"] == refuel_date
+
+
+def _cleared(kind, row, field):
+    stubs = (
+        EDIT_STUBS.replace("ROW_TRIP", json.dumps(row if kind == "trip" else {"id": 0}))
+        .replace("ROW_REFUEL", json.dumps(row if kind == "refuel" else {"id": 0}))
+    )
+    call = "editTrip(7)" if kind == "trip" else "editRefuel(7)"
+    return run_node(
+        stubs, FUNCS,
+        f"""
+        await {call};
+        overrides[{json.dumps(field)}] = "";
+        await captured.onSubmit();
+        console.log(JSON.stringify({{ sent, messages }}));
+        """,
+    )
+
+
+@needs_node
+def test_edit_trip_cleared_required_date_sends_nothing():
+    row = {"id": 7, "month_plan_id": 1, "trip_date": "2026-03-02", "trip_end_date": "2026-03-04",
+           "start_address": "A", "end_address": "B", "distance_km": 1, "note": None}
+    out = _cleared("trip", row, "edit_trip_date")
+    assert out["sent"] is None and out["messages"] == ["Vyber dátum."]
+
+
+@needs_node
+def test_edit_trip_cleared_end_date_stays_optional():
+    row = {"id": 7, "month_plan_id": 1, "trip_date": "2026-03-02", "trip_end_date": "2026-03-04",
+           "start_address": "A", "end_address": "B", "distance_km": 1, "note": None}
+    out = _cleared("trip", row, "edit_trip_date_to")
+    assert out["sent"]["body"]["trip_end_date"] is None and out["sent"]["body"]["trip_date"] == "2026-03-02"
+
+
+@needs_node
+def test_edit_refuel_cleared_required_date_sends_nothing():
+    row = {"id": 7, "month_plan_id": 1, "refuel_date": "2026-03-02", "liters": 40, "total_price_eur": None,
+           "location_city": None, "is_foreign": False, "odometer_km": None}
+    out = _cleared("refuel", row, "edit_refuel_date")
+    assert out["sent"] is None and out["messages"] == ["Vyber dátum tankovania."]
