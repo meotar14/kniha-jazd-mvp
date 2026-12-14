@@ -345,7 +345,7 @@
       <div class="top-stack">
         <div id="save_notice" class="notice" role="status">Uložené.</div>
         <div class="action-bar" id="action_bar">
-          <p id="action_status" class="action-status" role="status" aria-live="polite"></p>
+          <p id="action_status" class="action-status" role="status"></p>
           <button type="button" id="action_dismiss" class="btn-small" aria-label="Zavrieť správu" title="Zavrieť správu" onclick="clearStatus()">×</button>
         </div>
       </div>
@@ -1121,7 +1121,7 @@
           const odo = r.odometer_km === null || r.odometer_km === undefined ? "" : `tachometer ${formatNumberSk(r.odometer_km, 0)} km`;
           const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatFixedSk(r.total_price_eur, 2)} €`;
           const where = [place, odo].filter(Boolean).join(" · ");
-          return `<div ${recordAttrs("refuel", r.id, `Upraviť tankovanie ${formatDateShort(rec.date)}, ${formatFixedSk(r.liters, 1)} l, ${price}`)}>${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+          return `<div ${recordAttrs("refuel", r.id, `Upraviť tankovanie ${formatDateShort(rec.date)}, ${formatFixedSk(r.liters, 1)} l, ${price}${where ? ", " + where : ""}`)}>${ICON_FUEL}<span class="date">${esc(formatDateShort(rec.date))}</span>`
             + `<span class="what"><strong>Tankovanie</strong>${where ? `<small>${esc(where)}</small>` : ""}</span>`
             + `<span class="chips"><span class="plain">${esc(formatFixedSk(r.liters, 1))} l</span><span class="plain">${esc(price)}</span></span><span class="num"></span></div>`;
         }
@@ -1131,7 +1131,8 @@
         const fuel = formatFuelEstimate(r);
         const typeChip = r.is_private ? '<span class="chip private">Súkromná</span>' : '<span class="chip service">Služobná</span>';
         const originChip = `<span class="chip origin">${r.generated ? "Generovaná" : "Ručná"}</span>`;
-        return `<div ${recordAttrs("trip", r.id, `Upraviť jazdu ${formatDateShort(rec.date)}, ${route}, ${formatKmSk(r.distance_km)}`)}>${ICON_TRIP}<span class="date">${esc(formatDateShort(rec.date))}</span>`
+        const fuelText = fuel ? String(fuel).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
+        return `<div ${recordAttrs("trip", r.id, `Upraviť jazdu ${formatDateShort(rec.date)}, ${route}, ${formatKmSk(r.distance_km)}, ${r.is_private ? "Súkromná" : "Služobná"}, ${r.generated ? "Generovaná" : "Ručná"}${extra ? ", " + extra : ""}${fuelText ? ", " + fuelText : ""}`)}>${ICON_TRIP}<span class="date">${esc(formatDateShort(rec.date))}</span>`
           + `<span class="what">${esc(route)}${extra || range ? `<small>${esc(extra)}${range ? esc(range) : ""}</small>` : ""}${fuel ? `<small>${fuel}</small>` : ""}</span>`
           + `<span class="chips">${typeChip}${originChip}</span><span class="num">${esc(formatKmSk(r.distance_km))}</span></div>`;
       }
@@ -1298,10 +1299,10 @@
       function announce(text, isError = false) {
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
+        target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
         target.textContent = text;
         if (target === action_status && typeof trackStatus === "function") trackStatus(isError);
         target.classList.toggle("error", Boolean(isError));
-        target.setAttribute("role", isError ? "alert" : "status");   // an error interrupts the reader, a plain result does not
       }
 
       // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.

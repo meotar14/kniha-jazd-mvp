@@ -539,3 +539,28 @@ def test_bulk_delete_validation_hints_are_errors():
     for name in ("bulkDeleteTrips", "prepareBulkDelete"):
         code = extract_function(script, name)
         assert "showError(hidden" in code and "show(hidden" not in code, name
+
+
+def test_announce_sets_the_role_before_the_text_and_the_status_line_has_no_aria_live():
+    stubs = """
+const log = [];
+const action_status = { set textContent(v) { log.push("text"); }, setAttribute(k, v) { log.push("role=" + v); }, classList: { toggle() {} } };
+let activeModalId = null;
+const document = { getElementById() { return null; } };
+"""
+    out = run_node(stubs, ["announce"], "announce('x', true); console.log(JSON.stringify(log));")
+    assert out == ["role=alert", "text"]
+    assert 'id="action_status" class="action-status" role="status">' in _html()
+
+
+def test_the_row_label_carries_the_chips_the_extra_text_and_the_fuel_estimate():
+    import re
+    rows = None
+    from test_ui_guide import _list
+    html = _list("""
+      const rec = { kind: "trip", date: "2026-11-27", row: { id: 4, trip_date: "2026-11-27", start_address: "A", end_address: "B", distance_km: 308, generated: false, is_private: false,
+        customer_name: "Beta", note: "Servis", fuel_estimate: null } };
+      console.log(JSON.stringify({ html: recordHtml(rec) }));
+    """)["html"]
+    label = re.search(r'aria-label="([^"]*)"', html).group(1)
+    assert "Služobná" in label and "Ručná" in label and "Beta" in label and "Servis" in label
