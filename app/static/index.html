@@ -185,6 +185,7 @@
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
       .modal-msg { margin: 0 0 10px; font-weight: 600; }
       @media (max-width: 700px) {
+        input, select, textarea { font-size: 16px; }
         .rec { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "chips chips chips" "act act act"; row-gap: 6px; }
         .rec > svg { grid-area: icon; }
         .rec .date { grid-area: date; font-size: 0.85rem; color: var(--muted); }
@@ -1404,6 +1405,8 @@
       function show(data) {
         out.textContent = prettyLog(data);
         announce(plainMessage(data));
+        // the result of the generation is also said right at its button
+        if (data && typeof data === "object" && data.generated_trips !== undefined && typeof generate_msg !== "undefined") generate_msg.textContent = plainMessage(data);
       }
 
       function flashSaved(message) {
@@ -1458,8 +1461,21 @@
       }
 
       // Header text: the raw column key, except the estimate column (always called an estimate).
+      // Human Slovak title with the unit. The keys stay the database names (hiding, order and exports use the keys).
       function tripColumnLabel(column) {
-        return column === "fuel_estimate" ? "odhad paliva" : column;
+        const titles = {
+          id: "ID", month_name: "Mesiac", trip_date: "Dátum", trip_end_date: "Dátum do", customer_name: "Zákazník", is_private: "Typ",
+          start_address: "Štart", end_address: "Cieľ", distance_km: "Vzdialenosť (km)", fuel_estimate: "Odhad paliva", generated: "Pôvod", note: "Poznámka",
+          plate_number: "ŠPZ", model: "Model", default_driver_name: "Hlavný vodič", use_custom_customer_catalog: "Vlastný číselník",
+          expected_consumption_l_per_100km: "Spotreba (l/100 km)", tank_capacity_l: "Nádrž (l)", full_name: "Meno", license_number: "Číslo vodičského",
+          name: "Názov", address: "Adresa", distance_from_base_km: "Vzdialenosť od základne (km)", active_for_generation: "Pri generovaní",
+          catalog_name: "Číselník", created_at: "Vytvorené", updated_at: "Upravené", year: "Rok", vehicle_plate_number: "Vozidlo", driver_name: "Vodič",
+          month_km: "Jazdy spolu (km)", base_address: "Základná adresa", start_odometer_km: "Začiatok (km)", end_odometer_km: "Koniec (km)",
+          month_plan_id: "Plán", refuel_date: "Dátum", liters: "Litre (l)", total_price_eur: "Cena (€)", location_city: "Mesto", is_foreign: "Zahraničie",
+          odometer_km: "Tachometer (km)", holiday_date: "Dátum", vehicle_id: "Auto", plans_count: "Plánov", total_km: "Najazdené (km)",
+          total_refueled_l: "Natankované (l)", average_consumption_l_per_100km: "Priemerná spotreba (l/100 km)",
+        };
+        return Object.prototype.hasOwnProperty.call(titles, column) ? titles[column] : column;
       }
 
       function formatSkNumber(value, digits) {
@@ -1493,7 +1509,7 @@
 
       function tableHtml(columns, rows, actionBuilder = null, entityKey = null) {
         if (!rows || rows.length === 0) {
-          return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Ziadne data</td></tr></tbody>";
+          return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Žiadne údaje.</td></tr></tbody>";
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";

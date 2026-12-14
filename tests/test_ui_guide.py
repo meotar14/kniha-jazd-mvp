@@ -488,3 +488,61 @@ def test_mobile_stacks_the_summary_above_the_list_and_dialogs_trap_focus():
     script = inline_script()
     assert 'event.key === "Escape"' in script and 'event.key !== "Tab"' in script and "modalOpener.focus()" in script
     assert html.count('role="dialog" aria-modal="true"') == 4   # edit dialog + trip + refuel + plan
+
+
+# ---- G8: presentation only ----
+
+def test_column_titles_are_slovak_with_units_and_unknown_keys_fall_back_to_the_key():
+    out = run_node("", ["tripColumnLabel"], """
+      console.log(JSON.stringify(["distance_km", "trip_date", "fuel_estimate", "liters", "total_price_eur", "<x>", "toString"].map(tripColumnLabel)));
+    """)
+    assert out == ["Vzdialenosť (km)", "Dátum", "Odhad paliva", "Litre (l)", "Cena (€)", "<x>", "toString"]
+
+
+def test_every_column_shown_in_a_table_has_a_slovak_title():
+    import re
+    from ui_helpers import extract_function, inline_script
+    script = inline_script()
+    titles = extract_function(script, "tripColumnLabel")
+    keys = set()
+    for m in re.finditer(r"tableHtml\(\s*(\[[^\]]*\])", script):
+        keys.update(re.findall(r'"([a-z_0-9]+)"', m.group(1)))
+    keys.update(re.findall(r'"([a-z_0-9]+)"', re.search(r"const allTripColumns = (\[[^\]]*\])", script).group(1)))
+    missing = sorted(k for k in keys if f"{k}:" not in titles)
+    assert not missing, missing
+
+
+def _luminance(hex_color):
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def test_text_and_button_colours_reach_4_5_to_1_in_both_themes():
+    import re
+    from ui_helpers import INDEX_HTML
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    blocks = {"light": re.search(r":root\s*\{([^}]*)\}", html).group(1), "dark": re.search(r'body\[data-theme="dark"\]\s*\{([^}]*)\}', html).group(1)}
+    for theme, block in blocks.items():
+        v = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", block))
+        pairs = [("ink", "bg"), ("ink", "card"), ("muted", "card"), ("muted", "bg"), ("accent-ink", "accent"), ("accent-ink", "accent-2"),
+                 ("danger-ink", "danger"), ("danger", "card"), ("nav-ink", "nav"), ("ok", "ok-bg"), ("warn", "warn-bg"), ("muted", "panel")]
+        for fg, bg in pairs:
+            assert _contrast(v[fg], v[bg]) >= 4.5, (theme, fg, bg, round(_contrast(v[fg], v[bg]), 2))
+
+
+def test_inputs_are_16px_on_a_phone_and_the_credit_line_is_not_floating():
+    import re
+    from ui_helpers import INDEX_HTML
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert re.search(r"@media \(max-width: 700px\)\s*\{\s*input, select, textarea \{ font-size: 16px; \}", html)
+    rule = re.search(r"\.footer-brand \{([^}]*)\}", html).group(1)
+    assert "fixed" not in rule and "absolute" not in rule
+    from ui_helpers import extract_function, inline_script
+    meta = extract_function(inline_script(), "applyMeta")
+    assert "footer_brand.innerHTML" in meta and "metaCache.version" in meta and "contacts" in meta   # version, contacts and author stay visible

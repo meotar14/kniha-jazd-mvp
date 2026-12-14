@@ -37,7 +37,7 @@ def test_manual_row_shows_a_labelled_estimate_with_litres_price_and_date():
     assert "odhad paliva: ~9,00 EUR" in html
     assert "6,0 l × 1,500 EUR/l, tankovanie 02.03.2026" in html
     assert "Orientačný údaj, nie účtovný doklad" in html
-    assert "<th>odhad paliva</th>" in html
+    assert "<th>Odhad paliva</th>" in html
 
 
 @needs_node

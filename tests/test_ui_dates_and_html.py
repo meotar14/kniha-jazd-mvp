@@ -85,7 +85,7 @@ def test_item10_cells_that_carry_markup_on_purpose_keep_working():
 
 def test_item10_empty_table_is_unchanged():
     out = _run(TABLE_FUNCS, """console.log(JSON.stringify({ html: tableHtml(["id"], [], null, null) }));""", TABLE_STUBS)
-    assert "Ziadne data" in out["html"]
+    assert "Žiadne údaje" in out["html"]
 
 
 # ---- item 11: localStorage must never break the page ---------------------------------------------------------------
