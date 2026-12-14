@@ -268,7 +268,11 @@
         .topnav .ctx-top { margin-left: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
         .ctl-vehicle { grid-column: 1 / -1; }
         .ctl-vehicle .ctl-sel, .ctl-vehicle select { flex: 1 1 auto; width: 100%; }
-        .ctl-period { justify-content: space-between; min-width: 0; }
+        .ctl-period { justify-content: space-between; min-width: 0; gap: 4px; padding: 0 2px 0 12px; }
+        .ctl-period > .ico { display: none; }
+        .ctl-period select, .ctl-period input { font-size: 16px; }
+        .ctl-period input { width: 48px; }
+        .ctl-period .ctx-step { flex: 0 0 auto; }
         #ctx_plan_wrap { grid-column: 1 / -1; }
         .tab-btn { font-size: 16px; padding: 8px 8px; }
         .page-head { margin-bottom: 18px; }
