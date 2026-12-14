@@ -1,19 +1,19 @@
-# Používateľská Príručka
+# Používateľská príručka
 
 Tento dokument je stručný návod pre bežného používateľa aplikácie `kniha-jazd-mvp`.
 
 ## 0. Ako je aplikácia rozložená
 
-Hore sú štyri položky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo a mesiac s rokom; tým je určený mesačný plán, s ktorým pracuješ. Ak by pre rovnaké vozidlo a mesiac existovalo viac plánov, zobrazí sa výber plánu (vodiča) a nič sa nevyberie samo.
+Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo a mesiac s rokom; tým je určený mesačný plán, s ktorým pracuješ. Ak by pre rovnaké vozidlo a mesiac existovalo viac plánov, zobrazí sa výber plánu (vodiča) a nič sa nevyberie samo.
 
 - `Mesiac` je hlavná obrazovka. Tlačidlá `Pridať jazdu` a `Tankovanie` sú aj v `Jazdách`; tam sú stĺpce a hromadné akcie zbalené v ponukách `Stĺpce` a `Hromadné akcie`. Vľavo je súhrn plánu (stavy tachometra, cieľový nájazd, zaznamenané km osobitne služobné a súkromné, rozdiel voči plánu, počet jázd a tankovaní), vpravo chronologický zoznam jázd a tankovaní s tlačidlami `Pridať jazdu`, `Tankovanie` a `Export`. Nad nimi sú kroky `1 Plán`, `2 Jazdy a tankovania`, `3 Kontrola`, `4 Export`; každý krok je dostupný priamo a nie je medzi nimi povinné poradie.
 - `Jazdy` je úplná tabuľka jázd a tankovaní so všetkými filtrami, nastavením stĺpcov, výberom riadkov a hromadným mazaním.
 - `Evidencia` obsahuje `Autá` (aj prehľad priemernej spotreby), `Vodiči` a `Zákazníci`.
 - `Nastavenia` obsahujú firemné údaje, import zákazníkov, sviatky a zálohy.
 
-Formuláre pre novú jazdu, tankovanie a plán sa otvoria v okne po stlačení príslušného tlačidla. Generovanie jázd sa spustí len tlačidlom `Generuj jazdy` v súhrne plánu, nikdy samo pri prepnutí mesiaca. Ak koncový stav tachometra nie je zadaný, súhrn to hovorí a rozdiel voči plánu nehodnotí.
+Formuláre pre novú jazdu, tankovanie a plán sa otvoria v okne po stlačení príslušného tlačidla. Generovanie jázd sa spustí len tlačidlom `Generovať jazdy (uprednostniť pracovné dni)` v súhrne plánu, nikdy samo pri prepnutí mesiaca. Ak koncový stav tachometra nie je zadaný, súhrn to hovorí a rozdiel voči plánu nehodnotí.
 
-## 1. Prvé Nastavenie
+## 1. Prvé nastavenie
 
 Po prvom spustení otvor záložku `Nastavenia` a vyplň:
 - názov spoločnosti
@@ -23,7 +23,7 @@ Po prvom spustení otvor záložku `Nastavenia` a vyplň:
 
 Tieto údaje sa používajú v hlavičke aplikácie a pri exportoch.
 
-## 2. Založenie Základných Dát
+## 2. Založenie základných dát
 
 Pred generovaním jázd je potrebné vytvoriť:
 - auto
@@ -38,7 +38,7 @@ Vyplň:
 - objem nádrže
 - prípadne hlavného vodiča
 
-Ak nastavíš hlavnému autu vodiča, pri vytváraní nového mesačného plánu sa tento vodič predvyplní automaticky.
+Ak nastavíš autu hlavného vodiča, pri vytváraní nového mesačného plánu sa tento vodič predvyplní automaticky.
 
 Pri novom mesačnom pláne sa zároveň vie predvyplniť:
 - počiatočný stav km z koncového stavu predchádzajúceho mesiaca pre rovnaké auto
@@ -55,9 +55,9 @@ Pri zákazníkovi vyplň:
 - adresu
 - vzdialenosť od základne
 
-Ak vzdialenosť nevieš, môžeš použiť tlačidlo na dopočítanie z mapy.
+Ak vzdialenosť nevieš, pri zadávaní jazdy môžeš použiť tlačidlo `Odhadnúť vzdialenosť` (orientačný odhad cez online mapovú službu).
 
-## 3. Mesačný Plán
+## 3. Mesačný plán
 
 Na `Mesiaci` tlačidlom `Vytvoriť plán` (alebo v kroku `1 Plán` tlačidlom `Nový plán`) vytvor mesačný plán; zoznam plánov s filtrami je v kroku `1 Plán`:
 - vozidlo
@@ -75,7 +75,7 @@ Voliteľne môžeš zapnúť:
 Tento režim znamená:
 - 10 % z mesačného nájazdu sa vygeneruje ako súkromné jazdy
 - tieto jazdy budú viditeľné v zozname jázd
-- v exporte budú mať účel `Sukromna jazda`
+- v exporte budú mať účel `Súkromná jazda`
 - tieto km sa započítajú do celkového mesačného plánu
 
 ## 4. Tankovania
@@ -90,7 +90,7 @@ Na `Mesiaci` tlačidlom `Tankovanie` môžeš zapisovať tankovania:
 
 Mesačný plán sa priradí automaticky podľa auta a dátumu.
 
-## 5. Ručné Jazdy
+## 5. Ručné jazdy
 
 Ručná jazda slúži na:
 - reálne jazdy, ktoré chceš mať explicitne v evidencii
@@ -110,10 +110,10 @@ Ak zadáš rozsah `dátum do`, generátor v týchto dňoch nebude vytvárať ďa
 
 Rýchle zadanie služobnej cesty:
 - po výbere mesačného plánu sa `štart` vyplní adresou základne z plánu; ak ho prepíšeš, aplikácia ho už nemení
-- po výbere zákazníka sa vyplní `cieľ` a vzdialenosť z katalógu zákazníka; pri políčku vidíš zdroj čísla (`z katalógu zákazníka`, `odhad vzdialenosti` alebo `zadané ručne`)
+- po výbere zákazníka sa vyplní `cieľ` a vzdialenosť z číselníka zákazníkov; pri políčku vidíš zdroj čísla (`z číselníka zákazníkov`, `odhad vzdialenosti` alebo `zadané ručne`)
 - zaškrtávacie políčko `Cesta tam a späť` (predvolene zapnuté) vzdialenosť zdvojnásobí; číslo v poli je vždy to, ktoré sa uloží
 - číslo, ktoré napíšeš sám, aplikácia neprepíše pri zmene zákazníka ani políčka tam a späť; ak napíšeš presne automatickú hodnotu, počíta sa opäť ako automatická
-- pre cieľ mimo katalógu zákazníkov použi tlačidlo `Odhadnúť vzdialenosť`; ak služba nie je dostupná, zobrazí sa krátka správa a jazdu môžeš uložiť s ručne zadanou vzdialenosťou
+- pre cieľ mimo číselníka zákazníkov použi tlačidlo `Odhadnúť vzdialenosť`; ak služba nie je dostupná, zobrazí sa krátka správa a jazdu môžeš uložiť s ručne zadanou vzdialenosťou
 - ak už pre rovnaký deň a zákazníka jazda v načítanom zozname existuje, zobrazí sa upozornenie; jazdu môžeš aj tak uložiť
 - po uložení sa formulár vyčistí (plán a dátum ostanú) a tlačidlo sa počas ukladania zamkne, aby sa jazda neuložila dvakrát
 
@@ -121,12 +121,12 @@ Rýchle zadanie služobnej cesty:
 
 V zozname jázd je stĺpec `Odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Ak je posledné tankovanie s nezmyselnou cenou (mimo rozumného rozsahu), ďalšie jazdy ukážu `bez ceny`, kým nepribudne nové použiteľné tankovanie (aplikácia zámerne nepoužije staršie tankovanie). Stĺpec môžeš skryť v nastavení stĺpcov.
 
-## 6. Generovanie Jázd
+## 6. Generovanie jázd
 
 Na `Mesiaci` (vľavo v súhrne plánu):
 1. vyber vozidlo a mesiac
 2. podľa potreby zaškrtni 10 % súkromných km mimo evidencie
-3. klikni `Generuj jazdy` (pri chýbajúcich km sa tlačidlo volá `Vygenerovať chýbajúcich N km`); report je v kroku `3 Kontrola`, exporty v kroku `4 Export` alebo v ponuke `Export`
+3. klikni na `Generovať jazdy (uprednostniť pracovné dni)` (pri chýbajúcich km sa tlačidlo volá `Vygenerovať chýbajúcich N km`); report je v kroku `3 Kontrola`, exporty v kroku `4 Export` alebo v ponuke `Export`
 
 Generátor:
 - preferuje pracovné dni
@@ -135,23 +135,9 @@ Generátor:
 - negeneruje nezmyselné trasy
 - snaží sa držať dĺžku jazdy blízko reálnej vzdialenosti
 
-## 10. Záloha A Obnova
-
-V `Nastaveniach` si vieš zvoliť, ktoré sekcie chceš:
-- exportovať do JSON
-- importovať späť do aplikácie
-
-Možnosti importu:
-- `Úplná obnova vybraných sekcií`
-  Pri zapnutí a importe všetkých sekcií sa databáza obnoví presne zo zálohy.
-- bez zapnutia
-  Dáta sa len doplnia alebo aktualizujú bez mazania ostatných sekcií.
-
-Pri čiastočnom importe sa nevybrané sekcie nemenia.
-
 ## 7. Report
 
-Tlačidlo `Načítaj report` zobrazí:
+Tlačidlo `Načítať report znova` zobrazí:
 - celkový cieľ km v pláne
 - cieľ služobných km
 - evidované služobné km
@@ -163,21 +149,27 @@ Tlačidlo `Načítaj report` zobrazí:
 
 ## 8. Exporty
 
-### Export Jázd Pre Plán CSV
+### Export jázd pre plán CSV
+- tlačidlo `Jazdy plánu (CSV)` (v ponuke `Export` alebo v kroku `4 Export`)
 - jednoduchý export jázd pre vybraný plán
+- stĺpce: `Meno vodiča`, `ŠPZ`, `Dátum cesty`, `Km na začiatku`, `Km na konci`, `Účel cesty`, `Štartová adresa`, `Cieľová adresa`, `Vzdialenosť (km)`
 
-### Export Jázd Pre Plán Excel
-- export do excel šablóny knihy jázd
+### Export jázd pre plán Excel
+- tlačidlo `Jazdy plánu (Excel)`
+- export do excelovej šablóny knihy jázd
 - vypĺňa mesačné záložky za celý rok pre dané auto
 
-### Export Mesačného Plánu: Jazdy + Tankovania
-- ročný excel export jázd
-- navyše obsahuje hárok `Tankovania`
+### Export mesačného plánu: jazdy + tankovania
+- tlačidlo `Plán s tankovaniami (Excel)`
+- ročný export jázd do Excelu: mesačné záložky všetkých mesiacov roka pre vybrané vozidlo (nie len vybraný mesiac)
+- navyše obsahuje hárok `Tankovania` s tankovaniami za celý rok (stĺpce `Mesiac`, `Dátum`, `Litre`, `Cena (€)`, `Mesto`, `Zahraničie`, `Tachometer (km)`)
 
-### Export Reportu CSV
+### Export reportu CSV
+- tlačidlo `Report (CSV)`
 - kontrolný export čísel reportu
 
-### Export Filtrovaných Jázd
+### Export filtrovaných jázd
+- tlačidlá `Export filtrovaných jázd (CSV)` a `Export filtrovaných jázd (Excel)` v zozname `Jazdy`
 - exportuje len to, čo je práve vyfiltrované v tabuľke
 
 ## 9. Filtrovanie
@@ -189,7 +181,7 @@ V zoznamoch `Plány` a `Jazdy` môžeš filtrovať podľa:
 - mesiaca
 
 Pri jazdách môžeš navyše filtrovať:
-- len manuálne jazdy
+- len ručné jazdy
 - len generované jazdy
 - len súkromné jazdy
 - všetky jazdy
@@ -204,7 +196,7 @@ Pri zákazníkoch môžeš tiež:
 - prepínať medzi globálnym číselníkom a vlastným číselníkom konkrétneho auta
 - hromadne označiť alebo vyradiť vybraných zákazníkov pre generovanie jázd
 
-## 10. Editácia Záznamov
+## 10. Editácia záznamov
 
 Každý záznam je možné upraviť tlačidlom `Upraviť`. V zozname na `Mesiaci` nemajú riadky tlačidlá: klikni na riadok (alebo naň prejdi klávesnicou a stlač Enter), otvorí sa okno úpravy a v ňom je aj tlačidlo `Zmazať` s potvrdením.
 
@@ -220,14 +212,22 @@ Editácia sa otvára ako plný formulár, kde vidíš všetky polia naraz. To pl
 - jazdy
 - tankovania
 
-## 11. Záloha A Obnova
+## 11. Záloha a obnova
 
 V záložke `Nastavenia` je sekcia:
 - export zálohy do JSON
 - import zálohy z JSON
 - správa sviatkov a dní pracovného voľna
 
+V `Nastaveniach` si vieš zvoliť, ktoré sekcie chceš exportovať do JSON alebo importovať späť do aplikácie.
+
+Možnosti importu:
+- `Úplná obnova vybraných sekcií`: pri zapnutí a importe všetkých sekcií sa databáza obnoví presne zo zálohy
+- bez zapnutia: dáta sa len doplnia alebo aktualizujú bez mazania ostatných sekcií
+
+Pri čiastočnom importe sa nevybrané sekcie nemenia.
+
 Odporúčaný postup:
 1. pred aktualizáciou spraviť export zálohy
 2. odložiť súbor mimo servera
-3. až potom robiť update alebo redeploy
+3. až potom aplikáciu aktualizovať alebo znovu nasadiť

@@ -1,6 +1,6 @@
-# Kniha Jázd MVP (Docker)
+# Kniha jázd MVP (Docker)
 
-Docker-ready backend pre evidenciu jázd a automatické dopočítanie ciest na konci mesiaca.
+Backend pripravený pre Docker na evidenciu jázd a automatické dopočítanie jázd na konci mesiaca.
 
 ## 1. Spustenie
 
@@ -30,20 +30,20 @@ API beží na:
 ## 2. Čo systém vie
 
 - Evidencia vozidla, vodiča, zákazníkov a ich vzdialenosti od základne
-- Možnosť nastaviť na aute hlavného vodiča, ktorý sa pri novom mesačnom pláne predvyplní automaticky
+- Možnosť nastaviť autu hlavného vodiča, ktorý sa pri novom mesačnom pláne predvyplní automaticky
 - Evidencia objemu nádrže na vozidle + kontrola, aby tankovanie neprekročilo kapacitu nádrže
 - Pri tankovaní je možné vybrať vozidlo a dátum, plán sa priradí automaticky podľa mesiaca
 - Evidencia mesačného plánu (`start_odometer_km`, `end_odometer_km`)
 - Počas bežiaceho mesiaca môže zostať `end_odometer_km` prázdne; systém ho dočasne uloží rovnako ako `start_odometer_km`, aby sa dali evidovať tankovania a plán priebežne dopĺňať
 - Pri novom mesačnom pláne sa vie predvyplniť počiatočný stav km z koncového stavu predchádzajúceho mesiaca rovnakého auta
 - Základná adresa sa vie predvyplniť z predchádzajúceho plánu rovnakého auta a vodiča
-- Backend vie prázdny `start_odometer_km` dopočítať aj server-side z predchádzajúceho plánu, ak existuje
+- Backend vie prázdny `start_odometer_km` dopočítať aj na strane servera z predchádzajúceho plánu, ak existuje
 - Evidencia tankovaní
 - Ručný zápis jázd
 - Automatické generovanie chýbajúcich jázd na dorovnanie celkových km (preferencia pracovných dní)
 - Mesačný report s porovnaním odhadovanej spotreby a tankovania
-- Export jázd a reportu do CSV + export jázd do Excel (.xlsx)
-- Export mesačného plánu do jedného Excelu (jazdy + tankovania len z vybraného mesiaca)
+- Export jázd a reportu do CSV + export jázd do Excelu (.xlsx)
+- Export mesačného plánu do jedného Excelu (jazdy všetkých mesiacov roka pre vybrané vozidlo a navyše hárok `Tankovania` s tankovaniami za celý rok)
 - Voliteľné zohľadnenie 10 % súkromných km mimo evidencie jázd
 - Generované súkromné jazdy sa zobrazujú v zozname jázd aj v exportoch ako samostatné položky typu `Súkromná jazda`
 - Editácia a mazanie záznamov priamo z tabuliek (vozidlá, vodiči, zákazníci, plány, jazdy, tankovania)
@@ -54,10 +54,10 @@ API beží na:
 - Hromadné označovanie a odznačovanie zákazníkov vhodných pre generovanie
 - Výber viacerých riadkov v tabuľkách a hromadné mazanie
 - Filter plánov a jázd podľa auta, vodiča, roka a mesiaca
-- Export len manuálnych alebo len generovaných jázd
+- Export len ručných alebo len generovaných jázd
 - Rozhranie Mesačný sprievodca: horná navigácia Mesiac, Jazdy, Evidencia, Nastavenia; výber vozidla a mesiaca určuje plán, súhrn plánu z reportu, kroky Plán, Jazdy a tankovania, Kontrola, Export
-- Záložka Nastavenia: názov firmy, IČO, logo, adresa sídla/základne
-- Upload loga aj zo súboru (nielen URL)
+- Záložka Nastavenia: názov spoločnosti, IČO, logo, adresa sídla/základne
+- Nahrávanie loga aj zo súboru (nielen cez URL)
 - Import zákazníkov z CSV + mapovanie stĺpcov + dôvody zlyhania po riadkoch
 - Generátor jázd zohľadňuje dátumy tankovania a preferuje pracovné dni
 - Generátor sa vyhýba aj štátnym sviatkom a zadaným dňom pracovného voľna
@@ -70,11 +70,11 @@ API beží na:
 2. Nahraj zoznam zákazníkov (`/customers`)
 3. Vytvor mesiac (`/month-plans`)
 4. Zapíš reálne tankovania (`/refuels`) a prípadne ručné jazdy (`/trips`)
-5. Spusť generovanie (`POST /month-plans/{id}/generate`)
+5. Spusti generovanie (`POST /month-plans/{id}/generate`)
 6. Skontroluj report (`GET /month-plans/{id}/report`)
 7. Stiahni CSV (`GET /month-plans/{id}/trips.csv`, `GET /month-plans/{id}/report.csv`)
 
-## 4. Rýchly web klient
+## 4. Rýchly webový klient
 
 Po spustení otvor:
 
@@ -85,13 +85,12 @@ V UI vyplníš:
 1. vozidlo, vodiča a zákazníkov
 2. mesačný plán
 3. tankovania a prípadné ručné jazdy
-4. tlačidlo na automatické generovanie jázd a export CSV
+4. spusti tlačidlom automatické generovanie jázd a stiahni export CSV
 
 ## 5. Poznámky
 
-- Vzdialenosť ku klientovi je momentálne vstupné číslo (`distance_from_base_km`).
-- Ďalší krok: dopojiť online výpočet trás cez Google Maps / OpenRouteService.
-- Produkčne používaj reverzný proxy (Traefik/Nginx) a silné heslá v `.env`.
+- Vzdialenosť k zákazníkovi je číslo v poli `distance_from_base_km`; pri novej jazde alebo zákazníkovi ju vie aplikácia aj odhadnúť cez online služby (adresy cez Nominatim, trasa cez OSRM). Odhad je orientačný a treba ho skontrolovať.
+- V produkcii používaj reverzný proxy server (Traefik/Nginx) a silné heslá v `.env`.
 - Verejný Docker image: `ghcr.io/meotar14/kniha-jazd-mvp:latest`
 
 ## 6. Dokumentácia
