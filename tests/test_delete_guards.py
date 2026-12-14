@@ -86,3 +86,67 @@ def test_bulk_delete_source_and_its_copy_together(client, seed, db):
     assert r.json()["deleted"] == 2
     db.expire_all()
     assert db.get(models.Customer, copy_id) is None
+
+
+# ---- release 2, item 7: vehicle delete guards ---------------------------------------------------------------------
+
+def _free_vehicle_with_catalog(db):
+    """A vehicle with no month plans, one catalog customer X, and a copy Y of X (source_customer_id -> X)."""
+    vehicle = models.Vehicle(plate_number="TEST-FREE", model="Test Car Free", expected_consumption_l_per_100km=5.0, tank_capacity_l=40.0, use_custom_customer_catalog=True)
+    db.add(vehicle)
+    db.flush()
+    x = models.Customer(name="Customer Xray", address="Customer Xray Street 1, Testville", distance_from_base_km=7.0, vehicle_id=vehicle.id, created_at=OLD, updated_at=OLD)
+    db.add(x)
+    db.flush()
+    y = models.Customer(name="Customer Xray", address="Customer Xray Street 1, Testville", distance_from_base_km=7.0, source_customer_id=x.id, created_at=OLD, updated_at=OLD)
+    db.add(y)
+    db.commit()
+    return vehicle.id, x.id, y.id
+
+
+def test_delete_vehicle_detaches_copies_of_its_catalog_customers_and_keeps_their_updated_at(client, seed, db):
+    vehicle_id, x_id, y_id = _free_vehicle_with_catalog(db)
+    r = client.delete(f"/vehicles/{vehicle_id}")
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.get(models.Vehicle, vehicle_id) is None and db.get(models.Customer, x_id) is None
+    y = db.get(models.Customer, y_id)
+    assert y is not None and y.source_customer_id is None and y.updated_at == OLD
+
+
+def test_bulk_delete_vehicles_detaches_copies_and_reports_skipped(client, seed, db):
+    vehicle_id, x_id, y_id = _free_vehicle_with_catalog(db)
+    r = client.post("/vehicles/bulk-delete", json={"ids": [vehicle_id, seed["vehicle_id"], 9999]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["deleted"] == 1, body
+    assert body["skipped"] == [{"id": seed["vehicle_id"], "reason": "used in month plans"}], body
+    db.expire_all()
+    assert db.get(models.Vehicle, vehicle_id) is None and db.get(models.Vehicle, seed["vehicle_id"]) is not None
+    y = db.get(models.Customer, y_id)
+    assert y.source_customer_id is None and y.updated_at == OLD
+
+
+def _trip_on_catalog_customer(client, seed, x_id):
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-02", "customer_id": x_id, "start_address": "Test Start", "end_address": "Test End", "distance_km": 5.0})
+    assert r.status_code == 200, r.text
+
+
+def test_delete_vehicle_whose_catalog_customer_is_used_in_a_trip_answers_409_and_changes_nothing(client, seed, db):
+    vehicle_id, x_id, y_id = _free_vehicle_with_catalog(db)
+    _trip_on_catalog_customer(client, seed, x_id)
+    r = client.delete(f"/vehicles/{vehicle_id}")
+    assert r.status_code == 409, r.text
+    db.expire_all()
+    assert db.get(models.Vehicle, vehicle_id) is not None and db.get(models.Customer, x_id) is not None
+    assert db.get(models.Customer, y_id).source_customer_id == x_id
+
+
+def test_bulk_delete_vehicles_skips_a_vehicle_whose_catalog_customer_is_used_in_a_trip(client, seed, db):
+    vehicle_id, x_id, y_id = _free_vehicle_with_catalog(db)
+    _trip_on_catalog_customer(client, seed, x_id)
+    r = client.post("/vehicles/bulk-delete", json={"ids": [vehicle_id]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"deleted": 0, "skipped": [{"id": vehicle_id, "reason": "customers used in trips"}]}
+    db.expire_all()
+    assert db.get(models.Vehicle, vehicle_id) is not None and db.get(models.Customer, x_id) is not None

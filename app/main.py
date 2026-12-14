@@ -1430,15 +1430,36 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
     return serialize_vehicle(vehicle)
 
 
+def _vehicle_delete_blocker(db: Session, vehicle_id: int) -> str | None:
+    """Why a vehicle cannot be deleted, or None. The schema refers to a vehicle from month_plans.vehicle_id and
+    customers.vehicle_id (its own catalog, deleted with it); those catalog customers may in turn be used by trips."""
+    if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
+        return "used in month plans"
+    catalog_ids = db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle_id)
+    if db.query(models.Trip).filter(models.Trip.customer_id.in_(catalog_ids)).first():
+        return "customers used in trips"
+    return None
+
+
+def _delete_vehicle_rows(db: Session, vehicle: models.Vehicle) -> None:
+    catalog_ids = [row[0] for row in db.query(models.Customer.id).filter(models.Customer.vehicle_id == vehicle.id).all()]
+    if catalog_ids:
+        _detach_customer_copies(db, catalog_ids)
+        db.query(models.Customer).filter(models.Customer.id.in_(catalog_ids)).delete(synchronize_session=False)
+    db.delete(vehicle)
+
+
 @app.delete("/vehicles/{vehicle_id}")
 def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
         raise HTTPException(status_code=404, detail="vehicle not found")
-    if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == vehicle_id).first():
+    blocker = _vehicle_delete_blocker(db, vehicle_id)
+    if blocker == "used in month plans":
         raise HTTPException(status_code=409, detail="vehicle is used in month plans")
-    db.query(models.Customer).filter(models.Customer.vehicle_id == vehicle_id).delete(synchronize_session=False)
-    db.delete(vehicle)
+    if blocker:
+        raise HTTPException(status_code=409, detail="vehicle's customers are used in trips")
+    _delete_vehicle_rows(db, vehicle)
     db.commit()
     return {"deleted": True, "id": vehicle_id}
 
@@ -2000,17 +2021,20 @@ def delete_trip(trip_id: int, db: Session = Depends(get_db)) -> dict:
 @app.post("/vehicles/bulk-delete")
 def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
+    skipped: list[dict] = []
     for entity_id in payload.ids:
         vehicle = db.get(models.Vehicle, entity_id)
         if not vehicle:
             continue
-        if db.query(models.MonthPlan).filter(models.MonthPlan.vehicle_id == entity_id).first():
+        blocker = _vehicle_delete_blocker(db, entity_id)
+        if blocker:
+            skipped.append({"id": entity_id, "reason": blocker})
             continue
-        db.query(models.Customer).filter(models.Customer.vehicle_id == entity_id).delete(synchronize_session=False)
-        db.delete(vehicle)
+        _delete_vehicle_rows(db, vehicle)
+        db.flush()
         deleted += 1
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "skipped": skipped}
 
 
 @app.post("/drivers/bulk-delete")
