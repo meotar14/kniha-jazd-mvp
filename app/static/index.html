@@ -1064,6 +1064,7 @@
 
       async function loadVehicles() {
         vehiclesCache = await callApi("/vehicles");
+        pruneSelectionToRows("vehicles", vehiclesCache);
         render("vehicles_table", tableHtml(
           ["id", "plate_number", "model", "default_driver_name", "use_custom_customer_catalog", "expected_consumption_l_per_100km", "tank_capacity_l"],
           vehiclesCache,
@@ -1075,6 +1076,7 @@
 
       async function loadDrivers() {
         driversCache = await callApi("/drivers");
+        pruneSelectionToRows("drivers", driversCache);
         render("drivers_table", tableHtml(["id", "full_name", "license_number"], driversCache,
           r => `<button class='btn-small' onclick='editDriver(${r.id})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteDriver(${r.id})'>Zmazať</button>`,
           "drivers"
@@ -1088,6 +1090,7 @@
         const vehiclePart = customer_filter_vehicle.value ? `&vehicle_id=${encodeURIComponent(customer_filter_vehicle.value)}` : "";
         customersCache = await callApi(`/customers?sort_by=${encodeURIComponent(sortBy)}&sort_dir=${encodeURIComponent(sortDir)}${vehiclePart}`);
         allCustomersCache = await callApi("/customers?all_catalogs=true");
+        pruneSelectionToRows("customers", customersCache);
         render("customers_table", tableHtml(["id", "name", "address", "distance_from_base_km", "active_for_generation", "catalog_name", "created_at", "updated_at"], customersCache,
           r => `<button class='btn-small' onclick='editCustomer(${r.id})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteCustomer(${r.id})'>Zmazať</button>`,
           "customers"
@@ -1122,6 +1125,7 @@
         const vehicle = plan_filter_vehicle.value ? `vehicle_id=${encodeURIComponent(plan_filter_vehicle.value)}&` : "";
         const driver = plan_filter_driver.value ? `driver_id=${encodeURIComponent(plan_filter_driver.value)}&` : "";
         plansCache = await callApi(`/month-plans?${year}${month}${vehicle}${driver}`);
+        pruneSelectionToRows("plans", plansCache);
         render("plans_table", tableHtml(
           ["id", "year", "month_name", "vehicle_plate_number", "driver_name", "month_km", "base_address", "start_odometer_km", "end_odometer_km"],
           plansCache,
@@ -1156,6 +1160,16 @@
         return removed;
       }
 
+      // Shared by the bulk deletes: prune the selection to the rows shown now, then tell the real number in the confirm text.
+      // Returns null when nothing is left to delete (the reason was shown), else { ids, confirmText }.
+      function prepareBulkDelete(entityKey, rows, none, noun) {
+        const hidden = pruneSelectionToRows(entityKey, rows);
+        const ids = Array.from(selectedIds[entityKey]);
+        if (!ids.length) { show(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
+        const hiddenNote = hidden ? ` (${hidden} vybraných ${noun} mimo aktuálneho zoznamu sa nezmaže.)` : "";
+        return { ids, confirmText: `Zmazať ${ids.length} vybraných ${noun}?${hiddenNote}` };
+      }
+
       async function loadTripsFiltered() {
         tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
         pruneSelectionToRows("trips", tripsCache);
@@ -1171,6 +1185,7 @@
         const planId = Number(list_mid_refuels.value || x_mid.value || 0);
         if (!planId) { show("Vyber mesačný plán pre tankovania"); return; }
         refuelsCache = await callApi(`/month-plans/${planId}/refuels`);
+        pruneSelectionToRows("refuels", refuelsCache);
         render("refuels_table", tableHtml(["id", "month_plan_id", "refuel_date", "liters", "total_price_eur", "location_city", "is_foreign", "odometer_km"], refuelsCache,
           r => `<button class='btn-small' onclick='editRefuel(${r.id})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteRefuel(${r.id})'>Zmazať</button>`,
           "refuels"
@@ -1345,9 +1360,9 @@
       }
 
       async function bulkDeleteVehicles() {
-        const ids = Array.from(selectedIds.vehicles);
-        if (!ids.length) { show("Vyber aspoň jedno auto."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných áut?`)) return;
+        const plan = prepareBulkDelete("vehicles", vehiclesCache, "Vyber aspoň jedno auto.", "áut");
+        if (!plan || !confirm(plan.confirmText)) return;
+        const ids = plan.ids;
         try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { show(e.message); }
       }
 
@@ -1375,9 +1390,9 @@
       }
 
       async function bulkDeleteDrivers() {
-        const ids = Array.from(selectedIds.drivers);
-        if (!ids.length) { show("Vyber aspoň jedného vodiča."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných vodičov?`)) return;
+        const plan = prepareBulkDelete("drivers", driversCache, "Vyber aspoň jedného vodiča.", "vodičov");
+        if (!plan || !confirm(plan.confirmText)) return;
+        const ids = plan.ids;
         try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { show(e.message); }
       }
 
@@ -1415,9 +1430,9 @@
       }
 
       async function bulkDeleteCustomers() {
-        const ids = Array.from(selectedIds.customers);
-        if (!ids.length) { show("Vyber aspoň jedného zákazníka."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných zákazníkov?`)) return;
+        const plan = prepareBulkDelete("customers", customersCache, "Vyber aspoň jedného zákazníka.", "zákazníkov");
+        if (!plan || !confirm(plan.confirmText)) return;
+        const ids = plan.ids;
         try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { show(e.message); }
       }
 
@@ -1466,9 +1481,9 @@
       }
 
       async function bulkDeletePlans() {
-        const ids = Array.from(selectedIds.plans);
-        if (!ids.length) { show("Vyber aspoň jeden plán."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných plánov?`)) return;
+        const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "plánov");
+        if (!plan || !confirm(plan.confirmText)) return;
+        const ids = plan.ids;
         try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); render("refuels_table", ""); } catch (e) { show(e.message); }
       }
 
@@ -1555,9 +1570,9 @@
       }
 
       async function bulkDeleteRefuels() {
-        const ids = Array.from(selectedIds.refuels);
-        if (!ids.length) { show("Vyber aspoň jedno tankovanie."); return; }
-        if (!confirm(`Zmazať ${ids.length} vybraných tankovaní?`)) return;
+        const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "tankovaní");
+        if (!plan || !confirm(plan.confirmText)) return;
+        const ids = plan.ids;
         try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { show(e.message); }
       }
 
