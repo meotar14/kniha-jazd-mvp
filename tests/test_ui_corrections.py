@@ -1,5 +1,6 @@
 """Correction round 1 for the Mesačný sprievodca: logic cut out of app/static/index.html and run under node. NOT run in a browser."""
 import json
+import re
 
 from ui_helpers import needs_node, run_node
 
@@ -363,7 +364,7 @@ function openFormModal() { said.push("OPENED"); }
 
 def test_dead_code_is_gone():
     html = _html()
-    for gone in ("header_meta", "mini-meta", "brand-watermark", ".ctxbar"):
+    for gone in ("header_meta", "mini-meta", ".ctxbar"):
         assert gone not in html, gone
     assert "position: relative; overflow-x" not in html
     nastavenia = html[html.index('<section id="tab-nastavenia"'):html.index('<div class="modal" id="modal_trip"')]
@@ -438,27 +439,59 @@ function modalFocusable() { return []; }
     assert out == {"withDelete": False, "without": True}
 
 
-def test_no_logo_shows_the_built_in_mark_and_a_configured_logo_replaces_it():
-    stubs = """
+def _logo_stubs():
+    return """
 const company_logo = { style: { display: "none" }, src: "" };
 const brand_mark = { style: { display: "inline-flex" } };
-let imageBehaviour = "load";
-const SERVER_DEFAULT_LOGO = "/assets/airo_default_logo.png";
-class Image { set src(v) { this._src = v; setTimeout(() => (imageBehaviour === "load" ? this.onload() : this.onerror()), 0); } }
+const vars = {};
+const document = { body: { style: { setProperty(k, v) { vars[k] = v; } } } };
+let failing = new Set();
+const DEFAULT_BRAND_LOGO = "/assets/airo_default_logo.png";
+class Image { set src(v) { this._src = v; setTimeout(() => (failing.has(v) ? this.onerror() : this.onload()), 0); } }
 """
-    out = run_node(stubs, ["applyBrandLogo"], """
+
+
+def test_default_and_custom_logo_show_in_the_corner_and_set_the_watermark():
+    out = run_node(_logo_stubs(), ["applyBrandLogo"], """
       const tick = () => new Promise(r => setTimeout(r, 5));
-      applyBrandLogo(null); await tick();
-      applyBrandLogo(SERVER_DEFAULT_LOGO); await tick();   // the server answers with its default path when nothing is configured
-      const none = { logo: company_logo.style.display, mark: brand_mark.style.display };
-      applyBrandLogo("/logo.png"); await tick();
-      const configured = { logo: company_logo.style.display, mark: brand_mark.style.display, src: company_logo.src };
-      imageBehaviour = "fail"; applyBrandLogo("/missing.png"); await tick();
-      console.log(JSON.stringify({ none, configured, broken: { logo: company_logo.style.display, mark: brand_mark.style.display } }));
+      const snap = () => ({ logo: company_logo.style.display, mark: brand_mark.style.display, src: company_logo.src, wm: vars["--brand-watermark"] });
+      applyBrandLogo(null); await tick(); const empty = snap();
+      applyBrandLogo("/assets/airo_default_logo.png"); await tick(); const serverDefault = snap();   // the server's default path is a real logo, not "no logo"
+      applyBrandLogo("/logo.png"); await tick(); const custom = snap();
+      console.log(JSON.stringify({ empty, serverDefault, custom }));
     """)
-    assert out["none"] == {"logo": "none", "mark": "inline-flex"}
-    assert out["configured"] == {"logo": "block", "mark": "none", "src": "/logo.png"}
-    assert out["broken"] == {"logo": "none", "mark": "inline-flex"}
+    default = {"logo": "block", "mark": "none", "src": "/assets/airo_default_logo.png",
+               "wm": 'url("/assets/airo_default_logo.png")'}
+    assert out["empty"] == default
+    assert out["serverDefault"] == default
+    assert out["custom"] == {"logo": "block", "mark": "none", "src": "/logo.png", "wm": 'url("/logo.png")'}
+
+
+def test_failing_custom_logo_falls_back_to_default_and_failing_default_shows_the_neutral_mark():
+    out = run_node(_logo_stubs(), ["applyBrandLogo"], """
+      const tick = () => new Promise(r => setTimeout(r, 5));
+      const snap = () => ({ logo: company_logo.style.display, mark: brand_mark.style.display, src: company_logo.src, wm: vars["--brand-watermark"] });
+      failing = new Set(["/missing.png"]);
+      applyBrandLogo("/missing.png"); await tick(); const fallback = snap();
+      failing = new Set(["/missing.png", DEFAULT_BRAND_LOGO]);
+      applyBrandLogo("/missing.png"); await tick(); const allBroken = snap();
+      console.log(JSON.stringify({ fallback, allBroken }));
+    """)
+    assert out["fallback"] == {"logo": "block", "mark": "none", "src": "/assets/airo_default_logo.png",
+                               "wm": 'url("/assets/airo_default_logo.png")'}
+    assert out["allBroken"]["logo"] == "none"
+    assert out["allBroken"]["mark"] == "inline-flex"
+
+
+def test_the_background_watermark_is_faint_tiled_behind_everything_and_never_catches_clicks():
+    html = _html()
+    rule = re.search(r"body::before\s*\{([^}]*)\}", html).group(1)
+    for needle in ("var(--brand-watermark)", "position: fixed", "pointer-events: none", "background-repeat: repeat",
+                   "background-size: 120px auto", "rotate(-18deg)", "z-index: -1"):
+        assert needle in rule, needle
+    light = float(re.search(r"opacity:\s*([0-9.]+)", rule).group(1))
+    dark = float(re.search(r'body\[data-theme="dark"\]::before\s*\{[^}]*opacity:\s*([0-9.]+)', html).group(1))
+    assert 0.02 <= light <= 0.06 and light < dark <= 0.1
 
 
 # ---- Round 2 ----
