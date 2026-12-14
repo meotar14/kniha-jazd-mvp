@@ -14,8 +14,8 @@
         --accent: #f9a825;
         --accent-2: #e69500;
         --accent-ink: #002d72;
-        --nav: #002d72;
-        --nav-ink: #ffffff;
+        --nav: #ffffff;
+        --nav-ink: #002d72;
         --panel: #fffdf4;
         --danger: #b3261e;
         --danger-ink: #ffffff;
@@ -34,7 +34,7 @@
         --accent: #f9a825;
         --accent-2: #ffbf47;
         --accent-ink: #0a1428;
-        --nav: #06101f;
+        --nav: #0d1b36;
         --nav-ink: #f5ecd0;
         --panel: #0e1c38;
         --danger: #ff8a80;
@@ -57,7 +57,7 @@
       .skip { position: absolute; left: -999px; top: 0; background: var(--card); color: var(--ink); padding: 8px 12px; z-index: 3000; }
       .skip:focus { left: 8px; top: 8px; }
       .wrap { max-width: 1460px; margin: 0 auto; padding: 18px; position: relative; }
-      .topnav { background: var(--nav); color: var(--nav-ink); }
+      .topnav { background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); }
       .topnav-inner {
         max-width: 1460px; margin: 0 auto; padding: 10px 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
       }
@@ -66,14 +66,19 @@
       h1 { margin: 0; font-size: 1.25rem; }
       h2 { margin: 0 0 10px; font-size: 1.05rem; }
       .muted { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
-      .topnav .muted, .topnav .mini-meta { color: inherit; opacity: 0.85; margin: 0; }
+      .topnav .muted, .topnav .mini-meta { color: var(--muted); margin: 0; }
       .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 auto 0 12px; }
+      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+      .topnav .ctx-top select, .topnav .ctx-top input, .topnav .ctx-top button { margin: 0; width: auto; border-radius: 10px; border: 1px solid var(--ink); font-weight: 700; }
+      .topnav .ctx-top input { width: 84px; }
+      .topnav .ctx-top .ctx-step button { width: 36px; padding: 9px 0; }
+      .ctx-top label { position: absolute; left: -9999px; }
       .tab-btn {
         width: auto; margin: 0; border: 0; background: transparent; color: var(--nav-ink);
         font-weight: 700; padding: 10px 16px; border-radius: 8px; border-bottom: 3px solid transparent;
       }
-      .tab-btn:hover { background: rgba(255, 255, 255, 0.12); }
-      .tab-btn.active { background: var(--accent); color: var(--accent-ink); }
+      .tab-btn:hover { background: var(--panel); }
+      .tab-btn.active { border-bottom-color: var(--accent); border-radius: 8px 8px 0 0; }
       .tab-panel { display: none; }
       .tab-panel.active { display: block; }
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
@@ -137,9 +142,12 @@
         border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
       }
       .notice.show { display: block; }
-      .page-title { margin: 0 0 12px; font-size: 1.35rem; }
+      .page-title { margin: 0; font-size: 2rem; font-weight: 800; }
+      .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0 18px; }
+      .page-sub { margin: 4px 0 0; color: var(--muted); }
+      .today { margin: 0; color: var(--muted); font-size: 0.9rem; }
       .ctxbar { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(90px, 0.6fr) auto minmax(180px, 1.4fr); gap: 10px; align-items: end; margin-bottom: 10px; }
-      .ctxbar > div[hidden] { display: none; }
+      .ctx-top [hidden] { display: none; }
       .ctxbar label { margin-bottom: 4px; }
       .ctxbar select, .ctxbar input, .ctxbar button { margin-bottom: 0; }
       .ctx-step { display: flex; gap: 6px; }
@@ -174,23 +182,29 @@
           <button class="tab-btn" data-tab="evidencia" onclick="openTab('evidencia')">Evidencia</button>
           <button class="tab-btn" data-tab="nastavenia" onclick="openTab('nastavenia')">Nastavenia</button>
         </nav>
-        <button id="theme_toggle" style="width:auto;margin:0;" onclick="toggleTheme()">Prepnúť tmavý režim</button>
+        <div class="ctx-top" role="group" aria-label="Vozidlo a obdobie">
+          <label for="ctx_vehicle">Vozidlo</label><select id="ctx_vehicle" onchange="onContextChange()"></select>
+          <label for="ctx_month">Mesiac</label><select id="ctx_month" onchange="onContextChange()"></select>
+          <label for="ctx_year">Rok</label><input id="ctx_year" type="number" min="2000" max="2100" onchange="onContextChange()" />
+          <span class="ctx-step">
+            <button type="button" id="ctx_prev" aria-label="Predchádzajúci mesiac" title="Predchádzajúci mesiac" onclick="shiftContextMonth(-1)">‹</button>
+            <button type="button" id="ctx_next" aria-label="Nasledujúci mesiac" title="Nasledujúci mesiac" onclick="shiftContextMonth(1)">›</button>
+          </span>
+          <span id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></span>
+        </div>
+        <button id="theme_toggle" style="width:auto;margin:0;" onclick="toggleTheme()" aria-label="Prepnúť tmavý režim" title="Prepnúť tmavý režim">◐</button>
       </div>
     </header>
     <div class="wrap" id="main">
       <div id="save_notice" class="notice" role="status">Uložené.</div>
 
       <section id="tab-mesiac" class="tab-panel active">
-        <h2 class="page-title">Mesačný prehľad</h2>
-        <div class="ctxbar card" id="ctxbar" role="group" aria-label="Vozidlo a obdobie">
-          <div><label for="ctx_vehicle">Vozidlo</label><select id="ctx_vehicle" onchange="onContextChange()"></select></div>
-          <div><label for="ctx_month">Mesiac</label><select id="ctx_month" onchange="onContextChange()"></select></div>
-          <div><label for="ctx_year">Rok</label><input id="ctx_year" type="number" min="2000" max="2100" onchange="onContextChange()" /></div>
-          <div class="ctx-step">
-            <button type="button" id="ctx_prev" aria-label="Predchádzajúci mesiac" title="Predchádzajúci mesiac" onclick="shiftContextMonth(-1)">‹</button>
-            <button type="button" id="ctx_next" aria-label="Nasledujúci mesiac" title="Nasledujúci mesiac" onclick="shiftContextMonth(1)">›</button>
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">Mesačná kniha jázd</h2>
+            <p class="page-sub">Spravuj jazdy, tankovania a kilometre za vybraný mesiac.</p>
           </div>
-          <div id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></div>
+          <p class="today" id="today_line"></p>
         </div>
         <div id="ctx_state" class="ctx-state" role="status" aria-live="polite"></div>
         <div class="grid">
@@ -699,6 +713,10 @@
       }
 
       // Writes the context into the controls and the legacy mirrors. Never loads, never generates.
+      function renderToday(now) {
+        today_line.textContent = `Dnes je ${now.getDate()}. ${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
+      }
+
       function syncGuideContext() {
         if (guideSyncing) return;
         guideSyncing = true;
@@ -728,6 +746,7 @@
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
+          renderToday(new Date());
           ctx_plan.innerHTML = resolved.matches.length < 2 ? "" :
             `<option value="">-- vyber plán --</option>` + resolved.matches.map(p => `<option value="${esc(p.id)}">${esc(p.driver_name)} | plán #${esc(p.id)}</option>`).join("");
           ctx_plan.value = resolved.planId === null ? "" : String(resolved.planId);
