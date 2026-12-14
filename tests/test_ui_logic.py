@@ -17,6 +17,7 @@ function render() {}
 function tableHtml() { return ""; }
 function buildTripsQuery() { return ""; }
 function updateTripDuplicateWarning() {}
+const trips_fuel_summary = { textContent: "" };
 function visibleTripColumns() { return []; }
 async function callApi(path, method = "GET", body = null) {
   calls.push({ path, method, body });
@@ -24,7 +25,7 @@ async function callApi(path, method = "GET", body = null) {
   return { deleted: true };
 }
 """
-BULK_FUNCS = ["pruneSelectionToRows", "loadTripsFiltered", "bulkDeleteTrips"]
+BULK_FUNCS = ["pruneSelectionToRows", "fuelSummaryText", "loadTripsFiltered", "bulkDeleteTrips"]
 REPORT = "console.log(JSON.stringify({ posts: calls.filter(c => c.method === 'POST'), confirms, left: [...selectedIds.trips].sort() }));"
 
 

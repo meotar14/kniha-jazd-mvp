@@ -9,7 +9,7 @@ pytestmark = needs_node
 def test_cr1_f1_text_that_starts_with_a_date_stays_whole_in_the_table():
     out = run_node(
         "const selectedIds = {};",
-        ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tableHtml"],
+        ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tripColumnLabel", "tableHtml"],
         """
         const rows = [{ id: 1, note: "2026-03-05 návšteva u zákazníka", name: "2026-03-05", created_at: "2026-03-05T10:20:30.123456", updated_at: "2026-03-05T10:20:30", other: "2026-03-05T10:20:30+01:00" }];
         console.log(JSON.stringify({ html: tableHtml(["note", "name", "created_at", "updated_at", "other"], rows) }));
@@ -102,7 +102,7 @@ def test_cr1_f3_column_selector_options_are_escaped():
         let tripColumnOrder = ['"><img src=x onerror=alert(1)>'];
         let hiddenTripColumns = new Set();
         """,
-        ["escapeAttr", "esc", "refreshTripColumnSelector"],
+        ["escapeAttr", "esc", "tripColumnLabel", "refreshTripColumnSelector"],
         "refreshTripColumnSelector(); console.log(JSON.stringify({ html: trip_column_select.innerHTML }));",
     )
     assert "<img" not in out["html"]
@@ -140,7 +140,7 @@ def test_cr1_f5_ids_in_markup_are_numbers():
         function render(id, h) { html = h; }
         async function callApi() { return [{ id: %s, plate_number: "X" }]; }
         """ % json.dumps(evil),
-        ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tableHtml", "loadVehicles"],
+        ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tripColumnLabel", "tableHtml", "loadVehicles"],
         "await loadVehicles(); console.log(JSON.stringify({ html }));",
     )
     import re

@@ -225,6 +225,7 @@
               <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
               <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
             </div>
+            <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
           </div>
@@ -466,7 +467,7 @@
       let monthPlanBaseTouched = false;
       let settingsCache = null;
       let metaCache = null;
-      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "generated", "note"];
+      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "generated", "note", "fuel_estimate"];
       // Browser storage can throw (private mode, blocked storage) or hold garbage: always fall back to a default.
       function storageGetText(key, fallback = null) {
         try {
@@ -668,13 +669,44 @@
         return value ? `<span class="pill private">súkromná</span>` : "";
       }
 
+      // Header text: the raw column key, except the estimate column (always called an estimate).
+      function tripColumnLabel(column) {
+        return column === "fuel_estimate" ? "odhad paliva" : column;
+      }
+
+      function formatSkNumber(value, digits) {
+        return Number(value).toFixed(digits).replace(".", ",");
+      }
+
+      // INFORMATIVE ESTIMATE of the fuel cost of a manual trip (declared consumption x price of the last refuel).
+      // Not an invoice, not a reimbursement, not tax evidence; nothing is stored. Shown for manual non-private rows only.
+      function formatFuelEstimate(row) {
+        if (!row || row.generated || row.is_private) return "";
+        const est = row.fuel_estimate;
+        if (!est) return "";
+        if (est.cost_eur === null || est.cost_eur === undefined) {
+          const why = est.litres === null || est.litres === undefined
+            ? "Vozidlo nemá zadanú spotrebu."
+            : `Odhad spotreby ${formatSkNumber(est.litres, 1)} l, ale chýba použiteľné tankovanie s cenou.`;
+          return `<span title="${esc(`odhad paliva: bez ceny. ${why} Orientačný údaj, nie účtovný doklad.`)}">bez ceny</span>`;
+        }
+        const detail = `${formatSkNumber(est.litres, 1)} l × ${formatSkNumber(est.price_per_litre, 3)} EUR/l, tankovanie ${formatDateSk(est.price_date)}`;
+        const title = `odhad paliva: ${detail}. Orientačný údaj, nie účtovný doklad.`;
+        return `<span title="${esc(title)}">odhad paliva: ~${esc(formatSkNumber(est.cost_eur, 2))} EUR</span><br><small>${esc(detail)}</small>`;
+      }
+
+      function fuelSummaryText(summary) {
+        if (!summary || !summary.manual_trips) return "";
+        return `Odhad paliva je len orientačný (nie je to účtovný údaj). Ručné jazdy bez ceny: ${summary.unpriced} z ${summary.manual_trips}.`;
+      }
+
       function tableHtml(columns, rows, actionBuilder = null, entityKey = null) {
         if (!rows || rows.length === 0) {
           return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Ziadne data</td></tr></tbody>";
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
-        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(c)}</th>`).join("")}${headActions}</tr></thead>`;
+        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
@@ -683,6 +715,7 @@
           const cells = columns.map(c => {
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
+            if (c === "fuel_estimate") return `<td>${formatFuelEstimate(r)}</td>`;
             if (c.includes("date")) return `<td>${esc(formatDateSk(r[c]) ?? "")}</td>`;
             if (typeof r[c] === "string" && formatDateSk(r[c]) !== r[c]) return `<td>${esc(formatDateSk(r[c]))}</td>`;
             if (typeof r[c] === "boolean") return `<td>${r[c] ? "áno" : "nie"}</td>`;
@@ -706,7 +739,7 @@
       function refreshTripColumnSelector() {
         trip_column_select.innerHTML = tripColumnOrder.map(c => {
           const hiddenMark = hiddenTripColumns.has(c) ? " (skryty)" : "";
-          return `<option value=\"${esc(c)}\">${esc(c)}${hiddenMark}</option>`;
+          return `<option value=\"${esc(c)}\">${esc(tripColumnLabel(c))}${hiddenMark}</option>`;
         }).join("");
       }
 
@@ -1328,7 +1361,11 @@
       }
 
       async function loadTripsFiltered() {
-        tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
+        // the estimate is requested only while its column is shown
+        const withFuel = visibleTripColumns().includes("fuel_estimate");
+        const data = await callApi(`/trips?${buildTripsQuery()}${withFuel ? "&fuel_estimate=true" : ""}`);
+        tripsCache = Array.isArray(data) ? data : data.trips;
+        trips_fuel_summary.textContent = withFuel && !Array.isArray(data) ? fuelSummaryText(data.fuel_estimate_summary) : "";
         pruneSelectionToRows("trips", tripsCache);
         updateTripDuplicateWarning();
         render("trips_table", tableHtml(
