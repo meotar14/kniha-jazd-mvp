@@ -1267,7 +1267,8 @@
           const q = `base_address=${encodeURIComponent(base)}&destination_address=${encodeURIComponent(destination)}`;
           const estimate = await callApi(`/distance-estimate?${q}`);
           // the answer belongs to the destination it was asked for; the form may have moved on meanwhile
-          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination) {
+          const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
+          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination || baseNow !== base) {
             if (t_estimate_msg.textContent === "Odhad vzdialenosti sa počíta…") t_estimate_msg.textContent = "";
             return;
           }
@@ -1281,7 +1282,9 @@
           recomputeTripKm();
           t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${oneWay.toFixed(1)} km jedným smerom (orientačný údaj, skontroluj).`;
         } catch (e) {
-          if (seq === tripEstimateSeq && t_end.value.trim() === destination) t_estimate_msg.textContent = estimateFailureText(e);
+          const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
+          if (seq === tripEstimateSeq && t_end.value.trim() === destination && baseNow === base) t_estimate_msg.textContent = estimateFailureText(e);
+          else if (t_estimate_msg.textContent === "Odhad vzdialenosti sa počíta…") t_estimate_msg.textContent = "";
         } finally {
           t_estimate.disabled = false;
         }

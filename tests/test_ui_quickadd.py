@@ -635,3 +635,20 @@ def test_typing_a_destination_still_drops_an_automatic_estimate_but_keeps_a_type
       console.log(JSON.stringify({ a, b: { km: t_dist.value, src: t_dist_source.textContent } }));
     """)
     assert out == {"a": {"km": "", "src": "", "msg": ""}, "b": {"km": "44", "src": "zadané ručne"}}
+
+
+# ---- D3 the start address belongs to the estimate too ----
+
+@needs_node
+def test_late_estimate_after_the_start_address_changed_is_ignored_and_leaves_no_computing_text():
+    out = _est(LATE_SETUP + """
+      t_start.value = "Other Base 2, Testville";   // e.g. a plan change re-prefilled the start
+      release({ one_way_km: 12.3 }); await pending;
+    """ + LATE_REPORT)
+    assert out["km"] == "" and out["src"] == "" and out["msg"] == "" and out["btn"] is False
+
+
+@needs_node
+def test_late_estimate_is_applied_when_start_and_destination_are_unchanged():
+    out = _est(LATE_SETUP + "t_start.value = '  Base Street 1, Testville '; release({ one_way_km: 12.3 }); await pending;" + LATE_REPORT)
+    assert out["km"] == "24.6"
