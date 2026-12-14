@@ -66,13 +66,15 @@ const allCustomersCache = [
 ];
 function mkEl(v = "") { return { value: v, checked: false, disabled: false, textContent: "", dataset: {} }; }
 const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
+const t_mid = mkEl(), x_mid = mkEl(), t_date = mkEl(), t_dup_warn = mkEl();
+let tripsCache = [];
 t_roundtrip.checked = true;
 const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }
 function toggle(on) { t_roundtrip.checked = on; recomputeTripKm(); }
 """
-KM_FUNCS = ["holdsUserValue", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "isoDatePart", "updateTripDuplicateWarning", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 
@@ -161,7 +163,7 @@ def test_page_has_the_roundtrip_checkbox_and_the_source_line():
 # ---- A4 explicit estimate; a failure never blocks saving ----
 
 EST_STUBS = KM_STUBS + """
-const t_mid = mkEl(), x_mid = mkEl(), t_start = mkEl(), t_date = mkEl(), t_date_to = mkEl(), t_note = mkEl();
+const t_start = mkEl(), t_date_to = mkEl(), t_note = mkEl();
 const t_estimate = mkEl(), t_estimate_msg = mkEl();
 const plansCache = [{ id: 1, base_address: "Base Street 1, Testville" }];
 const allPlansCache = plansCache;
@@ -398,3 +400,51 @@ def test_a_failing_reload_after_a_saved_trip_does_not_undo_the_reset_and_unlocks
 def test_save_button_has_an_id_for_the_guard():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert '<button id="t_save" onclick="createTrip()">Uložiť jazdu</button>' in html
+
+
+# ---- A7 duplicate warning (non-blocking) ----
+
+DUP_SETUP = """
+  tripsCache = [{ id: 5, month_plan_id: 1, customer_id: 1, trip_date: "2026-03-02", generated: false },
+                { id: 6, month_plan_id: 1, customer_id: 2, trip_date: "2026-03-03", generated: true }];
+  t_mid.value = "1"; t_date.value = "2026-03-02";
+"""
+DUP_TEXT = "Pre tento deň a zákazníka už jazda existuje"
+
+
+def _dup(scenario):
+    return _est(DUP_SETUP + scenario + "console.log(JSON.stringify({ w: t_dup_warn.textContent }));")
+
+
+@needs_node
+def test_same_day_and_customer_in_the_loaded_trips_shows_a_warning():
+    assert DUP_TEXT in _dup("pick(1);")["w"]
+
+
+@needs_node
+def test_other_customer_other_day_other_plan_or_no_customer_shows_no_warning():
+    assert _dup("pick(2);")["w"] == ""
+    assert _dup("pick(null);")["w"] == ""
+    assert _dup("t_date.value = '2026-03-04'; pick(1);")["w"] == ""
+    assert _dup("t_mid.value = '2'; pick(1);")["w"] == ""
+    assert _dup("pick(1); pick(2);")["w"] == ""
+
+
+@needs_node
+def test_the_warning_does_not_block_saving_and_is_gone_after_the_reset():
+    out = _est(DUP_SETUP + """
+      t_start.value = "Base Street 1, Testville"; t_end.value = "Alpha Street 1"; t_dist.value = "20";
+      pick(1);
+      const warned = t_dup_warn.textContent;
+      await createTrip();
+      console.log(JSON.stringify({ warned, posts: calls.filter(c => c.method === "POST").length, after: t_dup_warn.textContent }));
+    """)
+    assert DUP_TEXT in out["warned"] and out["posts"] == 1 and out["after"] == ""
+
+
+def test_date_and_warning_line_are_wired_in_the_page():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    tag = next(t for t in re.findall(r"<input[^>]*>", html) if 'id="t_date"' in t)
+    assert 'onchange="updateTripDuplicateWarning()"' in tag
+    assert 'id="t_dup_warn"' in html
+    assert "confirm(" not in re.search(r"async function createTrip\(\)(.*?)\n      }\n", html, re.S).group(1)

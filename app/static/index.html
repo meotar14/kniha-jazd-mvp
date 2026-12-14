@@ -168,7 +168,7 @@
             <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
             <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
             <div class="row">
-              <div><label>Dátum</label><input id="t_date" type="date" /></div>
+              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
               <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
@@ -179,6 +179,7 @@
             <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
             <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
             <label>Účel cesty / poznámka</label><input id="t_note" />
+            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
             <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
           </div>
           <div class="card">
@@ -1114,6 +1115,7 @@
         syncSelectors();
         applyTripStartPrefill();
         syncTripKmBasis();
+        updateTripDuplicateWarning();
       }
 
       // Distance field. The page keeps ONE one-way basis (oneWayKm: the customer's catalog distance) and fills the field
@@ -1167,6 +1169,7 @@
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
         if (customer) t_end.value = customer.address;
         syncTripKmBasis();
+        updateTripDuplicateWarning();
       }
 
       // The estimate belongs to the destination it was made for: typing another destination drops it
@@ -1327,6 +1330,7 @@
       async function loadTripsFiltered() {
         tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
         pruneSelectionToRows("trips", tripsCache);
+        updateTripDuplicateWarning();
         render("trips_table", tableHtml(
           visibleTripColumns(),
           tripsCache,
@@ -1458,6 +1462,7 @@
         t_estimate_msg.textContent = "";
         applyTripStartPrefill();
         updateTripKmSource();
+        updateTripDuplicateWarning();
       }
 
       async function createTrip() {
@@ -1494,6 +1499,17 @@
           tripSaving = false;
           t_save.disabled = false;
         }
+      }
+
+      // Non-blocking hint: a trip for the same plan, day and customer is already in the loaded list.
+      // It only sees the trips the trips tab has loaded now (its filters apply); no extra request is made.
+      function updateTripDuplicateWarning() {
+        const planId = Number(t_mid.value || x_mid.value || 0);
+        const customerId = Number(t_customer.value || 0);
+        const date = t_date.value;
+        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).some(t =>
+          t.month_plan_id === planId && t.customer_id === customerId && isoDatePart(t.trip_date) === date));
+        t_dup_warn.textContent = duplicate ? "Pre tento deň a zákazníka už jazda existuje. Ak je to zámer, jazdu aj tak ulož." : "";
       }
 
       async function createRefuel() {

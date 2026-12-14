@@ -16,6 +16,7 @@ function show() {}
 function render() {}
 function tableHtml() { return ""; }
 function buildTripsQuery() { return ""; }
+function updateTripDuplicateWarning() {}
 function visibleTripColumns() { return []; }
 async function callApi(path, method = "GET", body = null) {
   calls.push({ path, method, body });
@@ -104,12 +105,14 @@ const allCustomersCache = [
 ];
 function mkEl(v = "") { return { value: v, checked: false, textContent: "", dataset: {} }; }
 const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
+const t_mid = mkEl(), x_mid = mkEl(), t_date = mkEl(), t_dup_warn = mkEl();
+let tripsCache = [];
 t_roundtrip.checked = true;
 const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }  // an input event
 """
-KM_FUNCS = ["holdsUserValue", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "isoDatePart", "updateTripDuplicateWarning", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 
