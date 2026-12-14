@@ -531,3 +531,11 @@ async function loadRefuelsByMonth() { throw new Error("reload failed"); }
     """)
     assert out["afterReloadFail"] == {"trip": True, "refuel": True, "said": ["Zmazané, zoznam sa nepodarilo obnoviť"] * 2}
     assert out["failed"] == {"trip": False, "said": ["Chyba 500: x"]}
+
+
+def test_bulk_delete_validation_hints_are_errors():
+    from ui_helpers import extract_function, inline_script
+    script = inline_script()
+    for name in ("bulkDeleteTrips", "prepareBulkDelete"):
+        code = extract_function(script, name)
+        assert "showError(hidden" in code and "show(hidden" not in code, name

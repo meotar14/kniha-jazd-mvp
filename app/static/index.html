@@ -2406,7 +2406,7 @@
       function prepareBulkDelete(entityKey, rows, none, noun) {
         const hidden = pruneSelectionToRows(entityKey, rows);
         const ids = Array.from(selectedIds[entityKey]);
-        if (!ids.length) { show(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
+        if (!ids.length) { showError(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}` };
       }
@@ -2867,7 +2867,7 @@
       async function bulkDeleteTrips() {
         const hidden = pruneSelectionToRows("trips", tripsCache);
         const ids = Array.from(selectedIds.trips);
-        if (!ids.length) { show(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
+        if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
         try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { showError(e); }
