@@ -565,3 +565,23 @@ def test_generate_month_updates_the_plan_in_the_unfiltered_cache_too():
       console.log(JSON.stringify({ shown: plansCache[0].private_km_enabled, all: allPlansCache[0].private_km_enabled, other: allPlansCache[1].private_km_enabled }));
     """)
     assert out == {"shown": True, "all": True, "other": False}
+
+
+# ---- D1 an unknown-distance customer must not wipe a valid estimate ----
+
+@needs_node
+def test_estimate_survives_a_plan_change_while_an_unknown_distance_customer_is_selected():
+    out = run_node(PLAN_CHANGE_STUBS + "let dropCustomerOverride = false;", PLAN_CHANGE_FUNCS, """
+      dropCustomer = false;
+      t_mid.value = '1'; pick(3);                                       // distance 0: no basis
+      tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; recomputeTripKm();   // the user pressed the estimate button
+      t_mid.value = '2'; onTripPlanChange();                            // the customer is still in the new catalog
+      console.log(JSON.stringify({ dist: t_dist.value, src: t_dist_source.textContent, source: tripFormAuto.source }));
+    """)
+    assert out == {"dist": "24.0", "src": "odhad vzdialenosti", "source": "estimate"}
+
+
+@needs_node
+def test_unknown_distance_customer_still_clears_a_catalog_basis():
+    out = _src("pick(1); pick(3);")
+    assert out == {"src": "", "dist": ""}

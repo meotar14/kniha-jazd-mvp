@@ -1205,7 +1205,8 @@
           if (Number.isFinite(known) && known > 0) {
             tripFormAuto.oneWayKm = known;
             tripFormAuto.source = "catalog";
-          } else {
+          } else if (tripFormAuto.source === "catalog") {
+            // only a catalog basis goes; an estimate the user asked for stays (a plan change runs this too)
             tripFormAuto.oneWayKm = null;
             tripFormAuto.source = "";
           }
