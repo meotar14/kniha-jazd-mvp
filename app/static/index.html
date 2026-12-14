@@ -791,7 +791,7 @@
         const currentValue = select.value;
         const opts = [];
         if (includePlaceholder) opts.push(`<option value="">-- vyber --</option>`);
-        opts.push(...items.map(item => `<option value="${item[valueKey]}">${formatter(item)}</option>`));
+        opts.push(...items.map(item => `<option value="${esc(item[valueKey])}">${esc(formatter(item))}</option>`));
         select.innerHTML = opts.join("");
         if (currentValue) select.value = currentValue;
       }

@@ -147,3 +147,19 @@ def test_cr1_f5_ids_in_markup_are_numbers():
 
     handlers = re.findall(r"onclick='[^']*'", out["html"]) + re.findall(r"data-id='[^']*'", out["html"])
     assert handlers and not any("alert" in h for h in handlers), handlers
+
+
+def test_cr1_f4_fill_select_escapes_server_data():
+    evil = '"><img src=x onerror=alert(1)>'
+    out = run_node(
+        f"""
+        const select = {{ value: "", innerHTML: "" }};
+        const document = {{ getElementById() {{ return select; }} }};
+        """,
+        ["escapeAttr", "esc", "fillSelect"],
+        f"""
+        fillSelect("x", [{{ id: {json.dumps(evil)}, name: {json.dumps(evil)} }}], i => i.name);
+        console.log(JSON.stringify({{ html: select.innerHTML }}));
+        """,
+    )
+    assert "<img" not in out["html"], out["html"]
