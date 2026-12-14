@@ -1194,8 +1194,15 @@
       function syncTripKmBasis() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
         if (customer) {
-          tripFormAuto.oneWayKm = Number(customer.distance_from_base_km);
-          tripFormAuto.source = "catalog";
+          // 0, negative or non-numeric means "unknown" (as in the generator): no basis, the estimate button is the next step
+          const known = Number(customer.distance_from_base_km);
+          if (Number.isFinite(known) && known > 0) {
+            tripFormAuto.oneWayKm = known;
+            tripFormAuto.source = "catalog";
+          } else {
+            tripFormAuto.oneWayKm = null;
+            tripFormAuto.source = "";
+          }
         } else if (tripFormAuto.source === "catalog") {
           tripFormAuto.oneWayKm = null;
           tripFormAuto.source = "";

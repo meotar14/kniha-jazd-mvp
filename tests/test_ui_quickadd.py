@@ -63,6 +63,9 @@ KM_STUBS = """
 const allCustomersCache = [
   { id: 1, address: "Alpha Street 1", distance_from_base_km: 10 },
   { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
+  { id: 3, address: "Zero Street 3", distance_from_base_km: 0 },
+  { id: 4, address: "Negative Street 4", distance_from_base_km: -5 },
+  { id: 5, address: "Text Street 5", distance_from_base_km: "abc" },
 ];
 function mkEl(v = "") { return { value: v, checked: false, disabled: false, textContent: "", dataset: {} }; }
 const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
@@ -485,3 +488,26 @@ def test_late_estimate_after_the_form_was_reset_is_ignored():
 def test_estimate_for_the_still_current_destination_is_applied():
     out = _est(LATE_SETUP + "release({ one_way_km: 12.3 }); await pending;" + LATE_REPORT)
     assert out["km"] == "24.6" and out["src"] == "odhad vzdialenosti" and "Place A" in out["msg"]
+
+
+# ---- C2 a customer with an unknown (0, negative, non-numeric) distance gives no catalog basis ----
+
+@needs_node
+def test_customer_without_a_usable_distance_leaves_the_field_empty_and_unlabelled():
+    for cid, address in ((3, "Zero Street 3"), (4, "Negative Street 4"), (5, "Text Street 5")):
+        out = _src(f"pick({cid});")
+        assert out == {"src": "", "dist": ""}, (cid, out)
+        assert _km(f"pick({cid});")["end"] == address   # the address is still filled in
+
+
+@needs_node
+def test_switching_from_a_normal_to_an_unknown_distance_clears_the_automatic_value_but_keeps_a_typed_one():
+    assert _src("pick(1); pick(3);") == {"src": "", "dist": ""}
+    assert _src("pick(1); userTypes('33'); pick(3);") == {"src": "zadané ručne", "dist": "33"}
+    assert _src("pick(3); pick(1);") == {"src": "z katalógu zákazníka", "dist": "20.0"}
+
+
+@needs_node
+def test_unknown_distance_customer_then_estimate_still_works_and_toggle_follows_the_estimate():
+    out = _src("pick(3); tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; recomputeTripKm(); toggle(false);")
+    assert out == {"src": "odhad vzdialenosti", "dist": "12.0"}
