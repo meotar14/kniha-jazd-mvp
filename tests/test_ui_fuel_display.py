@@ -34,8 +34,8 @@ def _html(rows, columns=("id", "fuel_estimate")):
 @needs_node
 def test_manual_row_shows_a_labelled_estimate_with_litres_price_and_date():
     html = _html([{"id": 1, "generated": False, "is_private": False, "fuel_estimate": PRICED}])
-    assert "odhad paliva: ~9,00 EUR" in html
-    assert "6,0 l × 1,500 EUR/l, tankovanie 02.03.2026" in html
+    assert "odhad paliva" in html and "~9,00\u00a0€" in html and "EUR" not in html
+    assert "6,0\u00a0l ×\u00a01,500\u00a0€/l, tankovanie 02.03.2026" in html
     assert "Orientačný údaj, nie účtovný doklad" in html
     assert "<th class='txt'>Odhad paliva</th>" in html
 
@@ -50,7 +50,7 @@ def test_unpriced_manual_row_says_bez_ceny_and_generated_or_private_rows_show_no
     ])
     cells = re.findall(r"<td(?: class='txt')?>(.*?)</td>", html)
     # id, estimate per row
-    assert cells[1].startswith('<span title="odhad paliva: bez ceny') and ">bez ceny</span>" in cells[1]
+    assert cells[1].startswith('<span class="fuel-est fuel-none" title="odhad paliva: bez ceny') and ">bez ceny</span>" in cells[1]
     assert cells[3] == "" and cells[5] == ""
     assert "Vozidlo nemá zadanú spotrebu" in cells[7]
     assert "[object Object]" not in html
@@ -117,3 +117,51 @@ def test_estimate_column_sits_next_to_the_distance_by_default_and_for_an_older_s
     """)
     assert out == ["note", "id", "distance_km", "fuel_estimate", "generated"]
     assert "tripColumnOrder.splice(prev + 1, 0, c)" in html
+
+
+def _fuel(row_fuel):
+    out = run_node(STUBS, DISPLAY_FUNCS, "console.log(JSON.stringify({ html: formatFuelEstimate(%s) }));" % __import__("json").dumps(
+        {"generated": False, "is_private": False, "fuel_estimate": row_fuel}))
+    return out["html"]
+
+
+@needs_node
+def test_amount_is_a_readable_figure_outside_small_and_uses_the_euro_sign():
+    html = _fuel(PRICED)
+    amount = re.search(r'<strong class="fuel-amount">([^<]*)</strong>', html)
+    assert amount and amount.group(1) == "~9,00\u00a0€"
+    assert not re.search(r"<small[^>]*>[^<]*~9,00", html)          # the figure is never inside a small element
+    assert re.search(r'<span class="fuel-label">odhad paliva</span>', html)   # still marked as an estimate
+    assert re.search(r'<small class="fuel-calc">6,0\u00a0l ×\u00a01,500\u00a0€/l, tankovanie 02\.03\.2026</small>', html)
+    assert 'title="odhad paliva: 6,0 l × 1,500 €/l, tankovanie 02.03.2026. Orientačný údaj, nie účtovný doklad."' in html
+
+
+@needs_node
+def test_bez_ceny_is_not_small_and_keeps_its_tooltip():
+    html = _fuel(UNPRICED)
+    assert "<small" not in html and 'class="fuel-est fuel-none"' in html and ">bez ceny</span>" in html
+    assert "Orientačný údaj, nie účtovný doklad." in html
+
+
+def test_css_sizes_amount_at_least_15px_semibold_and_calculation_small():
+    css = INDEX_HTML.read_text(encoding="utf-8")
+    amount = re.search(r"\.fuel-est \.fuel-amount \{([^}]*)\}", css).group(1)
+    assert int(re.search(r"font-size: (\d+)px", amount).group(1)) >= 17     # the size of the km figure (18 px)
+    assert int(re.search(r"font-weight: (\d+)", amount).group(1)) >= 600 and "color: var(--ink)" in amount
+    assert "white-space: nowrap" in re.search(r"\.fuel-est \.fuel-label \{([^}]*)\}", css).group(1)
+    none = re.search(r"\.fuel-est\.fuel-none \{([^}]*)\}", css).group(1)
+    assert int(re.search(r"font-size: (\d+)px", none).group(1)) >= 15
+    assert "var(--fs-small)" in re.search(r"\.fuel-calc \{([^}]*)\}", css).group(1)
+
+
+@needs_node
+def test_month_row_does_not_wrap_the_estimate_in_small_and_label_keeps_amount_and_word():
+    from test_ui_guide import _list
+    html = _list("""
+      const rec = { kind: "trip", date: "2026-11-27", row: { id: 4, trip_date: "2026-11-27", start_address: "A", end_address: "B", distance_km: 308, generated: false, is_private: false,
+        fuel_estimate: { litres: 12.5, price_per_litre: 1.659, price_date: "2026-11-20", cost_eur: 20.74 } } };
+      console.log(JSON.stringify({ html: recordHtml(rec) }));
+    """)["html"]
+    assert '<span class="fuel"><span class="fuel-est"' in html and "<small><span" not in html
+    label = re.search(r'aria-label="([^"]*)"', html).group(1)
+    assert "odhad paliva" in label and "~20,74 €" in label   # the label text is whitespace-normalised
