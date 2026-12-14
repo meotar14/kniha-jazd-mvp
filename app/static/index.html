@@ -456,7 +456,8 @@
       let driversCache = [];
       let customersCache = [];
       let allCustomersCache = [];
-      let plansCache = [];
+      let plansCache = [];       // the plans table: narrowed by the plan filters of the plans tab
+      let allPlansCache = [];    // every plan, never filtered: selectors, edit dialogs and lookups use this one
       let tripsCache = [];
       let refuelsCache = [];
       let holidaysCache = [];
@@ -815,12 +816,12 @@
         fillSelect("v_default_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
         fillSelect("plan_filter_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
         fillSelect("trip_filter_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
-        const selectedPlan = plansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0));
+        const selectedPlan = allPlansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0));
         const tripCustomers = customersForVehicle(selectedPlan ? selectedPlan.vehicle_id : null);
         fillSelect("t_customer", tripCustomers, c => `${c.name} (${c.distance_from_base_km} km)`, "id", true);
         const formatPlan = p => `${p.month_name} ${p.year} | ${p.vehicle_plate_number} | ${p.driver_name}`;
-        ["t_mid", "x_mid", "list_mid_refuels"].forEach(id => fillSelect(id, plansCache, formatPlan));
-        fillSelect("trip_filter_plan", plansCache, formatPlan, "id", true);
+        ["t_mid", "x_mid", "list_mid_refuels"].forEach(id => fillSelect(id, allPlansCache, formatPlan));
+        fillSelect("trip_filter_plan", allPlansCache, formatPlan, "id", true);
         if (trip_filter_plan.options.length) trip_filter_plan.options[0].textContent = "Všetky plány";
         if (!trip_filter_plan.value) trip_filter_plan.value = "";
         if (plan_filter_vehicle.options.length) plan_filter_vehicle.options[0].textContent = "Všetky autá";
@@ -867,7 +868,7 @@
         const month = Number(m_month.value || 0);
         const previous = previousMonthPeriod(year, month);
         if (!vehicleId || !previous) return null;
-        return plansCache.find(plan =>
+        return allPlansCache.find(plan =>
           Number(plan.vehicle_id) === vehicleId
           && Number(plan.year) === previous.year
           && Number(plan.month) === previous.month
@@ -894,7 +895,7 @@
       }
 
       function syncGenerateOptionsFromPlan() {
-        const selectedPlan = plansCache.find(p => p.id === Number(x_mid.value || 0));
+        const selectedPlan = allPlansCache.find(p => p.id === Number(x_mid.value || 0));
         x_private_km.checked = Boolean(selectedPlan && selectedPlan.private_km_enabled);
       }
 
@@ -1095,7 +1096,7 @@
       }
 
       function selectedTripPlan() {
-        return plansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0)) || null;
+        return allPlansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0)) || null;
       }
 
       // The start address comes from the selected plan's base address (already in the cache, no fetch).
@@ -1276,6 +1277,8 @@
         const vehicle = plan_filter_vehicle.value ? `vehicle_id=${encodeURIComponent(plan_filter_vehicle.value)}&` : "";
         const driver = plan_filter_driver.value ? `driver_id=${encodeURIComponent(plan_filter_driver.value)}&` : "";
         plansCache = await callApi(`/month-plans?${year}${month}${vehicle}${driver}`);
+        // the selectors and edit dialogs must not depend on the plans-tab filters
+        allPlansCache = (year || month || vehicle || driver) ? await callApi("/month-plans") : plansCache;
         pruneSelectionToRows("plans", plansCache);
         render("plans_table", tableHtml(
           ["id", "year", "month_name", "vehicle_plate_number", "driver_name", "month_km", "base_address", "start_odometer_km", "end_odometer_km"],
@@ -1648,11 +1651,11 @@
 
       async function editTrip(id) {
         const row = tripsCache.find(r => r.id === id);
-        const rowPlan = plansCache.find(p => p.id === row.month_plan_id);
+        const rowPlan = allPlansCache.find(p => p.id === row.month_plan_id);
         const tripCustomers = customersForVehicle(rowPlan ? rowPlan.vehicle_id : null);
         openFormModal("Upraviť jazdu", `
           <label>Mesačný plán</label>
-          <select id="edit_trip_plan">${plansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
+          <select id="edit_trip_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Zákazník</label>
           <select id="edit_trip_customer"><option value="">-- bez zákazníka --</option>${tripCustomers.map(c => `<option value="${c.id}" ${c.id === row.customer_id ? "selected" : ""}>${escapeAttr(c.name)} (${escapeAttr(c.distance_from_base_km)} km)</option>`).join("")}</select>
           <div class="row">
@@ -1700,7 +1703,7 @@
         const row = refuelsCache.find(r => r.id === id);
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
-          <select id="edit_refuel_plan">${plansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
+          <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Dátum</label><input id="edit_refuel_date" type="date" value="${escapeAttr(isoDatePart(row.refuel_date))}" />
           <label>Litre</label><input id="edit_refuel_liters" type="number" step="0.1" value="${escapeAttr(row.liters)}" />
           <label>Cena tankovania (EUR)</label><input id="edit_refuel_price" type="number" step="0.01" value="${escapeAttr(row.total_price_eur)}" />

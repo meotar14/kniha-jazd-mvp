@@ -94,6 +94,7 @@ async function loadTripsFiltered() {}
 async function loadRefuelsByMonth() {}
 function customersForVehicle() { return []; }
 const plansCache = [{ id: 1, vehicle_id: 1, month_name: "Január", year: 2026, vehicle_plate_number: "XX000XX", driver_name: "Test" }];
+const allPlansCache = plansCache;
 const tripsCache = [ROW_TRIP];
 const refuelsCache = [ROW_REFUEL];
 let sent = null;

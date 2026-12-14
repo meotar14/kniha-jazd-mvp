@@ -1,5 +1,6 @@
 """Quick-add of a business trip (frontend logic only, node, NO browser): prefill, round trip, one km rule, estimate,
 unfiltered plan cache, save guard, duplicate warning. Synthetic data only."""
+import json
 import re
 
 from ui_helpers import INDEX_HTML, needs_node, run_node
@@ -245,3 +246,74 @@ def test_estimate_is_a_button_not_a_keystroke_handler():
     assert 'onclick="estimateTripDistance()"' in html and "Odhadnúť vzdialenosť" in html
     t_end = next(t for t in re.findall(r"<input[^>]*>", html) if 'id="t_end"' in t)
     assert "estimateTripDistance" not in t_end
+
+
+# ---- A5 plan selectors and edit dialogs use a plan list that the plans-tab filters do not narrow ----
+
+PLAN_1 = {"id": 1, "vehicle_id": 11, "month_name": "Január", "year": 2026, "vehicle_plate_number": "XX111XX", "driver_name": "Test A"}
+PLAN_2 = {"id": 2, "vehicle_id": 22, "month_name": "Február", "year": 2026, "vehicle_plate_number": "XX222XX", "driver_name": "Test B"}
+
+EDIT_PLAN_STUBS = f"""
+let captured = {{}};
+function openFormModal(title, html, onSubmit) {{ captured = {{ html, onSubmit }}; }}
+const customerArgs = [];
+function customersForVehicle(v) {{ customerArgs.push(v); return []; }}
+// the plans-tab filter shows only plan 2; the trip and the refuel belong to plan 1
+const plansCache = [{json.dumps(PLAN_2)}];
+const allPlansCache = [{json.dumps(PLAN_1)}, {json.dumps(PLAN_2)}];
+const tripsCache = [{{ id: 7, month_plan_id: 1, customer_id: null, trip_date: "2026-01-05", trip_end_date: null, start_address: "A", end_address: "B", distance_km: 5, note: null }}];
+const refuelsCache = [{{ id: 8, month_plan_id: 1, refuel_date: "2026-01-05", liters: 10, total_price_eur: 15, location_city: null, is_foreign: false, odometer_km: null }}];
+"""
+
+
+@needs_node
+def test_edit_trip_dialog_shows_the_trips_plan_even_when_the_plans_list_is_filtered():
+    out = run_node(EDIT_PLAN_STUBS, ["escapeAttr", "isoDatePart", "editTrip"], """
+      await editTrip(7);
+      console.log(JSON.stringify({ html: captured.html, args: customerArgs }));
+    """)
+    assert re.search(r'<option value="1" selected>Január 2026 \| XX111XX \| Test A</option>', out["html"]), out["html"]
+    assert out["args"] == [11]   # the customer list is the catalog of the trip's own vehicle
+
+
+@needs_node
+def test_edit_refuel_dialog_shows_the_refuels_plan_even_when_the_plans_list_is_filtered():
+    out = run_node(EDIT_PLAN_STUBS, ["escapeAttr", "isoDatePart", "editRefuel"], """
+      await editRefuel(8);
+      console.log(JSON.stringify({ html: captured.html }));
+    """)
+    assert re.search(r'<option value="1" selected>Január 2026 \| XX111XX \| Test A</option>', out["html"]), out["html"]
+
+
+LOAD_PLANS_STUBS = """
+const plan_filter_year = { value: "" }, plan_filter_month = { value: "" }, plan_filter_vehicle = { value: "" }, plan_filter_driver = { value: "" };
+let plansCache = [], allPlansCache = [];
+const urls = [];
+const ALL = [{ id: 1 }, { id: 2 }];
+async function callApi(path) { urls.push(path); return path.includes("year=") ? [{ id: 2 }] : ALL; }
+const selectedIds = { plans: new Set() };
+function pruneSelectionToRows() {}
+function render() {}
+function tableHtml() { return ""; }
+function syncSelectors() {}
+"""
+
+
+@needs_node
+def test_load_month_plans_keeps_an_unfiltered_list_next_to_the_filtered_table():
+    out = run_node(LOAD_PLANS_STUBS, ["loadMonthPlans"], """
+      plan_filter_year.value = "2026";
+      await loadMonthPlans();
+      console.log(JSON.stringify({ shown: plansCache.map(p => p.id), all: allPlansCache.map(p => p.id), urls }));
+    """)
+    assert out["shown"] == [2] and out["all"] == [1, 2]
+    assert out["urls"][-1] == "/month-plans"
+
+
+@needs_node
+def test_load_month_plans_without_a_filter_needs_one_request():
+    out = run_node(LOAD_PLANS_STUBS, ["loadMonthPlans"], """
+      await loadMonthPlans();
+      console.log(JSON.stringify({ all: allPlansCache.map(p => p.id), n: urls.length }));
+    """)
+    assert out == {"all": [1, 2], "n": 1}
