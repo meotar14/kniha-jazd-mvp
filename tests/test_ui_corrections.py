@@ -148,3 +148,51 @@ let tripSavedCount = 0, tripSavedNotice = false;
     assert out["first"] == "Jazda bola uložená: 2. 3. 2026, 96\u00a0km"
     assert out["second"] == "Jazda bola uložená: 3. 3. 2026, 12,5\u00a0km (uložených jázd v tomto okne: 2)"
     assert out["notice"] is True
+
+
+# ---- H4 a refuel saved into another plan ----
+
+PLANS_H4 = [{"id": 5, "month_name": "november", "year": 2026, "vehicle_plate_number": "TE 123 ST"},
+            {"id": 6, "month_name": "december", "year": 2026, "vehicle_plate_number": "TE 123 ST"}]
+
+
+def test_a_refuel_saved_into_another_plan_is_announced_with_the_plan_name():
+    out = run_node("", ["refuelPlanNotice"], f"""
+      const plans = {json.dumps(PLANS_H4)};
+      console.log(JSON.stringify({{
+        same: refuelPlanNotice({{ month_plan_id: 5 }}, 5, plans),
+        other: refuelPlanNotice({{ month_plan_id: 6 }}, 5, plans),
+        unknown: refuelPlanNotice({{ month_plan_id: 9 }}, 5, plans),
+        none: refuelPlanNotice({{ month_plan_id: null }}, 5, plans),
+      }}));
+    """)
+    assert out == {"same": "", "other": "Tankovanie je uložené do plánu december 2026 · TE 123 ST",
+                   "unknown": "Tankovanie je uložené do plánu #9", "none": ""}
+
+
+def test_the_notice_comes_after_the_dialog_closes_and_its_button_opens_that_plan():
+    out = run_node("""
+const calls = [];
+const guideCtx = { planId: 5 };
+const allPlansCache = %s;
+let message = "", appended = [];
+function announce(t) { message = t; }
+const action_status = { appendChild(n) { appended.push(n); } };
+const document = { createElement() { return { set className(v) {}, set textContent(v) {}, set type(v) {} }; }, createTextNode() { return {}; } };
+function openPlanInMonth(id) { calls.push(id); }
+""" % json.dumps(PLANS_H4), ["refuelPlanNotice", "announceRefuelElsewhere"], """
+      announceRefuelElsewhere({ month_plan_id: 5 });
+      const none = { message, n: appended.length };
+      announceRefuelElsewhere({ month_plan_id: 6 });
+      appended[appended.length - 1].onclick();
+      console.log(JSON.stringify({ none, message, calls }));
+    """)
+    assert out["none"] == {"message": "", "n": 0}
+    assert out["message"].startswith("Tankovanie je uložené do plánu december 2026")
+    assert out["calls"] == [6]
+
+
+def test_create_refuel_announces_after_closing_the_dialog():
+    from ui_helpers import extract_function, inline_script
+    code = extract_function(inline_script(), "createRefuel")
+    assert code.index('closeModalById("modal_refuel")') < code.index("announceRefuelElsewhere(result)")

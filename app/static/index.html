@@ -2475,7 +2475,29 @@
           if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
           await loadRefuelsByMonth();
           closeModalById("modal_refuel");
+          if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
         } catch (e) { showError(e); }
+      }
+
+      // The backend picks the plan of a refuel by vehicle and date, not by the context: when it is another plan, say so (the list would not show it).
+      function refuelPlanNotice(result, contextPlanId, plans) {
+        const id = result && result.month_plan_id ? Number(result.month_plan_id) : 0;
+        if (!id || id === contextPlanId) return "";
+        const plan = (plans || []).find(p => p.id === id);
+        return plan ? `Tankovanie je uložené do plánu ${plan.month_name} ${plan.year} · ${plan.vehicle_plate_number}` : `Tankovanie je uložené do plánu #${id}`;
+      }
+
+      function announceRefuelElsewhere(result) {
+        const text = refuelPlanNotice(result, guideCtx.planId, allPlansCache);
+        if (!text) return;
+        announce(text);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn-small";
+        button.textContent = "Otvoriť plán";
+        button.onclick = () => openPlanInMonth(Number(result.month_plan_id));
+        action_status.appendChild(document.createTextNode(" "));
+        action_status.appendChild(button);
       }
 
       async function editVehicle(id) {
