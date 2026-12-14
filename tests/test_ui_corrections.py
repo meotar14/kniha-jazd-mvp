@@ -562,7 +562,7 @@ async function loadRefuelsByMonth() { throw new Error("reload failed"); }
       const failed = { trip: await deleteTrip(3), said: said.slice() };
       console.log(JSON.stringify({ afterReloadFail, failed }));
     """)
-    assert out["afterReloadFail"] == {"trip": True, "refuel": True, "said": ["Zmazané, zoznam sa nepodarilo obnoviť"] * 2}
+    assert out["afterReloadFail"] == {"trip": True, "refuel": True, "said": ["Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť."] * 2}
     assert out["failed"] == {"trip": False, "said": ["Chyba 500: x"]}
 
 

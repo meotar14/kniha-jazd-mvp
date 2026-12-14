@@ -77,7 +77,7 @@ def test_item10_cells_that_carry_markup_on_purpose_keep_working():
         TABLE_STUBS,
     )
     html = out["html"]
-    assert '<span class="pill generated">auto</span>' in html and '<span class="pill manual">manual</span>' in html
+    assert '<span class="pill generated">generovaná</span>' in html and '<span class="pill manual">ručná</span>' in html
     assert '<span class="pill private">súkromná</span>' in html
     assert "<button class='btn-small' onclick='editTrip(7)'>Upraviť</button>" in html
     assert "type='checkbox'" in html and "data-id='7'" in html

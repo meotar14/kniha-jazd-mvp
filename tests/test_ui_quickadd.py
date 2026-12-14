@@ -126,7 +126,7 @@ def _src(scenario):
 
 @needs_node
 def test_source_label_catalog_manual_and_empty():
-    assert _src("pick(1);")["src"] == "z katalógu zákazníka"
+    assert _src("pick(1);")["src"] == "z číselníka zákazníkov"
     assert _src("pick(1); userTypes('33');")["src"] == "zadané ručne"
     assert _src("")["src"] == ""
     assert _src("userTypes('7');")["src"] == "zadané ručne"
@@ -134,7 +134,7 @@ def test_source_label_catalog_manual_and_empty():
 
 @needs_node
 def test_typing_the_automatic_value_again_goes_back_to_the_catalog_label_and_deselecting_clears_label_and_value():
-    assert _src("pick(1); userTypes('33'); userTypes('20');")["src"] == "z katalógu zákazníka"
+    assert _src("pick(1); userTypes('33'); userTypes('20');")["src"] == "z číselníka zákazníkov"
     out = _src("pick(1); pick(null);")
     assert out == {"src": "", "dist": ""}
 
@@ -187,7 +187,7 @@ async function loadTripsFiltered() { reloads += 1; }
 const t_save = mkEl();
 let tripSaving = false;
 """
-EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "applyTripStartPrefill", "resetTripForm", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
+EST_FUNCS = KM_FUNCS + ["formatNumberSk", "selectedTripPlan", "applyTripStartPrefill", "resetTripForm", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
 
 
 def _est(scenario):
@@ -505,7 +505,7 @@ def test_customer_without_a_usable_distance_leaves_the_field_empty_and_unlabelle
 def test_switching_from_a_normal_to_an_unknown_distance_clears_the_automatic_value_but_keeps_a_typed_one():
     assert _src("pick(1); pick(3);") == {"src": "", "dist": ""}
     assert _src("pick(1); userTypes('33'); pick(3);") == {"src": "zadané ručne", "dist": "33"}
-    assert _src("pick(3); pick(1);") == {"src": "z katalógu zákazníka", "dist": "20.0"}
+    assert _src("pick(3); pick(1);") == {"src": "z číselníka zákazníkov", "dist": "20.0"}
 
 
 @needs_node
@@ -598,7 +598,7 @@ def test_picking_a_customer_while_a_request_runs_ignores_the_late_answer_and_lea
       release({ one_way_km: 12.3 }); await pending;
       console.log(JSON.stringify({ km: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent, end: t_end.value }));
     """)
-    assert out == {"km": "20.0", "src": "z katalógu zákazníka", "msg": "", "end": "Alpha Street 1"}
+    assert out == {"km": "20.0", "src": "z číselníka zákazníkov", "msg": "", "end": "Alpha Street 1"}
 
 
 @needs_node
