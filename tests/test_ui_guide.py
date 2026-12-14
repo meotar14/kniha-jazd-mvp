@@ -354,8 +354,8 @@ function isoDatePart(v) { return String(v ?? ""); }
 
 def test_a_message_goes_into_the_open_dialog_else_the_status_line_and_errors_are_marked():
     stubs = """
-const action_status = { textContent: "", classList: { on: false, toggle(c, v) { this.on = v; } } };
-const modal_trip_msg = { textContent: "", classList: { on: false, toggle(c, v) { this.on = v; } } };
+const action_status = { textContent: "", setAttribute() {}, classList: { on: false, toggle(c, v) { this.on = v; } } };
+const modal_trip_msg = { textContent: "", setAttribute() {}, classList: { on: false, toggle(c, v) { this.on = v; } } };
 let activeModalId = null;
 const document = { getElementById(id) { return id === "modal_trip_msg" ? modal_trip_msg : null; } };
 function prettyLog(d) { return typeof d === "string" ? d : JSON.stringify(d); }
@@ -364,7 +364,7 @@ function prettyLog(d) { return typeof d === "string" ? d : JSON.stringify(d); }
       announce("Jazda bola uložená.");
       const page = { text: action_status.textContent, err: action_status.classList.on };
       activeModalId = "modal_trip";
-      announce("Chyba 400: zlé", false);
+      announce("Chyba 400: zlé", true);   // an error is marked by the call path (showError), not by guessing from its text
       const dialog = { text: modal_trip_msg.textContent, err: modal_trip_msg.classList.on, pageUntouched: action_status.textContent };
       console.log(JSON.stringify({ page, dialog, raw: plainMessage({ a: 1 }) }));
     """)
@@ -393,7 +393,7 @@ def test_generation_is_reachable_only_from_the_explicit_generate_button():
                  "loadReport", "loadMonthPlans", "loadTripsFiltered", "loadRefuelsByMonth", "bootstrap", "openAddTrip", "openAddRefuel", "startNewPlanFromContext"):
         code = extract_function(script, name)
         assert code, name
-        assert "generate" not in code.replace("syncGenerateOptionsFromPlan", "").replace("generateButtonLabel", "").replace("summary_generate", "").replace("generate_btn", ""), name
+        assert "generate" not in code.replace("syncGenerateOptionsFromPlan", "").replace("generateButtonLabel", "").replace("summary_generate", "").replace("generate_btn", "").replace("generate_msg", ""), name
     html = INDEX_HTML.read_text(encoding="utf-8")
     callers = re.findall(r"[^\n]*generateMonth\(\)[^\n]*", html)
     assert len(callers) == 2 and any('id="generate_btn"' in c for c in callers)   # the button and the function itself
@@ -581,6 +581,7 @@ const x_mid = { value: "" };
 const opened = [], shown = [];
 const window = { open(url, target) { opened.push(url); } };
 function show(m) { shown.push(m); }
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 """
 
 

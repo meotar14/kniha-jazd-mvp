@@ -42,6 +42,8 @@ function esc(v) { return String(v); }
 function initTheme() {} function refreshTripColumnSelector() {} async function loadMeta() {} async function loadSettings() {}
 async function loadCustomers() {} async function loadVehicleConsumptionSummary() {} async function loadHolidays() {} async function loadTripsFiltered() {}
 function show() {}
+function showError() {}
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 // every loader ends the way syncSelectors does: it syncs the context with what has arrived so far
 async function loadVehicles() { vehiclesCache = [{ id: 1, plate_number: "A", model: "M" }, { id: 2, plate_number: "B", model: "M" }]; syncGuideContext(); }
 async function loadMonthPlans() {
@@ -73,3 +75,76 @@ def test_a_failed_loader_does_not_block_the_start_context():
       console.log(JSON.stringify({ ready: guideReady, v: guideCtx.vehicleId }));
     """)
     assert out["ready"] is True and out["v"] is not None
+
+
+# ---- H3 messages ----
+
+def test_the_generate_result_of_another_month_is_cleared_when_the_context_plan_changes():
+    stubs = SYNC_STUBS.replace("let vehiclesCache = [], allPlansCache = []", "const generate_msg = { textContent: 'Vygenerovaných 5 jázd' };\nlet vehiclesCache = [], allPlansCache = []")
+    out = run_node(stubs, CTX_FUNCS + ["shiftPeriod", "readContextControls", "shiftContextMonth", "focusContextOnPlan"], """
+      guideReady = true;
+      vehiclesCache = [{ id: 2, plate_number: "B", model: "M" }];
+      allPlansCache = [{ id: 10, vehicle_id: 2, year: 2026, month: 5, driver_name: "X" }, { id: 11, vehicle_id: 2, year: 2026, month: 4, driver_name: "X" }];
+      focusContextOnPlan(allPlansCache[0]);
+      generate_msg.textContent = "Vygenerovaných 5 jázd";
+      syncGuideContext();                                // a refresh for the same plan keeps the text under the button
+      const same = generate_msg.textContent;
+      focusContextOnPlan(allPlansCache[1]);              // another month
+      console.log(JSON.stringify({ same, other: generate_msg.textContent }));
+    """)
+    assert out == {"same": "Vygenerovaných 5 jázd", "other": ""}
+
+
+def test_generate_month_clears_the_old_result_text_first():
+    out = run_node("""
+      const x_mid = { value: "1" }, x_private_km = { checked: false }, generate_msg = { textContent: "stará správa" };
+      let plansCache = [], allPlansCache = [{ id: 1 }], seenAtCall = null;
+      async function callApi() { seenAtCall = generate_msg.textContent; return { generated_trips: 1 }; }
+      function show() {} function showError() {}
+      async function loadTripsFiltered() {} async function loadMonthPlans() {}
+    """, ["generateMonth"], """
+      await generateMonth();
+      console.log(JSON.stringify({ seenAtCall }));
+    """)
+    assert out == {"seenAtCall": ""}
+
+
+def test_an_error_is_marked_by_the_call_path_and_announced_as_an_alert():
+    stubs = """
+function mkMsg() { return { textContent: "", role: "", cls: false, setAttribute(k, v) { this.role = v; }, classList: { owner: null, toggle(c, v) { this.owner.cls = v; } } }; }
+const action_status = mkMsg(); action_status.classList.owner = action_status;
+const out = { textContent: "" };
+let activeModalId = null;
+const document = { getElementById() { return null; } };
+"""
+    result = run_node(stubs, ["announce", "showError"], """
+      showError(new Error("Chyba 500: x"));
+      const fromCatch = { text: action_status.textContent, cls: action_status.cls, role: action_status.role, log: out.textContent };
+      showError("Vyber dátum.");                         // a client-side validation message
+      const fromValidation = { cls: action_status.cls, role: action_status.role };
+      announce("Chyba 400: toto je len text výsledku");  // plain text is NOT an error just because it starts with "Chyba"
+      console.log(JSON.stringify({ fromCatch, fromValidation, plain: { cls: action_status.cls, role: action_status.role } }));
+    """)
+    assert result["fromCatch"] == {"text": "Chyba 500: x", "cls": True, "role": "alert", "log": "Chyba 500: x"}
+    assert result["fromValidation"] == {"cls": True, "role": "alert"}
+    assert result["plain"] == {"cls": False, "role": "status"}
+
+
+def test_no_failure_path_is_left_on_the_plain_show():
+    from ui_helpers import inline_script
+    script = inline_script()
+    assert "show(e.message)" not in script
+    assert 'show("Vyber' not in script and 'show("Zadaj' not in script
+
+
+def test_every_trip_save_says_what_was_saved_and_counts():
+    out = run_node("""
+let tripSavedCount = 0, tripSavedNotice = false;
+""", ["formatNumberSk", "formatKmSk", "formatDateShort", "tripSavedMessage", "noteTripSaved"], """
+      const first = noteTripSaved("2026-03-02", 96);
+      const second = noteTripSaved("2026-03-03", 12.5);
+      console.log(JSON.stringify({ first, second, notice: tripSavedNotice }));
+    """)
+    assert out["first"] == "Jazda bola uložená: 2. 3. 2026, 96\u00a0km"
+    assert out["second"] == "Jazda bola uložená: 3. 3. 2026, 12,5\u00a0km (uložených jázd v tomto okne: 2)"
+    assert out["notice"] is True

@@ -38,6 +38,8 @@ let refuelsCache = [], plansCache = [{ id: 1 }], tripsCache = [];
 const calls = [], rendered = {};
 function confirm() { return true; }
 function show() {}
+function showError() {}
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 function render(id, html) { rendered[id] = html; }
 function tableHtml() { return "TABLE"; }
 function prepareBulkDeleteStub() {}

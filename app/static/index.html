@@ -180,10 +180,11 @@
       .list-strip:empty { display: none; }
       .list-strip a { color: var(--ink); font-weight: 600; }
       .empty-box { padding: 18px; text-align: center; color: var(--muted); }
-      .action-status { margin: 0 0 10px; min-height: 0; font-weight: 600; }
+      .action-status { margin: 0 0 10px; min-height: 0; font-weight: 600; position: sticky; top: 0; z-index: 30; background: var(--card); border-radius: 10px; padding: 8px 12px; border: 1px solid var(--line); }
       .action-status:empty, .modal-msg:empty { display: none; }
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
-      .modal-msg { margin: 0 0 10px; font-weight: 600; }
+      .action-status.error { border-color: var(--danger); }
+      .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
       @media (max-width: 700px) {
         input, select, textarea { font-size: 16px; }
         .rec { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "chips chips chips" "act act act"; row-gap: 6px; }
@@ -1145,6 +1146,13 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
       document.addEventListener("keydown", modalKeydown);
+      // the "saved" line of the trip dialog goes away with the first input of the next trip
+      document.getElementById("modal_trip").addEventListener("input", () => {
+        if (!tripSavedNotice) return;
+        tripSavedNotice = false;
+        modal_trip_msg.textContent = "";
+        modal_trip_msg.classList.remove("error");
+      });
 
       function needPlanForAction() {
         if (guideCtx.planId !== null) return false;
@@ -1156,6 +1164,8 @@
         if (needPlanForAction()) return;
         t_mid.value = String(guideCtx.planId);
         onTripPlanChange();
+        tripSavedCount = 0;
+        tripSavedNotice = false;
         openModalById("modal_trip", "t_date");
       }
 
@@ -1170,7 +1180,28 @@
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
         target.textContent = text;
-        target.classList.toggle("error", isError || /^Chyba \d+/.test(text));
+        target.classList.toggle("error", Boolean(isError));
+        target.setAttribute("role", isError ? "alert" : "status");   // an error interrupts the reader, a plain result does not
+      }
+
+      // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
+      function showError(problem) {
+        const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        out.textContent = text;
+        announce(text, true);
+      }
+
+      // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
+      let tripSavedCount = 0;
+      let tripSavedNotice = false;
+      function tripSavedMessage(dateIso, km, count) {
+        const base = `Jazda bola uložená: ${formatDateShort(dateIso)}, ${formatKmSk(km)}`;
+        return count > 1 ? `${base} (uložených jázd v tomto okne: ${count})` : base;
+      }
+      function noteTripSaved(dateIso, km) {
+        tripSavedCount += 1;
+        tripSavedNotice = true;
+        return tripSavedMessage(dateIso, km, tripSavedCount);
       }
 
       function plainMessage(data) {
@@ -1335,6 +1366,7 @@
             list_mid_refuels.value = idText;
             t_mid.value = idText;
             guideMirroredPlan = guideCtx.planId;
+            if (typeof generate_msg !== "undefined") generate_msg.textContent = "";   // the result of another month does not stay under this button
           }
           syncGenerateOptionsFromPlan();
           if (guideReady && guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
@@ -1826,12 +1858,12 @@
           });
           applySettingsToHeader();
           show("Nastavenia uložené");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function uploadLogo() {
         const fileInput = document.getElementById("s_logo_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber logo súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber logo súbor."); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -1842,21 +1874,21 @@
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
           show("Logo nahraté");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function downloadBackupJson() {
         const sections = getSelectedBackupSections("backup_sections_export");
-        if (!sections.length) { show("Vyber aspoň jednu sekciu na export."); return; }
+        if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
         window.open(`/backup/export?${query}`, "_blank");
       }
 
       async function importBackupJson() {
         const fileInput = document.getElementById("backup_import_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber JSON zálohu."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber JSON zálohu."); return; }
         const sections = getSelectedBackupSections("backup_sections_import");
-        if (!sections.length) { show("Vyber aspoň jednu sekciu na import."); return; }
+        if (!sections.length) { showError("Vyber aspoň jednu sekciu na import."); return; }
         const isFull = backup_replace.checked && sections.length === 8;
         const message = isFull
           ? "Prebehne úplná obnova všetkých sekcií zo zálohy. Aktuálne dáta budú nahradené. Pokračovať?"
@@ -1876,7 +1908,7 @@
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
           await loadRefuelsByMonth().catch(() => {});
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function getSelectedBackupSections(containerId) {
@@ -1886,18 +1918,18 @@
       async function estimateCustomerDistance() {
         try {
           const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
-          if (!baseAddress) { show("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
-          if (!c_addr.value) { show("Zadaj adresu zákazníka."); return; }
+          if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
+          if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
           const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
           const estimate = await callApi(`/distance-estimate?${q}`);
           c_dist.value = estimate.one_way_km;
           show(estimate);
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function importCustomersCsv() {
         const fileInput = document.getElementById("import_customers_file");
-        if (!fileInput.files || !fileInput.files.length) { show("Vyber CSV súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber CSV súbor."); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -1909,7 +1941,7 @@
           if (!res.ok) throw new Error(JSON.stringify(payload));
           show(payload);
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       // Options for the CSV column selects. The header names come from the uploaded file: always escaped.
@@ -2255,7 +2287,7 @@
 
       async function loadRefuelsByMonth() {
         const planId = Number(list_mid_refuels.value || x_mid.value || 0);
-        if (!planId) { clearRefuelsView(); show("Vyber mesačný plán pre tankovania"); return; }
+        if (!planId) { clearRefuelsView(); showError("Vyber mesačný plán pre tankovania"); return; }
         refuelsCache = await callApi(`/month-plans/${planId}/refuels`);
         pruneSelectionToRows("refuels", refuelsCache);
         render("refuels_table", tableHtml(["id", "month_plan_id", "refuel_date", "liters", "total_price_eur", "location_city", "is_foreign", "odometer_km"], refuelsCache,
@@ -2279,7 +2311,7 @@
           flashSaved("Auto bolo uložené.");
           await loadVehicles();
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createDriver() {
@@ -2288,7 +2320,7 @@
           show(result);
           flashSaved("Vodič bol uložený.");
           await loadDrivers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createCustomer() {
@@ -2303,25 +2335,25 @@
           show(result);
           flashSaved("Zákazník bol uložený.");
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function bulkSetCustomersGeneration(active) {
         const ids = Array.from(selectedIds.customers);
-        if (!ids.length) { show("Vyber aspoň jedného zákazníka."); return; }
+        if (!ids.length) { showError("Vyber aspoň jedného zákazníka."); return; }
         try {
           show(await callApi("/customers/bulk-generation", "POST", { ids, active_for_generation: active }));
           await loadCustomers();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createHoliday() {
         try {
           const holidayDate = holiday_date.value;
-          if (!holidayDate) { show("Vyber dátum."); return; }
+          if (!holidayDate) { showError("Vyber dátum."); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
           await loadHolidays();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function createMonthPlan() {
@@ -2351,7 +2383,7 @@
           applyTripStartPrefill();
           focusContextOnPlan(result);
           closeModalById("modal_plan");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       let tripSaving = false;
@@ -2381,7 +2413,7 @@
         const planId = Number(t_mid.value || x_mid.value || 0);
         const tripDate = t_date.value;
         const tripEndDate = t_date_to.value || null;
-        if (!tripDate) { show("Vyber dátum jazdy."); return; }
+        if (!tripDate) { showError("Vyber dátum jazdy."); return; }
         const customerId = t_customer.value ? Number(t_customer.value) : null;
         tripSaving = true;
         t_save.disabled = true;
@@ -2400,11 +2432,11 @@
             });
             saved = true;
             show(result);
-            flashSaved("Jazda bola uložená.");
+            flashSaved(typeof noteTripSaved === "function" ? noteTripSaved(tripDate, result && result.distance_km !== undefined ? result.distance_km : Number(t_dist.value)) : "Jazda bola uložená.");
             resetTripForm();
-          } catch (e) { show(e.message); }   // a failed save keeps every value in the form
+          } catch (e) { showError(e); }   // a failed save keeps every value in the form
           if (saved) {
-            try { await loadTripsFiltered(); } catch (e) { show(e.message); }
+            try { await loadTripsFiltered(); } catch (e) { showError(e); }
           }
         } finally {
           tripSaving = false;
@@ -2428,7 +2460,7 @@
           const odometer = r_odo.value ? Number(r_odo.value) : null;
           const vehicleId = Number(r_vehicle.value || 0);
           const refuelDate = r_date.value;
-          if (!refuelDate) { show("Vyber dátum tankovania."); return; }
+          if (!refuelDate) { showError("Vyber dátum tankovania."); return; }
           const result = await callApi("/refuels", "POST", {
             vehicle_id: vehicleId,
             refuel_date: refuelDate,
@@ -2443,7 +2475,7 @@
           if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
           await loadRefuelsByMonth();
           closeModalById("modal_refuel");
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function editVehicle(id) {
@@ -2473,20 +2505,20 @@
             await loadVehicles();
             await loadCustomers();
             await loadMonthPlans();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteVehicle(id) {
         if (!confirm(`Zmazať auto #${id}?`)) return;
-        try { show(await callApi(`/vehicles/${id}`, "DELETE")); await loadVehicles(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/vehicles/${id}`, "DELETE")); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteVehicles() {
         const plan = prepareBulkDelete("vehicles", vehiclesCache, "Vyber aspoň jedno auto.", "vybrané autá");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editDriver(id) {
@@ -2503,20 +2535,20 @@
             closeFormModal();
             await loadDrivers();
             await loadMonthPlans();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteDriver(id) {
         if (!confirm(`Zmazať vodiča #${id}?`)) return;
-        try { show(await callApi(`/drivers/${id}`, "DELETE")); await loadDrivers(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/drivers/${id}`, "DELETE")); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteDrivers() {
         const plan = prepareBulkDelete("drivers", driversCache, "Vyber aspoň jedného vodiča.", "vybraných vodičov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { show(e.message); }
+        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editCustomer(id) {
@@ -2543,20 +2575,20 @@
             closeFormModal();
             await loadCustomers();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteCustomer(id) {
         if (!confirm(`Zmazať zákazníka #${id}?`)) return;
-        try { show(await callApi(`/customers/${id}`, "DELETE")); await loadCustomers(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/customers/${id}`, "DELETE")); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteCustomers() {
         const plan = prepareBulkDelete("customers", customersCache, "Vyber aspoň jedného zákazníka.", "vybraných zákazníkov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editPlan(id) {
@@ -2595,20 +2627,20 @@
             generateOptionsPlan = null;   // the plan's own setting may have changed: let the option read it again
             await loadMonthPlans();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deletePlan(id) {
         if (!confirm(`Zmazať mesačný plán #${id}? (zmaže aj jazdy a tankovania)`)) return;
-        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {
         const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { show(e.message); }
+        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function editTrip(id) {
@@ -2630,7 +2662,7 @@
           <label>Účel / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_trip_date").value) { show("Vyber dátum."); return; }
+            if (!document.getElementById("edit_trip_date").value) { showError("Vyber dátum."); return; }
             show(await callApi(`/trips/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_trip_plan").value),
               trip_date: document.getElementById("edit_trip_date").value,
@@ -2643,13 +2675,13 @@
             }));
             closeFormModal();
             await loadTripsFiltered();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteTrip(id) {
         if (!confirm(`Zmazať jazdu #${id}?`)) return;
-        try { show(await callApi(`/trips/${id}`, "DELETE")); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/trips/${id}`, "DELETE")); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteTrips() {
@@ -2658,7 +2690,7 @@
         if (!ids.length) { show(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { show(e.message); }
+        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editRefuel(id) {
@@ -2674,7 +2706,7 @@
           <label>Tachometer</label><input id="edit_refuel_odo" type="number" value="${escapeAttr(row.odometer_km)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_refuel_date").value) { show("Vyber dátum tankovania."); return; }
+            if (!document.getElementById("edit_refuel_date").value) { showError("Vyber dátum tankovania."); return; }
             show(await callApi(`/refuels/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_refuel_plan").value),
               refuel_date: document.getElementById("edit_refuel_date").value,
@@ -2686,26 +2718,27 @@
             }));
             closeFormModal();
             await loadRefuelsByMonth();
-          } catch (e) { show(e.message); }
+          } catch (e) { showError(e); }
         });
       }
 
       async function deleteRefuel(id) {
         if (!confirm(`Zmazať tankovanie #${id}?`)) return;
-        try { show(await callApi(`/refuels/${id}`, "DELETE")); await loadRefuelsByMonth(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/refuels/${id}`, "DELETE")); await loadRefuelsByMonth(); } catch (e) { showError(e); }
       }
 
       async function bulkDeleteRefuels() {
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { show(e.message); }
+        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { show("Vyber mesačný plán pre generovanie"); return; }
+          if (!id) { showError("Vyber mesačný plán pre generovanie"); return; }
+          if (typeof generate_msg !== "undefined") generate_msg.textContent = "";
           const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
             private_km_enabled: Boolean(x_private_km.checked),
             private_km_ratio_percent: 10.0,
@@ -2718,34 +2751,34 @@
           });
           await loadTripsFiltered();
           await loadMonthPlans();
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       async function loadReport() {
         try {
           const id = Number(x_mid.value || 0);
-          if (!id) { show("Vyber mesačný plán pre report"); return; }
+          if (!id) { showError("Vyber mesačný plán pre report"); return; }
           const report = await callApi(`/month-plans/${id}/report`);
           show(report);
           report_metrics.textContent = `Priemerná spotreba: ${report.average_consumption_l_per_100km ?? "-"} l/100km | Evidované služobné km: ${report.recorded_service_km} | Súkromné km: ${report.hidden_private_km} | Spolu: ${report.total_km}/${report.target_km} km`;
-        } catch (e) { show(e.message); }
+        } catch (e) { showError(e); }
       }
 
       function downloadTripsCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
         window.open(`/month-plans/${id}/trips.csv?mode=all`, "_blank");
       }
 
       function downloadTripsXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export jázd"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export jázd"); return; }
         window.open(`/month-plans/${id}/trips.xlsx?mode=all`, "_blank");
       }
 
       function downloadMonthPlanFullXlsx() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export."); return; }
+        if (!id) { showError("Vyber mesačný plán pre export."); return; }
         window.open(`/month-plans/${id}/full-export.xlsx`, "_blank");
       }
 
@@ -2759,13 +2792,13 @@
 
       function downloadReportCsv() {
         const id = Number(x_mid.value || 0);
-        if (!id) { show("Vyber mesačný plán pre export reportu"); return; }
+        if (!id) { showError("Vyber mesačný plán pre export reportu"); return; }
         window.open(`/month-plans/${id}/report.csv`, "_blank");
       }
 
       async function deleteHoliday(id) {
         if (!confirm(`Zmazať deň voľna #${id}?`)) return;
-        try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { show(e.message); }
+        try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { showError(e); }
       }
 
       async function bootstrap() {
@@ -2777,7 +2810,7 @@
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
         } catch (e) {
-          show(e.message);
+          showError(e);
         } finally {
           // the lists arrive in any order: choose the starting context once, when all of them are here (even if one loader failed);
           // nothing is stored before this point, so a half-loaded state is never taken for the user's own choice

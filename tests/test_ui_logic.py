@@ -13,6 +13,8 @@ const calls = [];
 const confirms = [];
 function confirm(m) { confirms.push(m); return true; }
 function show() {}
+function showError() {}
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 function render() {}
 function tableHtml() { return ""; }
 function buildTripsQuery() { return ""; }

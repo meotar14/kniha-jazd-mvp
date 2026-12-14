@@ -23,6 +23,8 @@ let vehiclesCache = [], driversCache = [], customersCache = [], plansCache = [],
 const calls = [], confirms = [];
 function confirm(m) { confirms.push(m); return true; }
 function show() {}
+function showError() {}
+function showError(e) { show(typeof e === "string" ? e : e.message); }
 function render() {}
 async function callApi(path, method = "GET", body = null) { calls.push({ path, method, body }); return { deleted: true }; }
 async function loadVehicles() {} async function loadDrivers() {} async function loadCustomers() {} async function loadMonthPlans() {}
