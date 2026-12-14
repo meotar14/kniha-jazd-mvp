@@ -94,7 +94,7 @@ def test_item15_2026_export_keeps_the_template_tab_names(client, seed):
 def test_item15_retitle_never_overwrites_or_drops_a_sheet():
     from openpyxl import Workbook
 
-    from app.main import _retitle_month_sheets
+    from app.exports import _retitle_month_sheets
 
     wb = Workbook()
     wb.active.title = "01_2026"
@@ -123,7 +123,7 @@ def test_old_and_new_generated_notes_give_the_same_purpose_label(seed):
     from datetime import date
 
     from app import models
-    from app.main import trip_purpose_label
+    from app.exports import trip_purpose_label
 
     def trip(note, private=False, customer=None):
         return models.Trip(month_plan_id=seed["plan_id"], trip_date=date(2026, 3, 1), start_address="A", end_address="B",

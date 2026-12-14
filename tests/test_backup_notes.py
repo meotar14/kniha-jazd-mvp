@@ -5,7 +5,7 @@ import pytest
 
 from app import models
 from app.backup import _note_group, _trip_identity
-from app.main import trip_purpose_label
+from app.exports import trip_purpose_label
 from helpers import backup_file
 
 OLD_AUTO, NEW_AUTO = "Automaticky generovana jazda", "Automaticky generovaná jazda"
