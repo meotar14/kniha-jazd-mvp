@@ -143,6 +143,26 @@
       }
       .notice.show { display: block; }
       .page-title { margin: 0; font-size: 2rem; font-weight: 800; }
+      .month-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+      .summary-col, .month-main { min-width: 0; }
+      .summary h3 { margin: 0; font-size: 1.35rem; }
+      .summary .period { margin: 2px 0 12px; }
+      .kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 0.95rem; }
+      .kv dt { color: var(--ink); margin: 0; }
+      .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+      .kv.sub { padding-left: 18px; font-size: 0.88rem; color: var(--muted); }
+      .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 600; }
+      .kv-group { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+      .kv-group:first-of-type { border-top: 0; }
+      .diff-row { border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .diff-row.ok { background: var(--ok-bg); color: var(--ok); }
+      .diff-row.unknown { background: var(--panel); color: var(--muted); border: 1px dashed var(--line); font-weight: 600; }
+      .diff-row .kv { padding: 0; } .diff-row dt, .diff-row dd { color: inherit; }
+      .summary-generate { margin-top: 12px; }
+      .summary-generate[hidden] { display: none; }
+      .btn-outline-gold, button.btn-outline-gold { background: var(--card); border: 2px solid var(--accent); color: var(--ink); }
+      .summary-link { margin: 10px 4px; }
+      .summary-link a { color: var(--ink); }
       .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0 18px; }
       .page-sub { margin: 4px 0 0; color: var(--muted); }
       .today { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -157,6 +177,7 @@
       .ctx-state .state-box { border: 1px dashed var(--ink); border-radius: 10px; padding: 12px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
       .ctx-state .state-box p { margin: 0; flex: 1 1 260px; }
       .ctx-state .state-box button { width: auto; margin: 0; }
+      @media (max-width: 900px) { .month-layout { grid-template-columns: minmax(0, 1fr); } }
       .subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
       .subnav button { width: auto; margin: 0; }
       .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -207,6 +228,19 @@
           <p class="today" id="today_line"></p>
         </div>
         <div id="ctx_state" class="ctx-state" role="status" aria-live="polite"></div>
+        <div class="month-layout">
+        <aside class="summary-col" aria-label="Súhrn plánu">
+          <div class="card summary">
+            <div id="summary_body"></div>
+            <div class="summary-generate" id="summary_generate" hidden>
+              <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
+              <button type="button" id="generate_btn" class="btn-outline-gold" onclick="generateMonth()">Generuj jazdy (preferuj pracovné dni)</button>
+              <p id="generate_msg" class="muted" role="status" style="margin:6px 0 0;"></p>
+            </div>
+          </div>
+          <p class="summary-link"><a href="#" onclick="openMonthStep(1); return false;">Zobraziť všetky mesačné plány</a></p>
+        </aside>
+        <div class="month-main">
         <div class="grid">
           <div class="card">
             <h2>Ručná jazda</h2>
@@ -241,8 +275,6 @@
           <div class="card">
             <h2>Generovanie a report</h2>
             <div hidden><label for="x_mid">Mesačný plán (podľa vozidla a obdobia hore)</label><select id="x_mid" onchange="syncGenerateOptionsFromPlan()"></select></div>
-            <label class="inline-check"><input id="x_private_km" type="checkbox" style="width:auto;" /> Pri generovaní započítať 10 % súkromných km mimo evidencie jázd</label>
-            <button class="btn-primary" onclick="generateMonth()">Generuj jazdy (preferuj pracovné dni)</button>
             <button onclick="loadReport()">Načítaj report</button>
             <button onclick="downloadTripsCsv()">Export jázd pre plán CSV</button>
             <button onclick="downloadTripsXlsx()">Export jázd pre plán Excel</button>
@@ -266,6 +298,8 @@
             <label class="inline-check"><input id="m_private_enabled" type="checkbox" style="width:auto;" /> Zohľadniť 10 % súkromných km mimo evidencie jázd</label>
             <button class="btn-primary" onclick="createMonthPlan()">Uložiť plán</button>
           </div>
+        </div>
+        </div>
         </div>
       </section>
 
@@ -615,6 +649,140 @@
         document.querySelector(`.tab-btn[data-tab='${tabName}']`).classList.add("active");
       }
 
+      // ===== Mesačný sprievodca: data of the selected plan (report, trips, refuels) and the summary =====
+      // Everything here READS. Switching the month, opening the screen or loading the report never generates trips.
+      let monthData = { planId: null, report: null, trips: [], refuels: [], error: "", loading: false };
+      let monthSeq = 0;
+      let monthRefreshTimer = null;
+
+      // 1 240 km, 96,5 km: thin grouping with a no-break space, decimal comma, no trailing ",0".
+      function formatNumberSk(value, digits = 1) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return "–";
+        const fixed = n.toFixed(digits);
+        const trimmed = digits > 0 ? fixed.replace(/\.?0+$/, "") : fixed;
+        const [whole, frac] = trimmed.split(".");
+        const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        return frac ? `${grouped},${frac}` : grouped;
+      }
+
+      function formatKmSk(value) {
+        return `${formatNumberSk(value, 1)} km`;
+      }
+
+      // The numbers of the summary. All totals come from the report (the authoritative logic: private km included,
+      // never summed from the rows on screen). The backend stores an unknown end odometer as end = start,
+      // so end == start means "end not entered" (it cannot be told from a real 0 km month; the wording says so).
+      function summaryModel(plan, report) {
+        if (!plan) return null;
+        const start = Number(plan.start_odometer_km);
+        const end = Number(plan.end_odometer_km);
+        const endKnown = end !== start;
+        const model = { start, end, endKnown, report: report || null, kind: "none", diff: null, missingKm: null, excessKm: null };
+        if (!report) return model;
+        const target = Number(report.target_km);
+        const total = Number(report.total_km);
+        if (!endKnown) { model.kind = "unknown"; return model; }
+        const diff = Math.round((total - target) * 10) / 10;
+        model.diff = diff;
+        // 1 km: the same tolerance the backend uses for its own warning
+        if (Math.abs(diff) < 1) model.kind = "match";
+        else if (diff < 0) { model.kind = "missing"; model.missingKm = -diff; }
+        else { model.kind = "excess"; model.excessKm = diff; }
+        return model;
+      }
+
+      function diffRowHtml(model) {
+        const row = (cls, label, value) => `<div class="diff-row ${cls}"><div class="kv"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div></div>`;
+        if (model.kind === "missing") return row("", "Chýbajúci nájazd", formatKmSk(model.missingKm));
+        if (model.kind === "excess") return row("", "Prekročený nájazd", formatKmSk(model.excessKm));
+        if (model.kind === "match") return row("ok", "Nájazd v súlade s plánom", "rozdiel " + formatKmSk(model.diff));
+        if (model.kind === "unknown") {
+          return `<div class="diff-row unknown"><div>Koncový stav tachometra zatiaľ nie je zadaný (alebo je mesiac 0 km). Rozdiel voči plánu sa nehodnotí, plán nie je overený.</div></div>`;
+        }
+        return "";
+      }
+
+      function generateButtonLabel(model) {
+        if (model && model.kind === "missing") return `Vygenerovať chýbajúcich ${formatKmSk(model.missingKm)}`;
+        return "Generuj jazdy (preferuj pracovné dni)";
+      }
+
+      function summaryHtml(plan, data) {
+        const model = summaryModel(plan, data.report);
+        const vehicle = `${plan.vehicle_plate_number} · ${plan.vehicle_model}`;
+        const kv = (label, value, cls = "") => `<div class="kv ${cls}"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+        let html = `<h3>Plán na mesiac</h3><p class="muted period">${esc(plan.month_name)} ${esc(plan.year)}</p>`;
+        html += `<dl class="kv-group">${kv("Vozidlo", esc(vehicle))}${kv("Vodič", esc(plan.driver_name))}</dl>`;
+        html += `<dl class="kv-group">${kv("Začiatočný stav tachometra", esc(formatKmSk(model.start)))}`
+          + kv("Konečný stav tachometra", model.endKnown ? esc(formatKmSk(model.end)) : "nezadaný") + `</dl>`;
+        if (data.error) return html + `<p class="state-error" role="alert">${esc(data.error)}</p>`;
+        if (!data.report) return html + `<p class="muted">Súhrn sa načítava…</p>`;
+        const r = data.report;
+        html += `<dl class="kv-group">${kv("Cieľový nájazd (plán)", model.endKnown ? esc(formatKmSk(r.target_km)) : "–")}`
+          + kv("Zaznamenaný nájazd", esc(formatKmSk(r.total_km)))
+          + kv("Služobné jazdy", esc(formatKmSk(r.recorded_service_km)), "sub")
+          + kv("Súkromné jazdy", esc(formatKmSk(r.hidden_private_km)), "sub") + `</dl>`;
+        html += diffRowHtml(model);
+        html += `<dl class="kv-group">${kv("Počet jázd", esc(r.trips_count))}${kv("Počet tankovaní", esc(data.refuels.length))}</dl>`;
+        return html;
+      }
+
+      function renderSummary() {
+        const plan = guideCtx.planId === null ? null : allPlansCache.find(p => p.id === guideCtx.planId);
+        const data = monthData.planId === guideCtx.planId ? monthData : { report: null, refuels: [], error: "" };
+        summary_generate.hidden = !plan;
+        if (!plan) {
+          summary_body.innerHTML = `<h3>Plán na mesiac</h3><p class="muted">Pre vybrané vozidlo a mesiac nie je zvolený plán.</p>`;
+          return;
+        }
+        summary_body.innerHTML = summaryHtml(plan, data);
+        const model = summaryModel(plan, data.report);
+        generate_btn.textContent = generateButtonLabel(model);
+        syncGenerateOptionsFromPlan();
+      }
+
+      // Reads report, trips and refuels of the context plan. An answer for a plan that is no longer the context is dropped.
+      async function refreshMonthView() {
+        const seq = monthSeq += 1;
+        const planId = guideCtx.planId;
+        if (planId === null) {
+          monthData = { planId: null, report: null, trips: [], refuels: [], error: "", loading: false };
+          renderMonthView();
+          return;
+        }
+        if (monthData.planId !== planId) monthData = { planId, report: null, trips: [], refuels: [], error: "", loading: true };
+        else monthData.loading = true;
+        renderMonthView();
+        try {
+          const [report, trips, refuels] = await Promise.all([
+            callApi(`/month-plans/${planId}/report`),
+            callApi(`/trips?month_plan_id=${planId}&mode=all&fuel_estimate=true`),
+            callApi(`/month-plans/${planId}/refuels`),
+          ]);
+          if (seq !== monthSeq || planId !== guideCtx.planId) return;
+          monthData = { planId, report, trips, refuels, error: "", loading: false };
+        } catch (e) {
+          if (seq !== monthSeq || planId !== guideCtx.planId) return;
+          monthData = { planId, report: null, trips: [], refuels: [], error: `Údaje mesiaca sa nepodarilo načítať. ${e.message}`, loading: false };
+        }
+        renderMonthView();
+      }
+
+      function renderMonthView() {
+        renderSummary();
+      }
+
+      // Debounced: several loaders finish one after another, one refresh follows.
+      function scheduleMonthRefresh() {
+        clearTimeout(monthRefreshTimer);
+        monthRefreshTimer = setTimeout(refreshMonthView, 30);
+      }
+
+      function openMonthStep(step) {
+        if (step === 1) openTab("jazdy");
+      }
+
       // ===== Mesačný sprievodca: pracovný kontext (vozidlo + rok + mesiac -> jeden plán) =====
       // The context is the ONE place that says which plan is meant. The old plan selects (x_mid, t_mid, list_mid_refuels)
       // are only mirrors of it so the unchanged functions (generate, report, exports, trip form) read the same plan.
@@ -759,6 +927,7 @@
           syncGenerateOptionsFromPlan();
           if (guideCtx.vehicleId !== null) storageSet("guideContext", JSON.stringify({ vehicleId: guideCtx.vehicleId, year: guideCtx.year, month: guideCtx.month }));
           guideSyncing = false;
+          scheduleMonthRefresh();
           if (before !== t_mid.value) onTripPlanChange();   // refills the customers and the start address for the new plan
         } finally {
           guideSyncing = false;
@@ -1632,6 +1801,7 @@
           r => `<button class='btn-small' onclick='editTrip(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteTrip(${Number(r.id)})'>Zmazať</button>`,
           "trips"
         ));
+        if (typeof scheduleMonthRefresh === "function") scheduleMonthRefresh();   // the month overview reads the same data
       }
 
       // Empties the refuels view together with its cache and selection, so a later bulk delete cannot act on hidden rows.
@@ -1650,6 +1820,7 @@
           r => `<button class='btn-small' onclick='editRefuel(${Number(r.id)})'>Upraviť</button><button class='btn-small btn-danger' onclick='deleteRefuel(${Number(r.id)})'>Zmazať</button>`,
           "refuels"
         ));
+        if (typeof scheduleMonthRefresh === "function") scheduleMonthRefresh();
       }
 
       async function createVehicle() {
@@ -2090,10 +2261,11 @@
         try {
           const id = Number(x_mid.value || 0);
           if (!id) { show("Vyber mesačný plán pre generovanie"); return; }
-          show(await callApi(`/month-plans/${id}/generate`, "POST", {
+          const generated = await callApi(`/month-plans/${id}/generate`, "POST", {
             private_km_enabled: Boolean(x_private_km.checked),
             private_km_ratio_percent: 10.0,
-          }));
+          });
+          show(generated);
           // with a plans-tab filter the two caches hold different objects: update both until the reload below
           [plansCache, allPlansCache].forEach(list => {
             const selectedPlan = list.find(p => p.id === id);
