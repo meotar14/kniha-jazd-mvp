@@ -71,3 +71,51 @@ def test_generate_with_private_km(client, seed):
     assert abs(sum(t["distance_km"] for t in service) - 540.0) <= 0.2
     # One private row per service row (this is why private km roughly doubles the xlsx row count).
     assert len(private) == len(service)
+
+
+class _BoundedRandom(__import__("random").Random):
+    """Fails fast instead of looping forever: the old generator spins on rng.choice when a trip adds 0 km."""
+
+    calls = 0
+
+    def choice(self, seq):
+        type(self).calls += 1
+        if type(self).calls > 5000:
+            raise RuntimeError("generator loop did not terminate (more than 5000 picks)")
+        return super().choice(seq)
+
+
+def _tiny_customer(db, name="Customer Tiny", km=0.02):
+    c = models.Customer(name=name, address=f"{name} Street 1, Testville", distance_from_base_km=km)
+    db.add(c)
+    db.commit()
+    return c.id
+
+
+def test_b4_customer_with_zero_km_roundtrip_is_not_eligible_and_generation_ends(client, seed, db, monkeypatch):
+    """B4: 0.02 km one way rounds to a 0.0 km round trip; as the only eligible customer it used to loop forever."""
+    from app import generator
+
+    for cid in seed["customer_ids"]:
+        db.get(models.Customer, cid).active_for_generation = False
+    tiny = _tiny_customer(db)
+    _BoundedRandom.calls = 0
+    monkeypatch.setattr(generator, "Random", _BoundedRandom)
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    assert r.json()["generated_trips"] == 0
+    assert db.query(models.Trip).filter(models.Trip.customer_id == tiny).count() == 0
+
+
+def test_b4_zero_km_customer_among_normal_ones_never_gets_a_zero_km_trip(client, seed, db, monkeypatch):
+    from app import generator
+
+    tiny = _tiny_customer(db)
+    _BoundedRandom.calls = 0
+    monkeypatch.setattr(generator, "Random", _BoundedRandom)
+    r = client.post(f"/month-plans/{seed['plan_id']}/generate")
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    trips = db.query(models.Trip).filter(models.Trip.month_plan_id == seed["plan_id"]).all()
+    assert trips and all(t.distance_km > 0 for t in trips)
+    assert all(t.customer_id != tiny for t in trips)
