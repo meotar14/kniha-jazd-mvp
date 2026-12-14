@@ -7,7 +7,7 @@ APP = Path(__file__).resolve().parent.parent / "app"
 
 
 def test_server_texts_have_no_plain_space_between_a_number_and_a_unit():
-    for name in ("main.py", "generator.py", "fuel.py"):
+    for name in ("main.py", "generator.py", "fuel.py", "backup.py", "exports.py"):
         lines = [ln for ln in (APP / name).read_text(encoding="utf-8").split("\n") if not ln.strip().startswith("#")]
         text = "\n".join(lines)
         assert not re.findall(r'\} (?:km|l|€|%)(?![\wá-žÁ-Ž])', text), name      # f"{value} km"
