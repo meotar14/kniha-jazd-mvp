@@ -161,3 +161,16 @@ def test_generate_keeps_the_fuel_warning_next_to_the_km_warning(client, seed, db
     client.post("/refuels", json={"month_plan_id": seed["plan_id"], "refuel_date": "2026-03-10", "liters": 500.0})
     w = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"]
     assert "spotrebou" in w and "viac" in w
+
+
+def test_cr1_b2_a_difference_of_0_2_km_does_not_warn_but_1_0_km_does(client, seed, db):
+    from helpers import add_manual_trips
+
+    add_manual_trips(client, seed["plan_id"], 60, km=10.0)  # exactly the 600 km plan
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-03", "start_address": "Test Start", "end_address": "Test End", "distance_km": 0.2})
+    assert r.status_code == 200, r.text
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" not in warning  # 600.2 vs 600: inside the generator's own tolerance
+    r = client.post("/trips", json={"month_plan_id": seed["plan_id"], "trip_date": "2026-03-04", "start_address": "Test Start", "end_address": "Test End", "distance_km": 0.8})
+    warning = client.post(f"/month-plans/{seed['plan_id']}/generate").json()["warning"] or ""
+    assert "Spolu km" in warning and "viac o 1 km" in warning, warning
