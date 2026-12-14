@@ -253,10 +253,14 @@ def test_count_text_is_only_touched_when_it_changes():
     assert out == {"writes": 1, "text": "Vybrané: 1"}
 
 
-def test_every_table_with_selection_has_a_live_count_next_to_its_bulk_button():
-    for entity, button in [("vehicles", "bulkDeleteVehicles"), ("drivers", "bulkDeleteDrivers"), ("customers", "bulkSetCustomersGeneration(false)"),
-                           ("plans", "bulkDeletePlans"), ("trips", "bulkDeleteTrips"), ("refuels", "bulkDeleteRefuels")]:
+def test_every_table_with_selection_has_a_live_count():
+    # vehicles, drivers, customers: plain count right after their bulk button (not in a grid)
+    for entity, button in [("vehicles", "bulkDeleteVehicles"), ("drivers", "bulkDeleteDrivers"), ("customers", "bulkSetCustomersGeneration(false)")]:
         assert re.search(rf'<span class="sel-count" id="sel_count_{entity}" aria-live="polite">Vybrané: 0</span>', HTML), entity
+    # plans, trips, refuels: outside the toolbar grid, trips and refuels say what they count
+    assert re.search(r'<span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span>', HTML)
+    assert re.search(r'<span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span>', HTML)
+    assert re.search(r'<span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span>', HTML)
     assert re.search(r"\.sel-count\s*\{[^}]*var\(--muted\)", HTML)
     # the bulk deletes clear through the one function
     assert not re.search(r"selectedIds\.\w+\.clear\(\)", re.sub(r"function clearSelection.*?\n      }\n", "", HTML, flags=re.S).replace("clearRefuelsView", ""))
@@ -494,14 +498,38 @@ def test_a_detached_button_never_throws_and_gets_no_focus():
 
 
 
-# ---- D2: the count and its button are one cell of the toolbar grid ----
+# ---- D5 (replaces D2): the counts of the toolbar grids are outside the grid, the original buttons are direct children ----
 
-def test_the_count_sits_in_a_wrapper_with_its_bulk_button_only():
-    for entity, button in [("plans", "bulkDeletePlans"), ("trips", "bulkDeleteTrips"), ("refuels", "bulkDeleteRefuels")]:
-        assert re.search(rf'<span class="bulk-pair"><button onclick="{button}\(\)">[^<]+</button><span class="sel-count" id="sel_count_{entity}" '
-                         rf'aria-live="polite">Vybrané: 0</span></span>', HTML), entity
-    assert re.search(r"\.bulk-pair\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*gap:\s*8px[^}]*flex-wrap:\s*wrap", HTML)
+def _toolbar_blocks():
+    return re.findall(r'<div class="toolbar"[^>]*>(.*?)\n\s*</div>', HTML, re.S)
 
+
+def test_counts_of_the_grids_are_outside_every_toolbar_and_the_buttons_are_direct_children_again():
+    assert "bulk-pair" not in HTML
+    for entity in ("plans", "trips", "refuels"):
+        for block in _toolbar_blocks():
+            assert f"sel_count_{entity}" not in block, entity
+    plans = re.search(r'<div class="toolbar">(?:(?!</div>).)*?<button onclick="bulkDeletePlans\(\)">Zmazať vybrané</button>\s*<button onclick="loadMonthPlans\(\)">Filtrovať</button>\s*</div>\s*'
+                      r'<p class="sel-count-line"><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></p>\s*<div class="table-wrap"><table id="plans_table">', HTML, re.S)
+    assert plans
+    bulk = re.search(r'<div class="toolbar">\s*<button onclick="bulkDeleteTrips\(\)">Zmazať vybrané jazdy</button>\s*<select id="list_mid_refuels"></select>\s*'
+                     r'<button onclick="bulkDeleteRefuels\(\)">Zmazať vybrané tankovania</button>\s*<button onclick="loadRefuelsByMonth\(\)">Načítať tankovania pre plán</button>\s*</div>\s*'
+                     r'<div style="padding: 0 14px 14px;">\s*<p class="sel-count-line">.*?sel_count_trips.*?</p>\s*<p class="sel-count-line">.*?sel_count_refuels.*?</p>\s*</div>', HTML, re.S)
+    assert bulk
+    assert re.search(r"\.sel-count-line\s*\{\s*margin:\s*4px 0 0;\s*\}", HTML)
+
+
+@needs_node
+def test_count_text_carries_the_data_label_and_still_writes_only_on_change():
+    out = run_node(SEL_STUBS, ["updateSelectionCount"], """
+      dom.sel_count_trips.setAttribute("data-label", "Vybrané jazdy");
+      let writes = 0; const el = dom.sel_count_trips; let text = "Vybrané jazdy: 0";
+      Object.defineProperty(el, "textContent", { get: () => text, set: v => { writes += 1; text = v; } });
+      updateSelectionCount("trips"); selectedIds.trips.add(1); selectedIds.trips.add(2); updateSelectionCount("trips"); updateSelectionCount("trips");
+      dom.sel_count_refuels.setAttribute("data-label", "Vybrané tankovania"); selectedIds.refuels.add(9); updateSelectionCount("refuels");
+      console.log(JSON.stringify({ writes, text, refuels: dom.sel_count_refuels.textContent, plain: (updateSelectionCount("customers"), dom.sel_count_customers.textContent) }));
+    """)
+    assert out == {"writes": 1, "text": "Vybrané jazdy: 2", "refuels": "Vybrané tankovania: 1", "plain": "Vybrané: 0"}
 
 
 # ---- D3: CSV header names ----
