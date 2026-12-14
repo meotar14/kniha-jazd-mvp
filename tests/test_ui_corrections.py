@@ -459,3 +459,21 @@ class Image { set src(v) { this._src = v; setTimeout(() => (imageBehaviour === "
     assert out["none"] == {"logo": "none", "mark": "inline-flex"}
     assert out["configured"] == {"logo": "block", "mark": "none", "src": "/logo.png"}
     assert out["broken"] == {"logo": "none", "mark": "inline-flex"}
+
+
+# ---- Round 2 ----
+
+def test_a_transient_empty_plan_select_does_not_lose_the_tick():
+    out = run_node("""
+function mkEl(v = "") { return { value: v, checked: false }; }
+const x_mid = mkEl(), x_private_km = mkEl();
+let allPlansCache = [{ id: 1, private_km_enabled: false }];
+let generateOptionsPlan = null;
+""", ["syncGenerateOptionsFromPlan"], """
+      x_mid.value = "1"; syncGenerateOptionsFromPlan();
+      x_private_km.checked = true;
+      x_mid.value = ""; syncGenerateOptionsFromPlan();      // the select is rebuilt: empty for a moment
+      x_mid.value = "1"; syncGenerateOptionsFromPlan();
+      console.log(JSON.stringify({ checked: x_private_km.checked }));
+    """)
+    assert out == {"checked": True}

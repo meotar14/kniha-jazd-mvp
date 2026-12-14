@@ -1916,6 +1916,7 @@
       let generateOptionsPlan = null;
       function syncGenerateOptionsFromPlan() {
         const id = Number(x_mid.value || 0);
+        if (!id) return;   // an empty select is a transient state while the lists are rebuilt: the tick is kept
         if (id === generateOptionsPlan) return;
         generateOptionsPlan = id;
         const selectedPlan = allPlansCache.find(p => p.id === id);
