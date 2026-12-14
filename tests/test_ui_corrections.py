@@ -98,7 +98,7 @@ def test_the_generate_result_of_another_month_is_cleared_when_the_context_plan_c
 
 def test_generate_month_clears_the_old_result_text_first():
     out = run_node("""
-      const x_mid = { value: "1" }, x_private_km = { checked: false }, generate_msg = { textContent: "stará správa" };
+      const x_mid = { value: "1" }, x_private_km = { checked: false }, generate_btn = { disabled: false }, generate_label = { textContent: "" }, generate_msg = { textContent: "stará správa" };
       let plansCache = [], allPlansCache = [{ id: 1 }], seenAtCall = null;
       async function callApi() { seenAtCall = generate_msg.textContent; return { generated_trips: 1 }; }
       function show() {} function showError() {}

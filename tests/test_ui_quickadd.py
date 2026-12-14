@@ -554,7 +554,7 @@ def test_plan_change_that_keeps_the_customer_keeps_the_address():
 @needs_node
 def test_generate_month_updates_the_plan_in_the_unfiltered_cache_too():
     out = run_node("""
-      const x_mid = { value: "1" }, x_private_km = { checked: true };
+      const x_mid = { value: "1" }, x_private_km = { checked: true }, generate_btn = { disabled: false }, generate_label = { textContent: "" };
       let plansCache = [{ id: 1, private_km_enabled: false }];
       let allPlansCache = [{ id: 1, private_km_enabled: false }, { id: 2, private_km_enabled: false }];   // a plan filter is active: other objects
       async function callApi() { return { generated_trips: 0 }; }

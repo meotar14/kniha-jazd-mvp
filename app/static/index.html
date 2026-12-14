@@ -2200,7 +2200,7 @@
         const original = labelEl ? labelEl.textContent : null;
         if (button) button.disabled = true;
         if (labelEl) labelEl.textContent = busyText;
-        try { return await work(); }
+        try { await work(); }
         finally {
           busy.delete(key);
           if (button) button.disabled = false;
@@ -3088,8 +3088,7 @@
       }
 
       async function generateMonth() {
-        return runGuarded("generate", typeof generate_btn !== "undefined" ? generate_btn : null,
-          typeof generate_label !== "undefined" ? generate_label : null, "Generujem…", async () => {
+        return runGuarded("generate", generate_btn, generate_label, "Generujem…", async () => {
           try {
             const id = Number(x_mid.value || 0);
             if (!id) { showError("Vyber mesačný plán na generovanie."); return; }
