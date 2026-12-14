@@ -39,7 +39,22 @@ MONTH_NAMES_SK = {
     12: "december",
 }
 # Notes of generated trips: the old rows in the database keep the form without diacritics, new rows use the correct one.
-AUTO_GENERATED_NOTES = {"auto-generated", "automaticky generovana jazda", "automaticky generovaná jazda"}
+AUTO_GENERATED_MARKERS = ("auto-generated", "automaticky generovana jazda", "automaticky generovaná jazda")
+# The notes the generator writes, in both forms (old rows have no diacritics): one group per meaning.
+NOTE_GROUPS = {
+    "auto": ("Automaticky generovana jazda", "Automaticky generovaná jazda"),
+    "private": ("Sukromna jazda", "Súkromná jazda"),
+}
+
+
+def _note_group(note):
+    """Identity of a trip note for the backup import: both forms of a generated note count as one, others stay exact."""
+    for group, forms in NOTE_GROUPS.items():
+        if note in forms:
+            return group
+    return note
+
+
 FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
 
@@ -529,7 +544,7 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
 
 def _trip_identity(plan_id: int, trip: dict, trip_date, trip_end_date) -> tuple:
     """The fields merge mode uses to recognise 'the same trip', from a backup dict."""
-    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), trip.get("note"))
+    return (plan_id, trip_date, trip_end_date, float(trip["distance_km"]), bool(trip.get("generated", False)), bool(trip.get("is_private", False)), _note_group(trip.get("note")))
 
 
 def _merge_backup_sections(db: Session, payload: dict, sections: list[str], replace_existing: bool) -> dict:
@@ -688,7 +703,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 .all()
             )
             for old in stored:
-                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), old[6]), []).append(old[7])
+                stored_customer_links.setdefault((old[0], old[1], old[2], float(old[3]), bool(old[4]), bool(old[5]), _note_group(old[6])), []).append(old[7])
             db.query(models.Trip).filter(models.Trip.month_plan_id.in_(imported_plan_ids)).delete(synchronize_session=False)
 
     imported_trips = 0
@@ -709,8 +724,12 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
                 models.Trip.distance_km == float(t["distance_km"]),
                 models.Trip.generated == bool(t.get("generated", False)),
                 models.Trip.is_private == bool(t.get("is_private", False)),
-                models.Trip.note == t.get("note"),
             )
+            incoming_group = _note_group(t.get("note"))
+            if incoming_group in NOTE_GROUPS:
+                query = query.filter(models.Trip.note.in_(NOTE_GROUPS[incoming_group]))
+            else:
+                query = query.filter(models.Trip.note == t.get("note"))
             row = None if replace_existing else query.first()
             if not row:
                 if replace_existing:
@@ -1090,7 +1109,7 @@ def trip_purpose_label(trip: models.Trip) -> str:
         normalized_note = note.lower()
         if not trip.generated and note:
             return note
-        if normalized_note not in AUTO_GENERATED_NOTES:
+        if not any(marker in normalized_note for marker in AUTO_GENERATED_MARKERS):
             return note
     if trip.customer:
         return f"Cesta k zákazníkovi: {trip.customer.name}"
