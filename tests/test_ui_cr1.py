@@ -109,7 +109,7 @@ def test_cr1_f3_column_selector_options_are_escaped():
 
 
 def test_cr1_f4_csv_header_names_are_escaped_and_lines_are_split_for_real():
-    header = '"><img src=x onerror=alert(1)>'
+    header = '<img src=x onerror=alert(1)>'
     text = f'name,{header},addr\r\nrow,1,2\r\n'
     out = run_node(
         "",
@@ -163,3 +163,68 @@ def test_cr1_f4_fill_select_escapes_server_data():
         """,
     )
     assert "<img" not in out["html"], out["html"]
+
+
+# ---- correction round 2 ---------------------------------------------------------------------------------------------
+
+def _csv(text):
+    return run_node("", ["escapeAttr", "esc", "csvHeaderOptions"], f"console.log(JSON.stringify({{ html: csvHeaderOptions({json.dumps(text)}) }}));")["html"]
+
+
+def _values(html):
+    import re
+
+    return re.findall(r'<option value="([^"]*)">', html)
+
+
+def test_cr2_quoted_headers_lose_their_quotes():
+    assert _values(_csv('"name","addr"\r\nx,y')) == ["name", "addr"]
+
+
+def test_cr2_quoted_header_containing_the_delimiter_is_not_split():
+    assert _values(_csv('"Name, full",addr')) == ["Name, full", "addr"]
+
+
+def test_cr2_delimiter_vote_ignores_delimiters_inside_quotes():
+    assert _values(_csv('"a,b";c')) == ["a,b", "c"]
+
+
+def test_cr2_doubled_quote_is_a_literal_quote_and_spaces_are_stripped():
+    assert _values(_csv('  "say ""hi""" , b ')) == ["say &quot;hi&quot;", "b"]  # a literal quote, shown escaped
+
+
+def test_cr2_trailing_delimiter_and_empty_file():
+    assert _values(_csv("a;b;\n1;2;")) == ["a", "b"]
+    assert _csv("") == "" and _csv("\r\n") == ""
+
+
+def test_cr2_bom_and_hostile_header_stay_handled():
+    html = _csv("\ufeff<img src=x onerror=alert(1)>;b")
+    assert "<img" not in html and html.count("<option") == 3
+
+
+def test_cr2_stored_empty_order_gives_the_default_but_empty_hidden_list_is_valid():
+    out = run_node(
+        """
+        const allTripColumns = ["id", "note"];
+        const data = { order: "[]", hidden: "[]", goodOrder: '["note","id"]' };
+        const localStorage = { getItem(k) { return data[k] ?? null; }, setItem() {} };
+        """,
+        ["storageGetJson", "isKnownTripColumnList", "isKnownTripColumnOrder"],
+        """
+        console.log(JSON.stringify({
+          order: storageGetJson("order", null, isKnownTripColumnOrder),
+          goodOrder: storageGetJson("goodOrder", null, isKnownTripColumnOrder),
+          hidden: storageGetJson("hidden", ["x"], isKnownTripColumnList),
+        }));
+        """,
+    )
+    assert out == {"order": None, "goodOrder": ["note", "id"], "hidden": []}
+
+
+def test_cr2_page_uses_the_order_validator_for_the_order_key_only():
+    from ui_helpers import inline_script
+
+    script = inline_script()
+    assert 'storageGetJson("tripColumnOrder", null, isKnownTripColumnOrder)' in script
+    assert 'storageGetJson("hiddenTripColumns", [], isKnownTripColumnList)' in script

@@ -493,7 +493,12 @@
         return Array.isArray(value) && value.every(c => typeof c === "string" && allTripColumns.includes(c));
       }
 
-      let tripColumnOrder = storageGetJson("tripColumnOrder", null, isKnownTripColumnList) || [...allTripColumns];
+      // The stored ORDER must not be empty (the table would have no columns); an empty hidden list is valid.
+      function isKnownTripColumnOrder(value) {
+        return isKnownTripColumnList(value) && value.length > 0;
+      }
+
+      let tripColumnOrder = storageGetJson("tripColumnOrder", null, isKnownTripColumnOrder) || [...allTripColumns];
       let hiddenTripColumns = new Set(storageGetJson("hiddenTripColumns", [], isKnownTripColumnList));
       const selectedIds = {
         vehicles: new Set(),
@@ -1035,9 +1040,30 @@
 
       // Options for the CSV column selects. The header names come from the uploaded file: always escaped.
       function csvHeaderOptions(text) {
-        const first = text.split(/\r?\n/)[0] || "";
-        const delimiter = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
-        const cols = first.split(delimiter).map(c => c.trim().replace(/^\uFEFF/, ""));
+        const first = (text.split(/\r?\n/)[0] || "").replace(/^\uFEFF/, "");
+        // One level of double quotes: "" inside quotes is a literal quote; delimiters inside quotes do not count.
+        const split = delimiter => {
+          const cells = [];
+          let cell = "";
+          let inQuotes = false;
+          for (let i = 0; i < first.length; i++) {
+            const ch = first[i];
+            if (ch === '"') {
+              if (inQuotes && first[i + 1] === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
+            } else if (ch === delimiter && !inQuotes) {
+              cells.push(cell); cell = "";
+            } else {
+              cell += ch;
+            }
+          }
+          cells.push(cell);
+          return cells.map(c => c.trim());
+        };
+        const semicolons = split(";").length;
+        const commas = split(",").length;
+        const cols = split(semicolons > commas ? ";" : ",");
+        while (cols.length && cols[cols.length - 1] === "") cols.pop();  // empty trailing cell
+        if (!cols.length) return "";
         return ["<option value=''>-- auto-detekcia --</option>"]
           .concat(cols.map(c => `<option value=\"${esc(c)}\">${esc(c)}</option>`))
           .join("");
