@@ -468,3 +468,24 @@ def test_cr1_b1_identical_stored_trips_each_consume_their_own_link(client, seed,
     db.expire_all()
     got = [t.customer_id for t in db.query(models.Trip).filter(models.Trip.note == "same").order_by(models.Trip.id)]
     assert got == ([c, b] if file_order == "mappable_first" else [a, c]), got
+
+
+def test_cr1_b4_partial_settings_in_merge_change_only_the_present_keys(client, seed, db):
+    payload = _export(client, ["settings", "vehicles"])
+    payload["settings"] = {"company_name": "Test Company Partial"}
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "false", "sections": ["settings", "vehicles"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    row = db.query(models.AppSettings).one()
+    assert (row.company_name, row.company_ico, row.company_base_address) == ("Test Company Partial", "00000000", "Test Base Street 1, Testville")
+
+
+def test_cr1_b4_partial_settings_in_full_restore_change_only_the_present_keys(client, seed, db):
+    _populate(client, seed)
+    payload = _export(client)
+    payload["settings"] = {"company_ico": "11111111"}
+    r = client.post("/backup/import", files=backup_file(payload), data={"replace_existing": "true", "sections": ALL_SECTIONS})
+    assert r.status_code == 200 and r.json()["mode"] == "replace_all", r.text
+    db.expire_all()
+    row = db.query(models.AppSettings).one()
+    assert (row.company_name, row.company_ico, row.company_base_address) == ("Test Company", "11111111", "Test Base Street 1, Testville")

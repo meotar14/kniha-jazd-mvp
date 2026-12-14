@@ -404,6 +404,18 @@ def _build_backup_payload(db: Session, sections: list[str]) -> dict:
     return payload
 
 
+def _apply_settings(row: models.AppSettings, s: dict) -> None:
+    """Assign only the keys the file's settings object has: a partial object never blanks the other fields."""
+    if "company_name" in s:
+        row.company_name = (s.get("company_name") or "").strip()
+    if "company_ico" in s:
+        row.company_ico = (s.get("company_ico") or "").strip()
+    if "company_logo_url" in s:
+        row.company_logo_url = s.get("company_logo_url")
+    if "company_base_address" in s:
+        row.company_base_address = s.get("company_base_address")
+
+
 def _full_restore_backup(db: Session, payload: dict) -> dict:
     new_settings = payload.get("settings")
     replace_settings = isinstance(new_settings, dict) and bool(new_settings)  # null or {} keeps the stored settings
@@ -419,17 +431,11 @@ def _full_restore_backup(db: Session, payload: dict) -> dict:
     db.query(models.Driver).delete()
 
     if replace_settings:
-        s = new_settings
-        db.query(models.AppSettings).delete()
-        db.add(
-            models.AppSettings(
-                id=1,
-                company_name=(s.get("company_name") or "").strip(),
-                company_ico=(s.get("company_ico") or "").strip(),
-                company_logo_url=s.get("company_logo_url"),
-                company_base_address=s.get("company_base_address"),
-            )
-        )
+        row = db.query(models.AppSettings).filter(models.AppSettings.id == 1).first()
+        if row is None:  # no commit here: the restore is one transaction
+            row = models.AppSettings(id=1, company_name="", company_ico="", company_logo_url=None, company_base_address=None)
+            db.add(row)
+        _apply_settings(row, new_settings)
 
     for d in payload.get("drivers", []):
         db.add(models.Driver(id=int(d["id"]), full_name=d["full_name"], license_number=d["license_number"]))
@@ -542,11 +548,7 @@ def _merge_backup_sections(db: Session, payload: dict, sections: list[str], repl
 
     if "settings" in sections and "settings" in present:
         s = payload["settings"]
-        row = ensure_settings_row(db)
-        row.company_name = (s.get("company_name") or "").strip()
-        row.company_ico = (s.get("company_ico") or "").strip()
-        row.company_logo_url = s.get("company_logo_url")
-        row.company_base_address = s.get("company_base_address")
+        _apply_settings(ensure_settings_row(db), s)
 
     if "drivers" in sections:
         existing_by_license = {d.license_number: d for d in db.query(models.Driver).all()}
