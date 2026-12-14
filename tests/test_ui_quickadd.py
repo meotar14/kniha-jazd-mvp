@@ -155,3 +155,93 @@ def test_page_has_the_roundtrip_checkbox_and_the_source_line():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert re.search(r'<input id="t_roundtrip" type="checkbox"[^>]*\bchecked\b[^>]*onchange="recomputeTripKm\(\)"', html)
     assert 'id="t_dist_source"' in html and "Cesta tam a späť" in html
+
+
+# ---- A4 explicit estimate; a failure never blocks saving ----
+
+EST_STUBS = KM_STUBS + """
+const t_mid = mkEl(), x_mid = mkEl(), t_start = mkEl(), t_date = mkEl(), t_date_to = mkEl(), t_note = mkEl();
+const t_estimate = mkEl(), t_estimate_msg = mkEl();
+const plansCache = [{ id: 1, base_address: "Base Street 1, Testville" }];
+const allPlansCache = plansCache;
+const calls = [];
+let estimateBehaviour = null;   // function () -> payload, or throws
+async function callApi(path, method = "GET", body = null) {
+  calls.push({ path, method, body });
+  if (path.startsWith("/distance-estimate")) return estimateBehaviour();
+  return { id: 99, distance_km: body && body.distance_km };
+}
+const messages = [];
+function show(m) { messages.push(m); }
+function flashSaved() {}
+async function loadTripsFiltered() {}
+"""
+EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
+
+
+def _est(scenario):
+    return run_node(EST_STUBS, EST_FUNCS, scenario)
+
+
+@needs_node
+def test_estimate_fills_the_km_marks_the_source_and_names_the_destination():
+    out = _est("""
+      estimateBehaviour = () => ({ one_way_km: 12.3, roundtrip_km: 24.6 });
+      t_mid.value = "1";
+      t_end.value = "Far Place 5";
+      await estimateTripDistance();
+      console.log(JSON.stringify({ dist: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent, call: calls[0].path }));
+    """)
+    assert out["dist"] == "24.6" and out["src"] == "odhad vzdialenosti"
+    assert "Far Place 5" in out["msg"]
+    assert "base_address=Base%20Street%201%2C%20Testville" in out["call"] and "destination_address=Far%20Place%205" in out["call"]
+
+
+@needs_node
+def test_estimate_respects_the_round_trip_checkbox_and_a_new_destination_drops_the_estimate():
+    out = _est("""
+      estimateBehaviour = () => ({ one_way_km: 12.3 });
+      t_mid.value = "1";
+      t_roundtrip.checked = false; t_end.value = "Far Place 5";
+      await estimateTripDistance();
+      const one = t_dist.value;
+      onTripEndTyped();
+      console.log(JSON.stringify({ one, after: t_dist.value, src: t_dist_source.textContent }));
+    """)
+    assert out == {"one": "12.3", "after": "", "src": ""}
+
+
+@needs_node
+def test_estimate_failure_gives_a_short_message_leaves_the_form_usable_and_saving_still_works():
+    for failure, expected in [("Chyba 502: x", "nie je dostupný"), ("Chyba 504: x", "nie je dostupný"), ("Chyba 404: x", "nenašla"),
+                              ("Failed to fetch", "nie je dostupný")]:
+        out = _est(f"""
+          estimateBehaviour = () => {{ throw new Error({failure!r}); }};
+          t_end.value = "Far Place 5"; t_dist.value = "44"; t_start.value = "Base Street 1, Testville"; t_date.value = "2026-03-02";
+          t_mid.value = "1";
+          await estimateTripDistance();
+          const msg = t_estimate_msg.textContent, kmAfter = t_dist.value, disabled = t_estimate.disabled;
+          await createTrip();
+          const post = calls.find(c => c.method === "POST");
+          console.log(JSON.stringify({{ msg, kmAfter, disabled, saved: post ? post.body.distance_km : null }}));
+        """)
+        assert expected in out["msg"], (failure, out)
+        assert out["kmAfter"] == "44" and out["disabled"] is False and out["saved"] == 44, (failure, out)
+
+
+@needs_node
+def test_estimate_needs_a_destination_and_never_calls_the_service_without_one():
+    out = _est("""
+      estimateBehaviour = () => ({ one_way_km: 5 });
+      t_mid.value = "1";
+      await estimateTripDistance();
+      console.log(JSON.stringify({ n: calls.length, msg: t_estimate_msg.textContent }));
+    """)
+    assert out["n"] == 0 and "cieľ" in out["msg"]
+
+
+def test_estimate_is_a_button_not_a_keystroke_handler():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert 'onclick="estimateTripDistance()"' in html and "Odhadnúť vzdialenosť" in html
+    t_end = next(t for t in re.findall(r"<input[^>]*>", html) if 'id="t_end"' in t)
+    assert "estimateTripDistance" not in t_end

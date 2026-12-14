@@ -175,7 +175,9 @@
             <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
             <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
             <label>Štart adresa</label><input id="t_start" />
-            <label>Cieľ adresa</label><input id="t_end" />
+            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
+            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
+            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
             <label>Účel cesty / poznámka</label><input id="t_note" />
             <button onclick="createTrip()">Uložiť jazdu</button>
           </div>
@@ -1164,6 +1166,51 @@
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
         if (customer) t_end.value = customer.address;
         syncTripKmBasis();
+      }
+
+      // The estimate belongs to the destination it was made for: typing another destination drops it
+      // (an automatic km value goes with it, a value the user typed stays).
+      function onTripEndTyped() {
+        if (tripFormAuto.source !== "estimate") return;
+        tripFormAuto.oneWayKm = null;
+        tripFormAuto.source = "";
+        t_estimate_msg.textContent = "";
+        recomputeTripKm();
+      }
+
+      // Short Slovak text for a failed estimate. Saving never depends on it.
+      function estimateFailureText(e) {
+        const m = /^Chyba (\d+)/.exec(String(e && e.message ? e.message : ""));
+        if (m && m[1] === "404") return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
+        return "Odhad vzdialenosti teraz nie je dostupný. Zadaj vzdialenosť ručne.";
+      }
+
+      // Explicit button, never on keystrokes. For a destination that is not in the customer catalog.
+      async function estimateTripDistance() {
+        const plan = selectedTripPlan();
+        const base = t_start.value.trim() || (plan && plan.base_address) || "";
+        const destination = t_end.value.trim();
+        if (!base) { t_estimate_msg.textContent = "Najprv vyplň štart adresu."; return; }
+        if (!destination) { t_estimate_msg.textContent = "Najprv vyplň cieľ adresu."; return; }
+        t_estimate.disabled = true;
+        t_estimate_msg.textContent = "Odhad vzdialenosti sa počíta…";
+        try {
+          const q = `base_address=${encodeURIComponent(base)}&destination_address=${encodeURIComponent(destination)}`;
+          const estimate = await callApi(`/distance-estimate?${q}`);
+          const oneWay = Number(estimate && estimate.one_way_km);
+          if (!Number.isFinite(oneWay) || oneWay <= 0) throw new Error("Chyba 502: neplatná odpoveď");
+          tripFormAuto.oneWayKm = oneWay;
+          tripFormAuto.source = "estimate";
+          // an explicit click replaces the field even if something was typed there
+          tripFormAuto.km = null;
+          t_dist.value = "";
+          recomputeTripKm();
+          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${oneWay.toFixed(1)} km jedným smerom (orientačný údaj, skontroluj).`;
+        } catch (e) {
+          t_estimate_msg.textContent = estimateFailureText(e);
+        } finally {
+          t_estimate.disabled = false;
+        }
       }
 
       async function loadVehicles() {
