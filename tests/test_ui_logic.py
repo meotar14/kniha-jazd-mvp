@@ -16,6 +16,8 @@ function show() {}
 function render() {}
 function tableHtml() { return ""; }
 function buildTripsQuery() { return ""; }
+function updateTripDuplicateWarning() {}
+const trips_fuel_summary = { textContent: "" };
 function visibleTripColumns() { return []; }
 async function callApi(path, method = "GET", body = null) {
   calls.push({ path, method, body });
@@ -23,7 +25,7 @@ async function callApi(path, method = "GET", body = null) {
   return { deleted: true };
 }
 """
-BULK_FUNCS = ["pruneSelectionToRows", "loadTripsFiltered", "bulkDeleteTrips"]
+BULK_FUNCS = ["pruneSelectionToRows", "fuelSummaryText", "loadTripsFiltered", "bulkDeleteTrips"]
 REPORT = "console.log(JSON.stringify({ posts: calls.filter(c => c.method === 'POST'), confirms, left: [...selectedIds.trips].sort() }));"
 
 
@@ -102,13 +104,17 @@ const allCustomersCache = [
   { id: 1, address: "Alpha Street 1", distance_from_base_km: 10 },
   { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
 ];
-const t_customer = { value: "" };
-const t_end = { value: "" };
-const t_dist = { value: "", dataset: {} };
+function mkEl(v = "") { return { value: v, checked: false, textContent: "", dataset: {} }; }
+const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
+const t_mid = mkEl(), x_mid = mkEl(), t_date = mkEl(), t_dup_warn = mkEl(), t_estimate_msg = mkEl();
+let tripsCache = [];
+let tripEstimateSeq = 0;
+t_roundtrip.checked = true;
+const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }  // an input event
 """
-KM_FUNCS = ["markTripDistanceTyped", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "isoDatePart", "updateTripDuplicateWarning", "dropEstimate", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 

@@ -37,7 +37,7 @@ def test_item9_format_date_sk(value, expected):
 TABLE_STUBS = """
 const selectedIds = { customers: new Set([1]) };
 """
-TABLE_FUNCS = ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tableHtml"]
+TABLE_FUNCS = ["escapeAttr", "esc", "formatDateSk", "formatGeneratedPill", "formatPrivatePill", "tripColumnLabel", "tableHtml"]
 EVIL = ['<img src=x onerror=alert(1)>', '"><script>alert(2)</script>', "x' onmouseover='alert(3)", "<svg/onload=alert(4)>"]
 
 

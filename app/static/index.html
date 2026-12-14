@@ -165,17 +165,22 @@
         <div class="grid">
           <div class="card">
             <h2>Ručná jazda</h2>
-            <label>Mesačný plán</label><select id="t_mid" onchange="syncSelectors()"></select>
+            <label>Mesačný plán</label><select id="t_mid" onchange="onTripPlanChange()"></select>
             <label>Zákazník (voliteľne)</label><select id="t_customer" onchange="onTripCustomerChange()"></select>
             <div class="row">
-              <div><label>Dátum</label><input id="t_date" type="date" /></div>
+              <div><label>Dátum</label><input id="t_date" type="date" onchange="updateTripDuplicateWarning()" /></div>
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
               <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
+            <p id="t_dist_source" class="muted" style="margin:4px 0 0;"></p>
+            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
             <label>Štart adresa</label><input id="t_start" />
-            <label>Cieľ adresa</label><input id="t_end" />
+            <label>Cieľ adresa</label><input id="t_end" oninput="onTripEndTyped()" />
+            <button type="button" id="t_estimate" class="btn-small" onclick="estimateTripDistance()">Odhadnúť vzdialenosť</button>
+            <p id="t_estimate_msg" class="muted" style="margin:4px 0 0;"></p>
             <label>Účel cesty / poznámka</label><input id="t_note" />
-            <button onclick="createTrip()">Uložiť jazdu</button>
+            <p id="t_dup_warn" class="muted" style="margin:4px 0 0;font-weight:600;"></p>
+            <button id="t_save" onclick="createTrip()">Uložiť jazdu</button>
           </div>
           <div class="card">
             <h2>Tankovanie</h2>
@@ -220,6 +225,7 @@
               <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
               <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
             </div>
+            <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
           </div>
@@ -452,7 +458,8 @@
       let driversCache = [];
       let customersCache = [];
       let allCustomersCache = [];
-      let plansCache = [];
+      let plansCache = [];       // the plans table: narrowed by the plan filters of the plans tab
+      let allPlansCache = [];    // every plan, never filtered: selectors, edit dialogs and lookups use this one
       let tripsCache = [];
       let refuelsCache = [];
       let holidaysCache = [];
@@ -460,7 +467,7 @@
       let monthPlanBaseTouched = false;
       let settingsCache = null;
       let metaCache = null;
-      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "generated", "note"];
+      const allTripColumns = ["id", "month_name", "trip_date", "trip_end_date", "customer_name", "is_private", "start_address", "end_address", "distance_km", "fuel_estimate", "generated", "note"];
       // Browser storage can throw (private mode, blocked storage) or hold garbage: always fall back to a default.
       function storageGetText(key, fallback = null) {
         try {
@@ -528,7 +535,12 @@
       };
 
       tripColumnOrder = tripColumnOrder.filter(c => allTripColumns.includes(c));
-      allTripColumns.forEach(c => { if (!tripColumnOrder.includes(c)) tripColumnOrder.push(c); });
+      // A column that is new to a stored order goes right after its predecessor in the default order (not at the far end).
+      allTripColumns.forEach((c, i) => {
+        if (tripColumnOrder.includes(c)) return;
+        const prev = i > 0 ? tripColumnOrder.indexOf(allTripColumns[i - 1]) : -1;
+        if (prev >= 0) tripColumnOrder.splice(prev + 1, 0, c); else tripColumnOrder.push(c);
+      });
       hiddenTripColumns = new Set(Array.from(hiddenTripColumns).filter(c => allTripColumns.includes(c)));
 
       function selectedCustomerCatalogVehicleId() {
@@ -662,13 +674,47 @@
         return value ? `<span class="pill private">súkromná</span>` : "";
       }
 
+      // Header text: the raw column key, except the estimate column (always called an estimate).
+      function tripColumnLabel(column) {
+        return column === "fuel_estimate" ? "odhad paliva" : column;
+      }
+
+      function formatSkNumber(value, digits) {
+        return Number(value).toFixed(digits).replace(".", ",");
+      }
+
+      // INFORMATIVE ESTIMATE of the fuel cost of a manual trip (declared consumption x price of the last refuel).
+      // Not an invoice, not a reimbursement, not tax evidence; nothing is stored. Shown for manual non-private rows only.
+      function formatFuelEstimate(row) {
+        if (!row || row.generated || row.is_private) return "";
+        const est = row.fuel_estimate;
+        if (!est) return "";
+        if (est.cost_eur === null || est.cost_eur === undefined) {
+          const why = est.litres === null || est.litres === undefined
+            ? "Vozidlo nemá zadanú spotrebu."
+            : `Odhad spotreby ${formatSkNumber(est.litres, 1)} l, ale chýba použiteľné tankovanie s cenou.`;
+          return `<span title="${esc(`odhad paliva: bez ceny. ${why} Orientačný údaj, nie účtovný doklad.`)}">bez ceny</span>`;
+        }
+        const detail = `${formatSkNumber(est.litres, 1)} l × ${formatSkNumber(est.price_per_litre, 3)} EUR/l, tankovanie ${formatDateSk(est.price_date)}`;
+        const title = `odhad paliva: ${detail}. Orientačný údaj, nie účtovný doklad.`;
+        return `<span title="${esc(title)}">odhad paliva: ~${esc(formatSkNumber(est.cost_eur, 2))} EUR</span><br><small>${esc(detail)}</small>`;
+      }
+
+      // Counted from the rows: manual non-private rows, and those whose estimate has no cost.
+      function fuelSummaryText(rows) {
+        const manual = (rows || []).filter(r => !r.generated && !r.is_private);
+        if (!manual.length) return "";
+        const unpriced = manual.filter(r => !r.fuel_estimate || r.fuel_estimate.cost_eur === null || r.fuel_estimate.cost_eur === undefined).length;
+        return `Odhad paliva je len orientačný (nie je to účtovný údaj). Ručné jazdy bez ceny: ${unpriced} z ${manual.length}.`;
+      }
+
       function tableHtml(columns, rows, actionBuilder = null, entityKey = null) {
         if (!rows || rows.length === 0) {
           return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Ziadne data</td></tr></tbody>";
         }
         const selectHead = entityKey ? "<th>Vyber</th>" : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
-        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(c)}</th>`).join("")}${headActions}</tr></thead>`;
+        const thead = `<thead><tr>${selectHead}${columns.map(c => `<th>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
@@ -677,6 +723,7 @@
           const cells = columns.map(c => {
             if (c === "generated") return `<td>${formatGeneratedPill(r[c])}</td>`;
             if (c === "is_private") return `<td>${formatPrivatePill(r[c])}</td>`;
+            if (c === "fuel_estimate") return `<td>${formatFuelEstimate(r)}</td>`;
             if (c.includes("date")) return `<td>${esc(formatDateSk(r[c]) ?? "")}</td>`;
             if (typeof r[c] === "string" && formatDateSk(r[c]) !== r[c]) return `<td>${esc(formatDateSk(r[c]))}</td>`;
             if (typeof r[c] === "boolean") return `<td>${r[c] ? "áno" : "nie"}</td>`;
@@ -700,7 +747,7 @@
       function refreshTripColumnSelector() {
         trip_column_select.innerHTML = tripColumnOrder.map(c => {
           const hiddenMark = hiddenTripColumns.has(c) ? " (skryty)" : "";
-          return `<option value=\"${esc(c)}\">${esc(c)}${hiddenMark}</option>`;
+          return `<option value=\"${esc(c)}\">${esc(tripColumnLabel(c))}${hiddenMark}</option>`;
         }).join("");
       }
 
@@ -811,12 +858,12 @@
         fillSelect("v_default_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
         fillSelect("plan_filter_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
         fillSelect("trip_filter_driver", driversCache, d => `${d.full_name} | ${d.license_number}`);
-        const selectedPlan = plansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0));
+        const selectedPlan = allPlansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0));
         const tripCustomers = customersForVehicle(selectedPlan ? selectedPlan.vehicle_id : null);
         fillSelect("t_customer", tripCustomers, c => `${c.name} (${c.distance_from_base_km} km)`, "id", true);
         const formatPlan = p => `${p.month_name} ${p.year} | ${p.vehicle_plate_number} | ${p.driver_name}`;
-        ["t_mid", "x_mid", "list_mid_refuels"].forEach(id => fillSelect(id, plansCache, formatPlan));
-        fillSelect("trip_filter_plan", plansCache, formatPlan, "id", true);
+        ["t_mid", "x_mid", "list_mid_refuels"].forEach(id => fillSelect(id, allPlansCache, formatPlan));
+        fillSelect("trip_filter_plan", allPlansCache, formatPlan, "id", true);
         if (trip_filter_plan.options.length) trip_filter_plan.options[0].textContent = "Všetky plány";
         if (!trip_filter_plan.value) trip_filter_plan.value = "";
         if (plan_filter_vehicle.options.length) plan_filter_vehicle.options[0].textContent = "Všetky autá";
@@ -863,7 +910,7 @@
         const month = Number(m_month.value || 0);
         const previous = previousMonthPeriod(year, month);
         if (!vehicleId || !previous) return null;
-        return plansCache.find(plan =>
+        return allPlansCache.find(plan =>
           Number(plan.vehicle_id) === vehicleId
           && Number(plan.year) === previous.year
           && Number(plan.month) === previous.month
@@ -890,7 +937,7 @@
       }
 
       function syncGenerateOptionsFromPlan() {
-        const selectedPlan = plansCache.find(p => p.id === Number(x_mid.value || 0));
+        const selectedPlan = allPlansCache.find(p => p.id === Number(x_mid.value || 0));
         x_private_km.checked = Boolean(selectedPlan && selectedPlan.private_km_enabled);
       }
 
@@ -1076,22 +1123,170 @@
         import_dist_col.innerHTML = options;
       });
 
-      // t_dist.dataset.auto marks a km value that the page filled in from a customer. Typing in the field
-      // (an input event, which a programmatic .value change does not fire) removes the mark: the value is then the user's.
+      // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
+      const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };  // source of oneWayKm: "catalog" | "estimate" | ""
+
+      // True when the field holds something the page did not put there: not empty and different from the last automatic value.
+      // One rule for the start address and for the km field (numbers compare as numbers).
+      function holdsUserValue(current, lastAuto) {
+        const c = String(current ?? "").trim();
+        if (c === "") return false;
+        if (lastAuto === null || lastAuto === undefined || lastAuto === "") return true;
+        const a = String(lastAuto).trim();
+        if (c === a) return false;
+        return !(Number.isFinite(Number(c)) && Number.isFinite(Number(a)) && Number(c) === Number(a));
+      }
+
+      function selectedTripPlan() {
+        return allPlansCache.find(p => p.id === Number(t_mid.value || x_mid.value || 0)) || null;
+      }
+
+      // The start address comes from the selected plan's base address (already in the cache, no fetch).
+      // A start address the user typed (differs from the last prefill) is not overwritten.
+      function applyTripStartPrefill() {
+        const plan = selectedTripPlan();
+        const base = plan && plan.base_address ? plan.base_address : "";
+        if (!base) return;
+        if (holdsUserValue(t_start.value, tripFormAuto.start)) return;
+        t_start.value = base;
+        tripFormAuto.start = base;
+      }
+
+      function onTripPlanChange() {
+        const before = allCustomersCache.find(c => c.id === Number(t_customer.value));
+        syncSelectors();
+        // the new plan's catalog may not have the chosen customer: its address goes too, a destination the user typed stays
+        if (before && !t_customer.value && t_end.value === before.address) { t_end.value = ""; dropEstimate(); }
+        applyTripStartPrefill();
+        syncTripKmBasis();
+        updateTripDuplicateWarning();
+      }
+
+      // Distance field. The page keeps ONE one-way basis (oneWayKm: the customer's catalog distance) and fills the field
+      // with basis x 2 (round trip, the default) or x 1. The number in the field is always the number that will be saved.
+      // A value the user typed (not empty, different from the last automatic value) is never overwritten.
+      function tripKmFromBasis() {
+        if (tripFormAuto.oneWayKm === null) return null;
+        return Number(tripFormAuto.oneWayKm * (t_roundtrip.checked ? 2 : 1)).toFixed(1);
+      }
+
+      // Plain-Slovak source of the number in the km field.
+      function updateTripKmSource() {
+        let text = "";
+        if (String(t_dist.value ?? "").trim() !== "") {
+          if (holdsUserValue(t_dist.value, tripFormAuto.km)) text = "zadané ručne";
+          else if (tripFormAuto.source === "catalog") text = "z katalógu zákazníka";
+          else if (tripFormAuto.source === "estimate") text = "odhad vzdialenosti";
+        }
+        t_dist_source.textContent = text;
+      }
+
+      function recomputeTripKm() {
+        if (!holdsUserValue(t_dist.value, tripFormAuto.km)) {
+          const next = tripKmFromBasis();
+          t_dist.value = next === null ? "" : next;
+          tripFormAuto.km = next;
+        }
+        updateTripKmSource();
+      }
+
+      // Typing in the field is an input event (a programmatic .value change does not fire one).
       function markTripDistanceTyped() {
-        delete t_dist.dataset.auto;
+        updateTripKmSource();
+      }
+
+      // Takes the one-way basis from the selected customer (a plan change can drop the customer from the list too).
+      // An estimate for a destination outside the catalog stays the basis while no customer is selected.
+      function syncTripKmBasis() {
+        const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
+        if (customer) {
+          // 0, negative or non-numeric means "unknown" (as in the generator): no basis, the estimate button is the next step
+          const known = Number(customer.distance_from_base_km);
+          if (Number.isFinite(known) && known > 0) {
+            tripFormAuto.oneWayKm = known;
+            tripFormAuto.source = "catalog";
+          } else if (tripFormAuto.source === "catalog") {
+            // only a catalog basis goes; an estimate the user asked for stays (a plan change runs this too)
+            tripFormAuto.oneWayKm = null;
+            tripFormAuto.source = "";
+          }
+        } else if (tripFormAuto.source === "catalog") {
+          tripFormAuto.oneWayKm = null;
+          tripFormAuto.source = "";
+        }
+        recomputeTripKm();
       }
 
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (!customer) {
-          if (t_dist.dataset.auto === "1") { t_dist.value = ""; delete t_dist.dataset.auto; }
-          return;
+        if (customer) {
+          t_end.value = customer.address;   // a new destination: an estimate for the old one is void
+          dropEstimate();
         }
-        t_end.value = customer.address;
-        if (!t_dist.value || t_dist.dataset.auto === "1") {
-          t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
-          t_dist.dataset.auto = "1";
+        syncTripKmBasis();
+        updateTripDuplicateWarning();
+      }
+
+      // The estimate belongs to the destination it was made for: typing another destination drops it
+      // (an automatic km value goes with it, a value the user typed stays).
+      let tripEstimateSeq = 0;   // bumped when the destination changes or the form is reset: an older answer is then ignored
+
+      // The ONE place that drops an estimate: an answer still on its way is ignored, an applied estimate is removed
+      // (together with an automatic km value; a typed one stays) and the estimate message is cleared.
+      function dropEstimate() {
+        tripEstimateSeq += 1;
+        t_estimate_msg.textContent = "";
+        if (tripFormAuto.source !== "estimate") return;
+        tripFormAuto.oneWayKm = null;
+        tripFormAuto.source = "";
+        recomputeTripKm();
+      }
+
+      function onTripEndTyped() {
+        dropEstimate();
+      }
+
+      // Short Slovak text for a failed estimate. Saving never depends on it.
+      function estimateFailureText(e) {
+        const m = /^Chyba (\d+)/.exec(String(e && e.message ? e.message : ""));
+        if (m && m[1] === "404") return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
+        return "Odhad vzdialenosti teraz nie je dostupný. Zadaj vzdialenosť ručne.";
+      }
+
+      // Explicit button, never on keystrokes. For a destination that is not in the customer catalog.
+      async function estimateTripDistance() {
+        const plan = selectedTripPlan();
+        const base = t_start.value.trim() || (plan && plan.base_address) || "";
+        const destination = t_end.value.trim();
+        if (!base) { t_estimate_msg.textContent = "Najprv vyplň štart adresu."; return; }
+        if (!destination) { t_estimate_msg.textContent = "Najprv vyplň cieľ adresu."; return; }
+        const seq = tripEstimateSeq += 1;
+        t_estimate.disabled = true;
+        t_estimate_msg.textContent = "Odhad vzdialenosti sa počíta…";
+        try {
+          const q = `base_address=${encodeURIComponent(base)}&destination_address=${encodeURIComponent(destination)}`;
+          const estimate = await callApi(`/distance-estimate?${q}`);
+          // the answer belongs to the destination it was asked for; the form may have moved on meanwhile
+          const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
+          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination || baseNow !== base) {
+            if (t_estimate_msg.textContent === "Odhad vzdialenosti sa počíta…") t_estimate_msg.textContent = "";
+            return;
+          }
+          const oneWay = Number(estimate && estimate.one_way_km);
+          if (!Number.isFinite(oneWay) || oneWay <= 0) throw new Error("Chyba 502: neplatná odpoveď");
+          tripFormAuto.oneWayKm = oneWay;
+          tripFormAuto.source = "estimate";
+          // an explicit click replaces the field even if something was typed there
+          tripFormAuto.km = null;
+          t_dist.value = "";
+          recomputeTripKm();
+          t_estimate_msg.textContent = `Odhad pre cieľ „${destination}“: ${oneWay.toFixed(1)} km jedným smerom (orientačný údaj, skontroluj).`;
+        } catch (e) {
+          const baseNow = t_start.value.trim() || ((selectedTripPlan() || {}).base_address || "");
+          if (seq === tripEstimateSeq && t_end.value.trim() === destination && baseNow === base) t_estimate_msg.textContent = estimateFailureText(e);
+          else if (t_estimate_msg.textContent === "Odhad vzdialenosti sa počíta…") t_estimate_msg.textContent = "";
+        } finally {
+          t_estimate.disabled = false;
         }
       }
 
@@ -1158,6 +1353,8 @@
         const vehicle = plan_filter_vehicle.value ? `vehicle_id=${encodeURIComponent(plan_filter_vehicle.value)}&` : "";
         const driver = plan_filter_driver.value ? `driver_id=${encodeURIComponent(plan_filter_driver.value)}&` : "";
         plansCache = await callApi(`/month-plans?${year}${month}${vehicle}${driver}`);
+        // the selectors and edit dialogs must not depend on the plans-tab filters
+        allPlansCache = (year || month || vehicle || driver) ? await callApi("/month-plans") : plansCache;
         pruneSelectionToRows("plans", plansCache);
         render("plans_table", tableHtml(
           ["id", "year", "month_name", "vehicle_plate_number", "driver_name", "month_km", "base_address", "start_odometer_km", "end_odometer_km"],
@@ -1204,8 +1401,13 @@
       }
 
       async function loadTripsFiltered() {
-        tripsCache = await callApi(`/trips?${buildTripsQuery()}`);
+        // the estimate is requested only while its column is shown
+        const withFuel = visibleTripColumns().includes("fuel_estimate");
+        const data = await callApi(`/trips?${buildTripsQuery()}${withFuel ? "&fuel_estimate=true" : ""}`);
+        tripsCache = data;
+        trips_fuel_summary.textContent = withFuel ? fuelSummaryText(data) : "";
         pruneSelectionToRows("trips", tripsCache);
+        updateTripDuplicateWarning();
         render("trips_table", tableHtml(
           visibleTripColumns(),
           tripsCache,
@@ -1315,30 +1517,77 @@
           t_mid.value = String(result.id);
           list_mid_refuels.value = String(result.id);
           syncGenerateOptionsFromPlan();
+          applyTripStartPrefill();
         } catch (e) { show(e.message); }
       }
 
+      let tripSaving = false;
+
+      // Back to the defaults after a saved trip. The plan and the date stay as they are (as before this change).
+      function resetTripForm() {
+        t_customer.value = "";
+        t_date_to.value = "";
+        t_dist.value = "";
+        t_start.value = "";
+        t_end.value = "";
+        t_note.value = "";
+        t_roundtrip.checked = true;
+        tripEstimateSeq += 1;
+        tripFormAuto.start = "";
+        tripFormAuto.km = null;
+        tripFormAuto.oneWayKm = null;
+        tripFormAuto.source = "";
+        t_estimate_msg.textContent = "";
+        applyTripStartPrefill();
+        updateTripKmSource();
+        updateTripDuplicateWarning();
+      }
+
       async function createTrip() {
+        if (tripSaving) return;
+        const planId = Number(t_mid.value || x_mid.value || 0);
+        const tripDate = t_date.value;
+        const tripEndDate = t_date_to.value || null;
+        if (!tripDate) { show("Vyber dátum jazdy."); return; }
+        const customerId = t_customer.value ? Number(t_customer.value) : null;
+        tripSaving = true;
+        t_save.disabled = true;
         try {
-          const planId = Number(t_mid.value || x_mid.value || 0);
-          const tripDate = t_date.value;
-          const tripEndDate = t_date_to.value || null;
-          if (!tripDate) { show("Vyber dátum jazdy."); return; }
-          const customerId = t_customer.value ? Number(t_customer.value) : null;
-          const result = await callApi("/trips", "POST", {
-            month_plan_id: planId,
-            trip_date: tripDate,
-            trip_end_date: tripEndDate,
-            customer_id: customerId,
-            start_address: t_start.value,
-            end_address: t_end.value,
-            distance_km: Number(t_dist.value),
-            note: t_note.value || null,
-          });
-          show(result);
-          flashSaved("Jazda bola uložená.");
-          await loadTripsFiltered();
-        } catch (e) { show(e.message); }
+          let saved = false;
+          try {
+            const result = await callApi("/trips", "POST", {
+              month_plan_id: planId,
+              trip_date: tripDate,
+              trip_end_date: tripEndDate,
+              customer_id: customerId,
+              start_address: t_start.value,
+              end_address: t_end.value,
+              distance_km: Number(t_dist.value),
+              note: t_note.value || null,
+            });
+            saved = true;
+            show(result);
+            flashSaved("Jazda bola uložená.");
+            resetTripForm();
+          } catch (e) { show(e.message); }   // a failed save keeps every value in the form
+          if (saved) {
+            try { await loadTripsFiltered(); } catch (e) { show(e.message); }
+          }
+        } finally {
+          tripSaving = false;
+          t_save.disabled = false;
+        }
+      }
+
+      // Non-blocking hint: a trip for the same plan, day and customer is already in the loaded list.
+      // It only sees the trips the trips tab has loaded now (its filters apply); no extra request is made.
+      function updateTripDuplicateWarning() {
+        const planId = Number(t_mid.value || x_mid.value || 0);
+        const customerId = Number(t_customer.value || 0);
+        const date = t_date.value;
+        const duplicate = Boolean(planId && customerId && date && (tripsCache || []).some(t =>
+          t.month_plan_id === planId && t.customer_id === customerId && isoDatePart(t.trip_date) === date));
+        t_dup_warn.textContent = duplicate ? "Pre tento deň a zákazníka už jazda existuje. Ak je to zámer, jazdu aj tak ulož." : "";
       }
 
       async function createRefuel() {
@@ -1529,11 +1778,11 @@
 
       async function editTrip(id) {
         const row = tripsCache.find(r => r.id === id);
-        const rowPlan = plansCache.find(p => p.id === row.month_plan_id);
+        const rowPlan = allPlansCache.find(p => p.id === row.month_plan_id);
         const tripCustomers = customersForVehicle(rowPlan ? rowPlan.vehicle_id : null);
         openFormModal("Upraviť jazdu", `
           <label>Mesačný plán</label>
-          <select id="edit_trip_plan">${plansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
+          <select id="edit_trip_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Zákazník</label>
           <select id="edit_trip_customer"><option value="">-- bez zákazníka --</option>${tripCustomers.map(c => `<option value="${c.id}" ${c.id === row.customer_id ? "selected" : ""}>${escapeAttr(c.name)} (${escapeAttr(c.distance_from_base_km)} km)</option>`).join("")}</select>
           <div class="row">
@@ -1581,7 +1830,7 @@
         const row = refuelsCache.find(r => r.id === id);
         openFormModal("Upraviť tankovanie", `
           <label>Mesačný plán</label>
-          <select id="edit_refuel_plan">${plansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
+          <select id="edit_refuel_plan">${allPlansCache.map(p => `<option value="${p.id}" ${p.id === row.month_plan_id ? "selected" : ""}>${escapeAttr(p.month_name)} ${escapeAttr(p.year)} | ${escapeAttr(p.vehicle_plate_number)} | ${escapeAttr(p.driver_name)}</option>`).join("")}</select>
           <label>Dátum</label><input id="edit_refuel_date" type="date" value="${escapeAttr(isoDatePart(row.refuel_date))}" />
           <label>Litre</label><input id="edit_refuel_liters" type="number" step="0.1" value="${escapeAttr(row.liters)}" />
           <label>Cena tankovania (EUR)</label><input id="edit_refuel_price" type="number" step="0.01" value="${escapeAttr(row.total_price_eur)}" />
@@ -1626,8 +1875,11 @@
             private_km_enabled: Boolean(x_private_km.checked),
             private_km_ratio_percent: 10.0,
           }));
-          const selectedPlan = plansCache.find(p => p.id === id);
-          if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
+          // with a plans-tab filter the two caches hold different objects: update both until the reload below
+          [plansCache, allPlansCache].forEach(list => {
+            const selectedPlan = list.find(p => p.id === id);
+            if (selectedPlan) selectedPlan.private_km_enabled = Boolean(x_private_km.checked);
+          });
           await loadTripsFiltered();
           await loadMonthPlans();
         } catch (e) { show(e.message); }

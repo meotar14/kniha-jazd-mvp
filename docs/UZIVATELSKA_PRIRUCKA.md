@@ -97,6 +97,19 @@ Pri jazde môžeš zadať:
 
 Ak zadáš rozsah `dátum do`, generátor v týchto dňoch nebude vytvárať ďalšie jazdy.
 
+Rýchle zadanie služobnej cesty:
+- po výbere mesačného plánu sa `štart` vyplní adresou základne z plánu; ak ho prepíšeš, aplikácia ho už nemení
+- po výbere zákazníka sa vyplní `cieľ` a vzdialenosť z katalógu zákazníka; pri políčku vidíš zdroj čísla (`z katalógu zákazníka`, `odhad vzdialenosti` alebo `zadané ručne`)
+- zaškrtávacie políčko `Cesta tam a späť` (predvolene zapnuté) vzdialenosť zdvojnásobí; číslo v poli je vždy to, ktoré sa uloží
+- číslo, ktoré napíšeš sám, aplikácia neprepíše pri zmene zákazníka ani políčka tam a späť; ak napíšeš presne automatickú hodnotu, počíta sa opäť ako automatická
+- pre cieľ mimo katalógu zákazníkov použi tlačidlo `Odhadnúť vzdialenosť`; ak služba nie je dostupná, zobrazí sa krátka správa a jazdu môžeš uložiť s ručne zadanou vzdialenosťou
+- ak už pre rovnaký deň a zákazníka jazda v načítanom zozname existuje, zobrazí sa upozornenie; jazdu môžeš aj tak uložiť
+- po uložení sa formulár vyčistí (plán a dátum ostanú) a tlačidlo sa počas ukladania zamkne, aby sa jazda neuložila dvakrát
+
+### Odhad paliva (len informatívny)
+
+V zozname jázd je stĺpec `odhad paliva` pre ručné služobné jazdy (nie súkromné a nie generované). Je to orientačný odhad: vzdialenosť × deklarovaná spotreba auta × cena z posledného tankovania toho istého auta k dátumu jazdy alebo pred ním. Nie je to faktúra, náhrada ani daňový doklad a nikam sa neukladá, nezobrazuje sa v exportoch ani v zálohe. Ak sa cena nedá určiť (chýba tankovanie s cenou, zahraničné tankovanie, nezmyselná cena alebo spotreba auta), riadok ukáže `bez ceny` a nad zoznamom je počet takých jázd. Ak je posledné tankovanie s nezmyselnou cenou (mimo rozumného rozsahu), ďalšie jazdy ukážu `bez ceny`, kým nepribudne nové použiteľné tankovanie (aplikácia zámerne nepoužije staršie tankovanie). Stĺpec môžeš skryť v nastavení stĺpcov.
+
 ## 6. Generovanie Jázd
 
 V záložke `Report`:
