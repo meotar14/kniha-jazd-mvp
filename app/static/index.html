@@ -3004,22 +3004,13 @@
             closeFormModal();
             await loadTripsFiltered();
           } catch (e) { showError(e); }
-        }, () => deleteTrip(id));
+        }, () => deleteTrip(id, row));
       }
 
-      // The delete question names the record from the lists already in memory; a stale list falls back to the old text.
-      function recordFromCaches(id, cacheName) {
-        try {
-          const lists = cacheName === "trips"
-            ? [tripsCache, typeof monthData !== "undefined" && monthData ? monthData.trips : []]
-            : [refuelsCache, typeof monthData !== "undefined" && monthData ? monthData.refuels : []];
-          for (const list of lists) { const row = (list || []).find(r => r.id === id); if (row) return row; }
-        } catch (e) { /* fall through */ }
-        return null;
-      }
-
-      function deleteTripQuestion(id) {
-        const r = recordFromCaches(id, "trips");
+      // The delete question names the record: the row the caller has (the dialog passes its own), else the row of the list
+      // the direct "Zmazať" button was rendered from; nothing found -> the plain text with the number.
+      function deleteTripQuestion(id, row) {
+        const r = row || tripsCache.find(t => t.id === id);
         if (!r) return `Zmazať jazdu #${id}?`;
         let route = r.is_private ? "Súkromná jazda" : [r.start_address, r.end_address].filter(Boolean).join(" – ");
         if (!route) route = r.customer_name || r.note || "";
@@ -3027,15 +3018,15 @@
         return `Zmazať jazdu ${[formatDateShort(r.trip_date), route, `${formatNumberSk(r.distance_km, 1)}\u00a0km`].filter(Boolean).join(", ")}?`;
       }
 
-      function deleteRefuelQuestion(id) {
-        const r = recordFromCaches(id, "refuels");
+      function deleteRefuelQuestion(id, row) {
+        const r = row || refuelsCache.find(t => t.id === id);
         if (!r) return `Zmazať tankovanie #${id}?`;
         const price = r.total_price_eur === null || r.total_price_eur === undefined ? "bez ceny" : `${formatNumberSk(r.total_price_eur, 2)}\u00a0€`;
         return `Zmazať tankovanie ${formatDateShort(r.refuel_date)}, ${formatNumberSk(r.liters, 2)}\u00a0l, ${price}?`;
       }
 
-      async function deleteTrip(id) {
-        if (!confirm(deleteTripQuestion(id))) return false;
+      async function deleteTrip(id, row = null) {
+        if (!confirm(deleteTripQuestion(id, row))) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/trips/${id}`, "DELETE")); deleted = true; await loadTripsFiltered(); }
         catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }
@@ -3078,11 +3069,11 @@
             closeFormModal();
             await loadRefuelsByMonth();
           } catch (e) { showError(e); }
-        }, () => deleteRefuel(id));
+        }, () => deleteRefuel(id, row));
       }
 
-      async function deleteRefuel(id) {
-        if (!confirm(deleteRefuelQuestion(id))) return false;
+      async function deleteRefuel(id, row = null) {
+        if (!confirm(deleteRefuelQuestion(id, row))) return false;
         let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
         try { show(await callApi(`/refuels/${id}`, "DELETE")); deleted = true; await loadRefuelsByMonth(); }
         catch (e) { showError(deleted ? "Záznam bol zmazaný, ale zoznam sa nepodarilo obnoviť." : e); }

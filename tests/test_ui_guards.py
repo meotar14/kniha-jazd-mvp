@@ -10,14 +10,13 @@ FMT_FUNCS = ["formatNumberSk", "formatDateShort"]
 DELETE_STUBS = """
 let tripsCache = [{ id: 812, trip_date: "2026-03-05", start_address: "Base Street 1", end_address: "Far Place 5", distance_km: 1240.5, customer_name: "Alpha", note: "n" }];
 let refuelsCache = [{ id: 7, refuel_date: "2026-03-09", liters: 40.25, total_price_eur: 61.5 }, { id: 8, refuel_date: "2026-03-10", liters: 30, total_price_eur: null }];
-let monthData = { trips: [], refuels: [] };
 let asked = [], answer = false, calls = [];
 function confirm(m) { asked.push(m); return answer; }
 async function callApi(p, m) { calls.push(m + " " + p); return {}; }
 function show() {} function showError(e) { asked.push("ERR " + e); }
 async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
 """
-DELETE_FUNCS = FMT_FUNCS + ["recordFromCaches", "deleteTripQuestion", "deleteRefuelQuestion", "deleteTrip", "deleteRefuel"]
+DELETE_FUNCS = FMT_FUNCS + ["deleteTripQuestion", "deleteRefuelQuestion", "deleteTrip", "deleteRefuel"]
 
 
 def _del(scenario):
@@ -56,13 +55,34 @@ def test_delete_refuel_names_date_litres_and_price_or_no_price():
 
 
 @needs_node
-def test_delete_question_falls_back_to_the_number_when_the_record_is_gone_and_never_throws():
+def test_delete_question_falls_back_to_the_number_when_the_record_is_gone():
     out = _del("""
-      monthData = undefined;   // even a broken page state must not throw
+      tripsCache = []; refuelsCache = [];
       const r = [await deleteTrip(999), await deleteRefuel(999)];
       console.log(JSON.stringify({ asked, r }));
     """)
     assert out["asked"] == ["Zmazať jazdu #999?", "Zmazať tankovanie #999?"]
+
+
+@needs_node
+def test_a_row_passed_in_wins_over_an_older_copy_in_the_cache_and_the_cache_serves_the_direct_button():
+    out = _del("""
+      const fresh = { id: 812, trip_date: "2026-04-01", start_address: "Nová", end_address: "Cesta", distance_km: 7 };
+      const freshRefuel = { id: 7, refuel_date: "2026-04-02", liters: 10, total_price_eur: 20 };
+      await deleteTrip(812, fresh); await deleteRefuel(7, freshRefuel);   // the dialog passes its own row
+      await deleteTrip(812); await deleteRefuel(7);                        // the direct buttons use the lists
+      console.log(JSON.stringify(asked));
+    """)
+    assert out[0] == f"Zmazať jazdu 1. 4. 2026, Nová – Cesta, 7{NB}km?"
+    assert out[1] == f"Zmazať tankovanie 2. 4. 2026, 10{NB}l, 20{NB}€?"
+    assert out[2].startswith("Zmazať jazdu 5. 3. 2026") and out[3].startswith("Zmazať tankovanie 9. 3. 2026")
+
+
+def test_km_text_equals_the_month_list_formatter():
+    out = run_node("", ["formatNumberSk", "formatKmSk"], """
+      console.log(JSON.stringify([1240.5, 5, 0.25, 0, 12.34].map(v => [formatKmSk(v), `${formatNumberSk(v, 1)}\u00a0km`])));
+    """)
+    assert all(a.replace(NB, " ") == b.replace(NB, " ") for a, b in out), out
 
 
 @needs_node
@@ -183,3 +203,4 @@ def test_default_year_comes_from_the_clock_for_two_different_years():
 def test_markup_has_no_fixed_default_year():
     html = INDEX_HTML.read_text(encoding="utf-8")
     assert not re.search(r'id="(holiday_year|m_year)"[^>]*value="2026"', html)
+
