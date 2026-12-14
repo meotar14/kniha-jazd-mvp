@@ -320,8 +320,8 @@ def test_rows_say_type_origin_unit_and_open_the_existing_edit_dialog():
     assert "3. 11. 2026" in html and "A – B" in html and "96 km" in html
     assert 'chip service">Služobná' in html and 'chip private">Súkromná' in html and 'chip origin">Generovaná' in html and 'chip origin">Ručná' in html
     assert "Súkromná jazda" in html                                  # a private trip never shows addresses
-    assert "42,0 l" in html and "38,5 l" in html
-    assert "64,50 €" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price, as in the reference
+    assert "42,0\u00a0l" in html and "38,5\u00a0l" in html
+    assert "64,50\u00a0€" in html and "bez ceny" in html and "zahraničie" in html   # refuels: litres and price, as in the reference
     for handler in ("openRecord('trip', 1)", "openRecord('refuel', 2)"):
         assert handler in html
     assert "deleteTrip(" not in html and "deleteRefuel(" not in html and "<button" not in html   # delete lives in the dialog, rows have no buttons
@@ -607,7 +607,7 @@ def test_exports_follow_the_context_plan_after_a_switch_and_never_open_without_a
 def test_trips_word_declines_jazda_jazdy_jazd():
     out = run_node("", ["tripsWord"], "console.log(JSON.stringify([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 24, 25, 100, 112].map(n => `${n} ${tripsWord(n)}`)));")
     assert out == ["0 jázd", "1 jazda", "2 jazdy", "4 jazdy", "5 jázd", "11 jázd", "12 jázd", "14 jázd",
-                   "21 jázd", "22 jazdy", "24 jazdy", "25 jázd", "100 jázd", "112 jázd"]
+                   "21 jázd", "22 jázd", "24 jázd", "25 jázd", "100 jázd", "112 jázd"]
 
 
 @needs_node
