@@ -102,13 +102,14 @@ const allCustomersCache = [
   { id: 1, address: "Alpha Street 1", distance_from_base_km: 10 },
   { id: 2, address: "Beta Street 2", distance_from_base_km: 25 },
 ];
-const t_customer = { value: "" };
-const t_end = { value: "" };
-const t_dist = { value: "", dataset: {} };
+function mkEl(v = "") { return { value: v, checked: false, textContent: "", dataset: {} }; }
+const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl();
+t_roundtrip.checked = true;
+const tripFormAuto = { start: "", km: null, oneWayKm: null };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }  // an input event
 """
-KM_FUNCS = ["markTripDistanceTyped", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "tripKmFromBasis", "recomputeTripKm", "markTripDistanceTyped", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 

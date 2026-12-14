@@ -172,6 +172,7 @@
               <div><label>Dátum do (voliteľne)</label><input id="t_date_to" type="date" /></div>
               <div><label>Vzdialenosť (km)</label><input id="t_dist" type="number" step="0.1" oninput="markTripDistanceTyped()" /></div>
             </div>
+            <label class="inline-check"><input id="t_roundtrip" type="checkbox" style="width:auto;" checked onchange="recomputeTripKm()" /> Cesta tam a späť</label>
             <label>Štart adresa</label><input id="t_start" />
             <label>Cieľ adresa</label><input id="t_end" />
             <label>Účel cesty / poznámka</label><input id="t_note" />
@@ -1076,14 +1077,8 @@
         import_dist_col.innerHTML = options;
       });
 
-      // t_dist.dataset.auto marks a km value that the page filled in from a customer. Typing in the field
-      // (an input event, which a programmatic .value change does not fire) removes the mark: the value is then the user's.
-      function markTripDistanceTyped() {
-        delete t_dist.dataset.auto;
-      }
-
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
-      const tripFormAuto = { start: "" };
+      const tripFormAuto = { start: "", km: null, oneWayKm: null };
 
       // True when the field holds something the page did not put there: not empty and different from the last automatic value.
       // One rule for the start address and for the km field (numbers compare as numbers).
@@ -1116,17 +1111,35 @@
         applyTripStartPrefill();
       }
 
+      // Distance field. The page keeps ONE one-way basis (oneWayKm: the customer's catalog distance) and fills the field
+      // with basis x 2 (round trip, the default) or x 1. The number in the field is always the number that will be saved.
+      // A value the user typed (not empty, different from the last automatic value) is never overwritten.
+      function tripKmFromBasis() {
+        if (tripFormAuto.oneWayKm === null) return null;
+        return Number(tripFormAuto.oneWayKm * (t_roundtrip.checked ? 2 : 1)).toFixed(1);
+      }
+
+      function recomputeTripKm() {
+        if (!holdsUserValue(t_dist.value, tripFormAuto.km)) {
+          const next = tripKmFromBasis();
+          t_dist.value = next === null ? "" : next;
+          tripFormAuto.km = next;
+        }
+      }
+
+      // Typing in the field is an input event (a programmatic .value change does not fire one).
+      function markTripDistanceTyped() {
+      }
+
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (!customer) {
-          if (t_dist.dataset.auto === "1") { t_dist.value = ""; delete t_dist.dataset.auto; }
-          return;
+        if (customer) {
+          t_end.value = customer.address;
+          tripFormAuto.oneWayKm = Number(customer.distance_from_base_km);
+        } else {
+          tripFormAuto.oneWayKm = null;
         }
-        t_end.value = customer.address;
-        if (!t_dist.value || t_dist.dataset.auto === "1") {
-          t_dist.value = Number(customer.distance_from_base_km * 2).toFixed(1);
-          t_dist.dataset.auto = "1";
-        }
+        recomputeTripKm();
       }
 
       async function loadVehicles() {
