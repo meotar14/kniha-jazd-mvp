@@ -53,12 +53,11 @@
         color: var(--ink);
         font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
         background: var(--bg);
-        position: relative;
         overflow-x: hidden;
       }
       .skip { position: absolute; left: -999px; top: 0; background: var(--card); color: var(--ink); padding: 8px 12px; z-index: 3000; }
       .skip:focus { left: 8px; top: 8px; }
-      .wrap { max-width: 1460px; margin: 0 auto; padding: 18px; position: relative; }
+      .wrap { max-width: 1460px; margin: 0 auto; padding: 18px; }
       .topnav { background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); }
       .topnav-inner {
         max-width: 1460px; margin: 0 auto; padding: 10px 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
@@ -68,8 +67,7 @@
       h1 { margin: 0; font-size: 1.25rem; }
       h2 { margin: 0 0 10px; font-size: 1.05rem; }
       .muted { color: var(--muted); font-size: 0.92rem; margin: 0 0 14px; }
-      .topnav .muted, .topnav .mini-meta { color: var(--muted); margin: 0; }
-      #header_meta { display: none; }
+      .topnav .muted { color: var(--muted); margin: 0; }
       .topnav .ctx-top select { max-width: 260px; }
       .topnav .ctx-top #ctx_vehicle { max-width: min(340px, 100%); }
       .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 auto 0 12px; }
@@ -128,7 +126,6 @@
       .log summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
       .footer-brand { margin: 22px 0 6px; font-size: 0.8rem; color: var(--muted); text-align: center; }
       .footer-brand strong { color: var(--ink); }
-      .mini-meta { font-size: 0.82rem; color: var(--muted); }
       .inline-check { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
       .inline-check input { width: auto; margin: 0; }
       .modal {
@@ -248,12 +245,8 @@
       .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0 18px; }
       .page-sub { margin: 4px 0 0; color: var(--muted); }
       .today { margin: 0; color: var(--muted); font-size: 0.9rem; }
-      .ctxbar { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(90px, 0.6fr) auto minmax(180px, 1.4fr); gap: 10px; align-items: end; margin-bottom: 10px; }
       .ctx-top [hidden] { display: none; }
-      .ctxbar label { margin-bottom: 4px; }
-      .ctxbar select, .ctxbar input, .ctxbar button { margin-bottom: 0; }
       .ctx-step { display: flex; gap: 6px; }
-      .ctx-step button { width: 44px; }
       .ctx-state { margin: 0 0 12px; }
       .ctx-state:empty { display: none; }
       .ctx-state .state-box { border: 1px dashed var(--ink); border-radius: 10px; padding: 12px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -276,7 +269,6 @@
           <div>
             <h1>Kniha jazd</h1>
             <p id="company_label" class="muted" style="margin:0;">Firemný režim</p>
-            <div id="header_meta" class="mini-meta"></div>
           </div>
         </div>
         <nav class="tabs" aria-label="Hlavná navigácia">
@@ -554,7 +546,6 @@
 
       <section id="tab-nastavenia" class="tab-panel">
         <div class="grid">
-        <div class="grid">
           <div class="card">
             <h2>Firemné nastavenia</h2>
             <p id="settings_release_info" class="muted">Release informácie sa načítavajú.</p>
@@ -617,7 +608,6 @@
             <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
           </div>
-        </div>
         </div>
       </section>
 
@@ -1861,12 +1851,10 @@
         probe.onload = () => {
           company_logo.src = activeLogo;
           company_logo.style.display = "block";
-          document.body.style.setProperty("--brand-watermark", `url("${activeLogo}")`);
         };
         probe.onerror = () => {
           company_logo.src = DEFAULT_BRAND_LOGO;
           company_logo.style.display = "block";
-          document.body.style.setProperty("--brand-watermark", `url("${DEFAULT_BRAND_LOGO}")`);
         };
         probe.src = activeLogo;
       }
@@ -1882,7 +1870,6 @@
       function applyMeta() {
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
-        header_meta.textContent = `Release ${metaCache.version} | ${contacts}`;
         settings_release_info.textContent = `Release ${metaCache.version} | Kontakt: ${contacts}`;
         footer_brand.innerHTML = `made by <strong>meotar</strong> | release ${metaCache.version} | ${contacts}`;
       }

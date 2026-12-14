@@ -357,3 +357,14 @@ function openFormModal() { said.push("OPENED"); }
       console.log(JSON.stringify(said));
     """)
     assert out == ["Záznam sa už nenašiel, načítaj zoznam znova."] * 6
+
+
+# ---- H8 dead code ----
+
+def test_dead_code_is_gone():
+    html = _html()
+    for gone in ("header_meta", "mini-meta", "brand-watermark", ".ctxbar"):
+        assert gone not in html, gone
+    assert "position: relative; overflow-x" not in html
+    nastavenia = html[html.index('<section id="tab-nastavenia"'):html.index('<div class="modal" id="modal_trip"')]
+    assert nastavenia.count('<div class="grid">') == 1
