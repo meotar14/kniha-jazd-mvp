@@ -511,3 +511,23 @@ def test_changing_the_tab_or_the_context_plan_clears_the_status_line():
     assert 'clearStatus()' in extract_function(script, "openTab")
     assert 'clearStatus()' in extract_function(script, "syncGuideContext")
     assert 'id="action_dismiss"' in _html() and 'class="top-stack"' in _html()
+
+
+def test_a_delete_that_went_through_is_reported_as_deleted_even_when_the_reload_fails():
+    stubs = """
+let confirmAnswer = true, apiFails = false, said = [];
+function confirm() { return confirmAnswer; }
+async function callApi() { if (apiFails) throw new Error("Chyba 500: x"); return {}; }
+function show() {} function showError(m) { said.push(typeof m === "string" ? m : m.message); }
+async function loadTripsFiltered() { throw new Error("reload failed"); }
+async function loadRefuelsByMonth() { throw new Error("reload failed"); }
+"""
+    out = run_node(stubs, ["deleteTrip", "deleteRefuel"], """
+      const trip = await deleteTrip(1), refuel = await deleteRefuel(2);
+      const afterReloadFail = { trip, refuel, said: said.slice() };
+      said.length = 0; apiFails = true;
+      const failed = { trip: await deleteTrip(3), said: said.slice() };
+      console.log(JSON.stringify({ afterReloadFail, failed }));
+    """)
+    assert out["afterReloadFail"] == {"trip": True, "refuel": True, "said": ["Zmazané, zoznam sa nepodarilo obnoviť"] * 2}
+    assert out["failed"] == {"trip": False, "said": ["Chyba 500: x"]}

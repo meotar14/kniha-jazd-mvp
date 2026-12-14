@@ -2858,7 +2858,10 @@
 
       async function deleteTrip(id) {
         if (!confirm(`Zmazať jazdu #${id}?`)) return false;
-        try { show(await callApi(`/trips/${id}`, "DELETE")); await loadTripsFiltered(); return true; } catch (e) { showError(e); return false; }
+        let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
+        try { show(await callApi(`/trips/${id}`, "DELETE")); deleted = true; await loadTripsFiltered(); }
+        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        return deleted;
       }
 
       async function bulkDeleteTrips() {
@@ -2902,7 +2905,10 @@
 
       async function deleteRefuel(id) {
         if (!confirm(`Zmazať tankovanie #${id}?`)) return false;
-        try { show(await callApi(`/refuels/${id}`, "DELETE")); await loadRefuelsByMonth(); return true; } catch (e) { showError(e); return false; }
+        let deleted = false;   // true as soon as the DELETE went through: a failing reload afterwards is a separate problem
+        try { show(await callApi(`/refuels/${id}`, "DELETE")); deleted = true; await loadRefuelsByMonth(); }
+        catch (e) { showError(deleted ? "Zmazané, zoznam sa nepodarilo obnoviť" : e); }
+        return deleted;
       }
 
       async function bulkDeleteRefuels() {
