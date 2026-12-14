@@ -1156,7 +1156,7 @@
         const before = allCustomersCache.find(c => c.id === Number(t_customer.value));
         syncSelectors();
         // the new plan's catalog may not have the chosen customer: its address goes too, a destination the user typed stays
-        if (before && !t_customer.value && t_end.value === before.address) t_end.value = "";
+        if (before && !t_customer.value && t_end.value === before.address) { t_end.value = ""; dropEstimate(); }
         applyTripStartPrefill();
         syncTripKmBasis();
         updateTripDuplicateWarning();
@@ -1219,7 +1219,10 @@
 
       function onTripCustomerChange() {
         const customer = allCustomersCache.find(c => c.id === Number(t_customer.value));
-        if (customer) t_end.value = customer.address;
+        if (customer) {
+          t_end.value = customer.address;   // a new destination: an estimate for the old one is void
+          dropEstimate();
+        }
         syncTripKmBasis();
         updateTripDuplicateWarning();
       }
@@ -1228,13 +1231,19 @@
       // (an automatic km value goes with it, a value the user typed stays).
       let tripEstimateSeq = 0;   // bumped when the destination changes or the form is reset: an older answer is then ignored
 
-      function onTripEndTyped() {
+      // The ONE place that drops an estimate: an answer still on its way is ignored, an applied estimate is removed
+      // (together with an automatic km value; a typed one stays) and the estimate message is cleared.
+      function dropEstimate() {
         tripEstimateSeq += 1;
         t_estimate_msg.textContent = "";
         if (tripFormAuto.source !== "estimate") return;
         tripFormAuto.oneWayKm = null;
         tripFormAuto.source = "";
         recomputeTripKm();
+      }
+
+      function onTripEndTyped() {
+        dropEstimate();
       }
 
       // Short Slovak text for a failed estimate. Saving never depends on it.
@@ -1258,7 +1267,10 @@
           const q = `base_address=${encodeURIComponent(base)}&destination_address=${encodeURIComponent(destination)}`;
           const estimate = await callApi(`/distance-estimate?${q}`);
           // the answer belongs to the destination it was asked for; the form may have moved on meanwhile
-          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination) return;
+          if (seq !== tripEstimateSeq || t_end.value.trim() !== destination) {
+            if (t_estimate_msg.textContent === "Odhad vzdialenosti sa počíta…") t_estimate_msg.textContent = "";
+            return;
+          }
           const oneWay = Number(estimate && estimate.one_way_km);
           if (!Number.isFinite(oneWay) || oneWay <= 0) throw new Error("Chyba 502: neplatná odpoveď");
           tripFormAuto.oneWayKm = oneWay;

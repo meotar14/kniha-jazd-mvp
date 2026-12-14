@@ -69,15 +69,16 @@ const allCustomersCache = [
 ];
 function mkEl(v = "") { return { value: v, checked: false, disabled: false, textContent: "", dataset: {} }; }
 const t_customer = mkEl(), t_end = mkEl(), t_dist = mkEl(), t_roundtrip = mkEl(), t_dist_source = mkEl();
-const t_mid = mkEl(), x_mid = mkEl(), t_date = mkEl(), t_dup_warn = mkEl();
+const t_mid = mkEl(), x_mid = mkEl(), t_date = mkEl(), t_dup_warn = mkEl(), t_estimate_msg = mkEl();
 let tripsCache = [];
+let tripEstimateSeq = 0;
 t_roundtrip.checked = true;
 const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };
 function pick(id) { t_customer.value = id === null ? "" : String(id); onTripCustomerChange(); }
 function userTypes(v) { t_dist.value = v; markTripDistanceTyped(); }
 function toggle(on) { t_roundtrip.checked = on; recomputeTripKm(); }
 """
-KM_FUNCS = ["holdsUserValue", "isoDatePart", "updateTripDuplicateWarning", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
+KM_FUNCS = ["holdsUserValue", "isoDatePart", "updateTripDuplicateWarning", "dropEstimate", "tripKmFromBasis", "updateTripKmSource", "recomputeTripKm", "markTripDistanceTyped", "syncTripKmBasis", "onTripCustomerChange"]
 KM_REPORT = "console.log(JSON.stringify({ dist: t_dist.value, end: t_end.value }));"
 
 
@@ -167,7 +168,7 @@ def test_page_has_the_roundtrip_checkbox_and_the_source_line():
 
 EST_STUBS = KM_STUBS + """
 const t_start = mkEl(), t_date_to = mkEl(), t_note = mkEl();
-const t_estimate = mkEl(), t_estimate_msg = mkEl();
+const t_estimate = mkEl();
 const plansCache = [{ id: 1, base_address: "Base Street 1, Testville" }];
 const allPlansCache = plansCache;
 const calls = [];
@@ -184,7 +185,6 @@ let reloads = 0;
 async function loadTripsFiltered() { reloads += 1; }
 const t_save = mkEl();
 let tripSaving = false;
-let tripEstimateSeq = 0;
 """
 EST_FUNCS = KM_FUNCS + ["selectedTripPlan", "applyTripStartPrefill", "resetTripForm", "onTripEndTyped", "estimateFailureText", "estimateTripDistance", "createTrip"]
 
@@ -585,3 +585,53 @@ def test_estimate_survives_a_plan_change_while_an_unknown_distance_customer_is_s
 def test_unknown_distance_customer_still_clears_a_catalog_basis():
     out = _src("pick(1); pick(3);")
     assert out == {"src": "", "dist": ""}
+
+
+# ---- D2 one helper drops the estimate wherever the destination changes by code ----
+
+@needs_node
+def test_picking_a_customer_while_a_request_runs_ignores_the_late_answer_and_leaves_no_computing_text():
+    out = _est(LATE_SETUP + """
+      pick(1);                                    // sets the destination from the customer
+      release({ one_way_km: 12.3 }); await pending;
+      console.log(JSON.stringify({ km: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent, end: t_end.value }));
+    """)
+    assert out == {"km": "20.0", "src": "z katalógu zákazníka", "msg": "", "end": "Alpha Street 1"}
+
+
+@needs_node
+def test_picking_a_customer_replaces_an_applied_estimate():
+    out = _est("""
+      t_mid.value = "1"; t_end.value = "Place A"; t_start.value = "Base Street 1, Testville";
+      estimateBehaviour = () => ({ one_way_km: 12.3 });
+      await estimateTripDistance();
+      pick(3);                                    // unknown distance: the old estimate was for another destination
+      console.log(JSON.stringify({ km: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent }));
+    """)
+    assert out == {"km": "", "src": "", "msg": ""}
+
+
+@needs_node
+def test_plan_change_that_clears_the_destination_drops_the_estimate_too():
+    out = run_node(PLAN_CHANGE_STUBS, PLAN_CHANGE_FUNCS, """
+      t_mid.value = '1'; pick(1);
+      tripFormAuto.oneWayKm = 12; tripFormAuto.source = 'estimate'; tripFormAuto.km = null; t_dist.value = ''; recomputeTripKm();
+      t_estimate_msg.textContent = 'Odhad pre cieľ';
+      t_mid.value = '2'; onTripPlanChange();     // customer dropped, destination cleared (C4)
+      console.log(JSON.stringify({ end: t_end.value, dist: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent, seq: tripEstimateSeq }));
+    """)
+    assert out["end"] == "" and out["dist"] == "" and out["src"] == "" and out["msg"] == "" and out["seq"] >= 1
+
+
+@needs_node
+def test_typing_a_destination_still_drops_an_automatic_estimate_but_keeps_a_typed_km():
+    out = _est("""
+      t_mid.value = "1"; t_end.value = "Place A"; t_start.value = "Base Street 1, Testville";
+      estimateBehaviour = () => ({ one_way_km: 12.3 });
+      await estimateTripDistance();
+      t_end.value = "Place B"; onTripEndTyped();
+      const a = { km: t_dist.value, src: t_dist_source.textContent, msg: t_estimate_msg.textContent };
+      await estimateTripDistance(); userTypes("44"); t_end.value = "Place C"; onTripEndTyped();
+      console.log(JSON.stringify({ a, b: { km: t_dist.value, src: t_dist_source.textContent } }));
+    """)
+    assert out == {"a": {"km": "", "src": "", "msg": ""}, "b": {"km": "44", "src": "zadané ručne"}}
