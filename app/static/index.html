@@ -185,9 +185,17 @@
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
       .modal-msg { margin: 0 0 10px; font-weight: 600; }
       @media (max-width: 700px) {
-        .rec { grid-template-columns: 24px minmax(0, 1fr) auto; }
-        .rec .chips, .rec .rec-actions { grid-column: 2 / -1; }
-        .rec .date { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
+        .rec { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "chips chips chips" "act act act"; row-gap: 6px; }
+        .rec > svg { grid-area: icon; }
+        .rec .date { grid-area: date; font-size: 0.85rem; color: var(--muted); }
+        .rec .what { grid-area: what; }
+        .rec .chips { grid-area: chips; }
+        .rec .num { grid-area: num; }
+        .rec .rec-actions { grid-area: act; }
+        .tab-btn { padding: 8px 10px; }
+        .topnav .ctx-top { margin-left: 0; width: 100%; }
+        .topnav .ctx-top select { flex: 1 1 140px; max-width: none; }
+        .topnav .ctx-top input { width: 76px; }
       }
       .stepper { display: flex; align-items: center; gap: 0; margin: 0 0 18px; }
       .stepper button { width: auto; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-weight: 400; flex: 0 0 auto; }
