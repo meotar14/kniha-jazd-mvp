@@ -3934,7 +3934,7 @@
           link.remove();
           const objectUrl = link.href;
           setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);   // iPhone/iPad Safari may still be reading the blob after the click: revoke late, not at once
-          announce("Súbor je stiahnutý.");
+          announce("Sťahovanie sa spustilo.");   // the browser has been handed the file; whether it was saved is up to the browser
         } catch (e) { showError(e); }
         finally {
           downloadRunning = false;
