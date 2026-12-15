@@ -122,14 +122,30 @@ def test_a_non_litre_unit_on_the_quantity_line_is_forced(page, kw, code):
     assert [w["code"] for w in d["warnings"]] == [code]
 
 
-@pytest.mark.parametrize("page,kw", [
-    ("05.03.2026\nAutoumyvaren\nUmytie 1 x 4,50\nSpolu 4,50 EUR", dict(quantity_text="1", unit_price_text="4,50", total_text="4,50", quantity_unit=None)),
-    ("05.03.2026\nProdukt 5 4,00 20,00\nSpolu 20,00 EUR", dict(quantity_text="5", unit_price_text="4,00", total_text="20,00", quantity_unit="l")),
+@pytest.mark.parametrize("page,kw,liters", [
+    ("05.03.2026\nAutoumyvaren\nUmytie 1 x 4,50\nSpolu 4,50 EUR", dict(quantity_text="1", unit_price_text="4,50", total_text="4,50", quantity_unit=None), 1.0),
+    ("05.03.2026\nProdukt 5 4,00 20,00\nSpolu 20,00 EUR", dict(quantity_text="5", unit_price_text="4,00", total_text="20,00", quantity_unit="l"), 5.0),
+    ("05.03.2026 Diesel\t85,14\t2,040\t173,69\tEUR", dict(quantity_text="85,14", unit_price_text="2,040", total_text="173,69"), 85.14),
 ])
-def test_no_litre_token_on_the_page_means_no_litres(page, kw):
+def test_no_litre_token_on_the_page_keeps_the_litres_amber(page, kw, liters):
+    """Round 4b: an honest receipt that prints no unit keeps its litres, only the litres mark is amber."""
     d = run(page, **dict(dict(date_text="05.03.2026", country_printed=None), **kw))
-    assert d["fields"]["liters"] is None and d["marks"]["liters"] == "check"
-    assert "unit_other" in [w["code"] for w in d["warnings"]]
+    assert d["fields"]["liters"] == liters and d["marks"]["liters"] == "check" and d["reasons"]["liters"] == "Na bločku nie je vidieť jednotku litre."
+    assert [w["code"] for w in d["warnings"]] == ["unit_not_printed"]
+    assert d["warnings"][0]["text"] == "Na bločku nie je vidieť jednotku litre, skontroluj množstvo."
+    assert d["marks"]["unit_price"] == "ok" and d["marks"]["total"] == "ok" and d["marks"]["date"] == "ok"
+
+
+def test_unit_not_printed_adds_no_second_reason_when_the_arithmetic_does_not_fit():
+    d = run("05.03.2026\nProdukt 5 4,00 25,00\nSpolu 25,00 EUR", date_text="05.03.2026", country_printed=None,
+            quantity_text="5", unit_price_text="4,00", total_text="25,00", quantity_unit=None)
+    assert d["reasons"]["liters"] == "Litre × cena sa nerovnajú sume." and [w["code"] for w in d["warnings"]] == ["arithmetic_mismatch"]
+
+
+def test_a_printed_kwh_or_kg_page_is_still_blank():
+    d = run("05.03.2026\nLadestrom 35,20 kWh\nPreis 0,550 EUR/kWh\nBetrag 19,36 EUR", date_text="05.03.2026", country_printed=None,
+            quantity_text="35,20", unit_price_text="0,550", total_text="19,36", quantity_unit=None)
+    assert d["fields"]["liters"] is None and [w["code"] for w in d["warnings"]] == ["unit_kWh"]
 
 
 @pytest.mark.parametrize("litre_text", ["41,23 l", "41,23l", "41,23 L", "41,23 Lt", "41,23 ltr", "41,23 Liter", "41,23 litre", "41,23 litri", "41,23 litrov", "| 41,23 | l |"])
@@ -140,7 +156,7 @@ def test_a_litre_token_keeps_the_litres(litre_text):
 
 def test_a_bag_line_on_another_line_does_not_force_a_unit():
     d = run("Dátum: 03.12.2026\nDiesel 41,23 l 1,683 69,39 EUR\nTaška 1 ks 0,20\nIČ DPH SK2020999111")
-    assert d["marks"]["liters"] == "ok" and "unit_other" not in [w["code"] for w in d["warnings"]]
+    assert d["marks"]["liters"] == "ok" and not {"unit_other", "unit_not_printed"} & {w["code"] for w in d["warnings"]}
 
 
 @pytest.mark.parametrize("printed,page,expected", [("41", "x 41,02 l", False), ("1", "x 1,683", False), ("659", "x 1.659", False), ("234,56", "x 1.234,56", False),

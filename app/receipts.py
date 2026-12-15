@@ -35,6 +35,7 @@ WARNING_TEXTS = {
     "unit_kWh": "Bloček je za elektrinu (kWh), litre sa nevyplnili.",
     "unit_kg": "Bloček je v kilogramoch, litre sa nevyplnili.",
     "unit_other": "Jednotka na bločku nie je liter, litre sa nevyplnili.",
+    "unit_not_printed": "Na bločku nie je vidieť jednotku litre, skontroluj množstvo.",
     "currency_missing": "Menu na bločku sa nepodarilo rozpoznať, skontroluj sumu.",
     "not_in_text": "Hodnota sa v texte bločku nenašla, vynechala sa.",
     "country_not_in_text": "Krajina sa v texte bločku nenašla, zahraničie sa neoznačilo.",
@@ -66,6 +67,7 @@ REASON_TEXTS = {
     "not_computable": "Výpočet litre × cena sa nedal skontrolovať.",
     "out_of_band": "Počet litrov je mimo rozumného rozsahu.",
     "unit": "Bloček nie je v litroch.",
+    "unit_not_printed": "Na bločku nie je vidieť jednotku litre.",
     "currency": "Bloček nie je v eurách.",
     "currency_missing": "Na bločku nie je vidieť menu.",
     "foreign": "Bloček je zo zahraničia.",
@@ -852,13 +854,13 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         marks["liters"] = marks["unit_price"] = "missing"
         cause["liters"] = cause["unit_price"] = "unit"
         codes.append("unit_" + unit)
-    elif unit in ("l", None) and q is not None and not _LITRE_TOKEN.search(page):
-        q = None                                      # no litre token anywhere on the page: nothing prefilled for litres
-        marks["liters"], cause["liters"] = "check", "unit"
-        codes.append("unit_other")
     if q is not None and unit in ("l", None) and not 0 < q <= LITRES_MAX:
         marks["liters"], cause["liters"] = "check", "out_of_band"
         codes.append("liters_out_of_band")
+    elif q is not None and unit in ("l", None) and marks.get("liters") == "ok" and not _LITRE_TOKEN.search(page):
+        # no litre token anywhere on the page: the value STAYS, the mark is amber (an earlier amber reason wins, none is added)
+        marks["liters"], cause["liters"] = "check", "unit_not_printed"
+        codes.append("unit_not_printed")
     # currency rule: only EUR fills money; an unrecognised currency string never reaches a code
     if not currency_known:
         p = t = None
