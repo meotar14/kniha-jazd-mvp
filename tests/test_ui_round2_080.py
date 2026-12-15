@@ -243,3 +243,12 @@ def test_holiday_actions_column_is_not_sticky_and_the_name_wraps():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
     assert re.search(r"#holidays_table \.actions-col \{ position: static;", css)
     assert re.search(r"#holidays_table td:nth-child\(3\) \{ white-space: normal; min-width: 150px;", css)
+
+
+# ---------------------------------------------------------------- V9: one header row at 1440 (real browser: 139 -> 78 px; 760: 197 -> 187; 390: 291 -> 291; 360: 341 -> 291)
+
+def test_header_chip_is_compact_with_the_role_as_a_badge_and_the_menu_stays_above_the_status_bar():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"\.chip-role \{[^}]*background: var\(--panel\)[^}]*border-radius", css)
+    assert re.search(r"\.ctl-vehicle \{ max-width: 270px; min-width: 0; \}", css)
+    assert re.search(r"\.topnav \{ position: relative; z-index: 50;", css)   # round 1 fix kept: the user menu is above .top-stack (40)

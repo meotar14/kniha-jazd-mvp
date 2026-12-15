@@ -100,7 +100,7 @@
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .wrap { max-width: 1520px; margin: 0 auto; padding: 24px 32px 18px; }
       .topnav { position: relative; z-index: 50; /* above the sticky status bar (.top-stack, 40): its dropdown menus (user menu) must not end up under a status line */ background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 45, 114, 0.05); }
-      .topnav-inner { max-width: 1520px; margin: 0 auto; padding: 14px 24px; min-height: 77px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+      .topnav-inner { max-width: 1520px; margin: 0 auto; padding: 14px 24px; min-height: 77px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
       .brand-mark { width: 40px; height: 40px; border-radius: 10px; background: #002d72; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
       .brand-mark svg { width: 24px; height: 24px; }
@@ -113,11 +113,11 @@
       .restore-line.is-danger { color: var(--danger); font-weight: 700; }
       .warn-danger { color: var(--danger); font-weight: 700; font-size: var(--fs-label); margin: 0 0 10px; }
       .topnav .muted { color: var(--muted); margin: 2px 0 0; font-size: 13px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 auto 0 8px; }
-      .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 10px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 auto 0 4px; }
+      .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 8px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
       .tab-btn:hover { background: var(--panel); }
       .tab-btn.active { border-bottom-color: var(--ring); }
-      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
+      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
       .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
       .ctl:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
       .ctl select, .ctl input { min-height: 0; height: 44px; margin: 0; border: 0; background: transparent; padding: 0 22px 0 0; font-size: 17px; font-weight: 700; color: var(--ink); appearance: none; -webkit-appearance: none; border-radius: 6px; width: auto; }
@@ -128,6 +128,8 @@
       .ctl input { width: 60px; flex: 0 0 auto; padding-right: 0; -moz-appearance: textfield; appearance: textfield; }
       .ctl input::-webkit-inner-spin-button, .ctl input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .topnav .ctx-top #ctx_vehicle { max-width: min(340px, 100%); }
+      .topnav .ctx-top .ctl-vehicle { max-width: 270px; min-width: 0; }   /* a long vehicle name is cut with an ellipsis so the header keeps one row on a wide screen */
+      .topnav .ctx-top .ctl-vehicle select { min-width: 0; width: 100%; text-overflow: ellipsis; }
       .ctx-top label { position: absolute; left: -9999px; }
       .ctx-step { display: flex; gap: 2px; }
       .ctl .ctx-step button { width: 32px; min-height: 0; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 8px; background: transparent; font-size: 20px; line-height: 1; }
@@ -421,11 +423,11 @@
       .confirm-card h2 { margin: 0 0 8px; }
 
       /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
-      .user-menu summary { min-height: 46px; padding: 4px 12px 4px 6px; gap: 10px; max-width: 260px; }
-      .chip-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
+      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 200px; }
+      .chip-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
       .chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-      .chip-name { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .chip-role { font-size: 12px; font-weight: 600; color: var(--muted); }
+      .chip-name { font-size: 14px; font-weight: 800; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip-role { align-self: flex-start; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 0 6px; margin-top: 1px; white-space: nowrap; }   /* the role as a small badge */
       .menu-items button.menu-logout { color: var(--danger); }
       .menu-items button.menu-logout:hover { background: var(--panel); }
       .user-menu .menu-items { min-width: 200px; }
