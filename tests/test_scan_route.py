@@ -347,6 +347,23 @@ def test_oversize_streamed_without_content_length_is_413_while_streaming(client,
     assert len(sent) < 100                       # the cap is enforced while streaming, not after the whole body
 
 
+def test_a_declared_oversize_length_is_refused_without_reading_any_of_the_body(client, scan_on):
+    scan_on(Fake(), scan_max_bytes=1000)
+    read = []
+
+    async def body():
+        for _ in range(50):
+            read.append(1)
+            yield b"x" * 100
+
+    async def run():
+        async with _asgi() as c:
+            return await c.post("/refuels/scan", content=body(), headers={"content-type": "application/pdf", "content-length": "5000"})
+
+    r = asyncio.run(run())
+    assert r.status_code == 413 and len(read) <= 1
+
+
 # ---------------------------------------------------------------- who may call
 def test_both_roles_and_emergency_may_scan_anonymous_and_cross_site_may_not(client, db, scan_on):
     scan_on(Fake())
