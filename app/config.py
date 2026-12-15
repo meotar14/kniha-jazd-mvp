@@ -1,7 +1,10 @@
 from dataclasses import dataclass, field
+import logging
 import os
+from urllib.parse import urlsplit
 
 MIN_PASSWORD_LENGTH = 10
+RECOMMENDED_PASSWORD_LENGTH = 15
 DEFAULT_HASH_CONCURRENCY = 2
 
 
@@ -19,6 +22,41 @@ class ConfigError(RuntimeError):
     """The configuration is unusable; the application refuses to start."""
 
 
+def _read_secret_file(path: str, variable: str) -> str:
+    """The content of a Docker-secrets style file without the trailing line break; fails closed (Slovak message,
+    never the path content or the secret)."""
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read(65536).decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise ConfigError(f"Aplikácia sa nespustí: súbor z premennej {variable} sa nedá prečítať.") from exc
+    value = raw.rstrip("\r\n")
+    if not value:
+        raise ConfigError(f"Aplikácia sa nespustí: súbor z premennej {variable} je prázdny.")
+    return value
+
+
+def _normalise_origin(value: str) -> str:
+    """`scheme://host[:port]` in lower case; anything but a bare http(s) origin fails closed."""
+    text = value.strip()
+    if not text:
+        return ""
+    error = ConfigError("Aplikácia sa nespustí: premenná APP_PUBLIC_ORIGIN musí byť adresa tvaru https://nazov alebo http://nazov:port bez cesty.")
+    try:
+        parts = urlsplit(text)
+        port = parts.port
+    except ValueError as exc:
+        raise error from exc
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+        raise error
+    if parts.username is not None or parts.password is not None or parts.path not in ("", "/") or parts.query or parts.fragment or "#" in text or "?" in text:
+        raise error
+    host = parts.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme.lower()}://{host}" + (f":{port}" if port is not None else "")
+
+
 @dataclass(frozen=True)
 class Settings:
     postgres_db: str = os.getenv("POSTGRES_DB", "kniha_jazd")
@@ -27,21 +65,42 @@ class Settings:
     postgres_host: str = os.getenv("POSTGRES_HOST", "localhost")
     postgres_port: str = os.getenv("POSTGRES_PORT", "5432")
 
-    # Login: one name and password for the whole application. Required, no default, no "disabled" mode.
+    # Emergency account: one name and password from the environment or from secret files. Required, no default,
+    # no "disabled" mode. The plain variable wins when both are set (an empty one counts as not set).
     app_username: str = os.getenv("APP_USERNAME", "")
     app_password: str = field(default=os.getenv("APP_PASSWORD", ""), repr=False)
+    app_username_file: str = os.getenv("APP_USERNAME_FILE", "")
+    app_password_file: str = field(default=os.getenv("APP_PASSWORD_FILE", ""), repr=False)
+    # Optional, e.g. https://knihajazd.lan : cookie Secure flag and full-origin comparison for that host.
+    app_public_origin: str = os.getenv("APP_PUBLIC_ORIGIN", "")
 
     def __post_init__(self) -> None:
+        username, password = self.app_username, self.app_password
+        if not username and self.app_username_file.strip():
+            username = _read_secret_file(self.app_username_file.strip(), "APP_USERNAME_FILE")
+        if not password and self.app_password_file.strip():
+            password = _read_secret_file(self.app_password_file.strip(), "APP_PASSWORD_FILE")
+        object.__setattr__(self, "app_username", username)
+        object.__setattr__(self, "app_password", password)
+        object.__setattr__(self, "app_public_origin", _normalise_origin(self.app_public_origin))
         if not self.app_username.strip():
-            raise ConfigError("Aplikácia sa nespustí: premenná APP_USERNAME musí byť nastavená a nesmie byť prázdna.")
+            raise ConfigError("Aplikácia sa nespustí: premenná APP_USERNAME (alebo APP_USERNAME_FILE) musí byť nastavená a nesmie byť prázdna.")
         if ":" in self.app_username:
             raise ConfigError("Aplikácia sa nespustí: premenná APP_USERNAME nesmie obsahovať dvojbodku.")
         if not self.app_password:
-            raise ConfigError("Aplikácia sa nespustí: premenná APP_PASSWORD musí byť nastavená a nesmie byť prázdna.")
+            raise ConfigError("Aplikácia sa nespustí: premenná APP_PASSWORD (alebo APP_PASSWORD_FILE) musí byť nastavená a nesmie byť prázdna.")
         if len(self.app_password.strip()) < MIN_PASSWORD_LENGTH:
             raise ConfigError(
                 f"Aplikácia sa nespustí: premenná APP_PASSWORD musí mať aspoň {MIN_PASSWORD_LENGTH} znakov. Medzery na začiatku a na konci sa nepočítajú."
             )
+
+    @property
+    def public_origin_scheme(self) -> str:
+        return self.app_public_origin.partition("://")[0]
+
+    @property
+    def public_origin_host(self) -> str:
+        return self.app_public_origin.partition("://")[2]
 
     @property
     def database_url(self) -> str:
@@ -52,3 +111,16 @@ class Settings:
 
 
 settings = Settings()
+
+_log = logging.getLogger("kniha_jazd.auth")
+
+
+def log_startup_warnings(current: Settings | None = None) -> None:
+    """A WARNING (never the value) for an emergency password of 10-14 characters: still accepted so existing
+    deployments keep starting, but shorter than the 15 required for web users."""
+    current = settings if current is None else current
+    if len(current.app_password.strip()) < RECOMMENDED_PASSWORD_LENGTH:
+        _log.warning(
+            "Núdzové heslo (APP_PASSWORD) má menej než %d znakov. Predĺž ho; nové heslá používateľov na webe musia mať aspoň %d znakov.",
+            RECOMMENDED_PASSWORD_LENGTH, RECOMMENDED_PASSWORD_LENGTH,
+        )
