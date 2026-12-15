@@ -158,7 +158,7 @@ def test_happy_draft_wire_format():
 
 
 def test_arithmetic_mismatch_flags_all_three_with_fixed_reason():
-    d = R.interpret_receipt(dict(BASE, total_text="52,11"), "05.03.2026 27,19 1,659 52,11", TODAY)
+    d = R.interpret_receipt(dict(BASE, total_text="52,11"), "05.03.2026 27,19 1,659 52,11 EUR", TODAY)
     assert [d["marks"][k] for k in ("liters", "unit_price", "total")] == ["check"] * 3
     assert d["reasons"]["liters"] == "Litre × cena sa nerovnajú sume."
     assert [w["code"] for w in d["warnings"]] == ["arithmetic_mismatch"]
@@ -181,7 +181,7 @@ def test_only_litres_fill_litres(unit, code):
 @pytest.mark.parametrize("cur,code", [("Kč", "currency_CZK"), ("CZK", "currency_CZK"), ("HUF", "currency_HUF"), ("CHF", "currency_CHF"),
                                       ("zł", "currency_PLN")])
 def test_only_eur_fills_money(cur, code):
-    d = draft(currency=cur)
+    d = draft(currency=cur, text=TEXT + f" {cur}")
     assert d["fields"]["total_price_eur"] is None and d["fields"]["liters"] == 27.19
     assert d["marks"]["total"] == "missing" and code in [w["code"] for w in d["warnings"]]
     assert d["warnings"][0]["text"].startswith("Bloček je v mene ")
@@ -289,7 +289,8 @@ def test_seen_values_are_cut_and_cleaned():
 
 # ---------------------------------------------------------------- the model reply
 def test_parse_extraction_drops_unknown_keys():
-    r, nf = R.parse_extraction('{"receipts":[{"date_text":"1.1.2026","extra":"x","city":null}],"non_fuel_count":2,"more":1}')
+    import json as _j
+    r, nf = R.parse_extraction(_j.dumps({"receipts": [dict({k: None for k in R.RECEIPT_KEYS}, date_text="1.1.2026", extra="x")], "non_fuel_count": 2, "more": 1}))
     assert nf == 2 and "extra" not in r[0] and r[0]["total_text"] is None and r[0]["date_text"] == "1.1.2026"
 
 
@@ -309,7 +310,8 @@ def test_reply_text_string_or_chunks():
 
 
 def test_long_model_strings_are_cut():
-    r, _ = R.parse_extraction('{"receipts":[{"city":"' + "y" * 5000 + '"}],"non_fuel_count":0}')
+    import json as _j
+    r, _ = R.parse_extraction(_j.dumps({"receipts": [dict({k: None for k in R.RECEIPT_KEYS}, city="y" * 5000)], "non_fuel_count": 0}))
     assert len(r[0]["city"]) == R.MAX_TEXT_CHARS
 
 
@@ -318,3 +320,162 @@ def test_warning_and_reason_tables_cover_every_contract_code():
                  "liters_out_of_band", "unit_kWh", "unit_kg", "unit_other", "currency_missing", "not_in_text", "country_not_in_text",
                  "foreign_receipt"):
         assert R.WARNING_TEXTS[code]
+
+
+# ================================================================ round 2 (pure logic)
+# ---- S1 negative amounts
+@pytest.mark.parametrize("text", ["-27,19", "−27,19", "–27,19", "27,19-", "(27,19)", "- 27,19", "-27,19 l", "Menge: -27,19", "27,19 l-"])
+def test_signed_shapes_are_negative(text):
+    assert R.is_negative(text) is True
+
+
+@pytest.mark.parametrize("text", ["27,19", "27,19 l", "05-03-2026 27,19", "Diesel-27,19", "27,19 - Diesel", "1,659 EUR/l", None, ""])
+def test_unsigned_shapes_are_not_negative(text):
+    assert R.is_negative(text) is False
+
+
+@pytest.mark.parametrize("q,p,t", [("-27,19", "1,659", "45,11"), ("27,19", "-1,659", "45,11"), ("27,19", "1,659", "-45,11"),
+                                   ("-27,19", "-1,659", "45,11"), ("-27,19", "1,659", "-45,11"), ("27,19", "-1,659", "-45,11"),
+                                   ("-27,19", "-1,659", "-45,11"), ("(27,19)", "1,659", "45,11"), ("27,19", "1,659", "45,11-")])
+def test_negative_quantity_price_or_total_never_resolves(q, p, t):
+    r = R.resolve_numbers(q, p, t)
+    assert (r["status"], r["q"], r["p"], r["t"]) == ("negative", None, None, None)
+
+
+@pytest.mark.parametrize("q,p,t", [("-27,19 l", "1,659", "45,11"), ("27,19 l", "-1,659", "45,11"), ("27,19 l", "1,659", "-45,11 EUR"),
+                                   ("-27,19 l", "-1,659", "-45,11 EUR")])
+def test_negative_end_to_end_is_not_prefilled_and_flagged(q, p, t):
+    text = f"05.03.2026 {q} {p} {t} EUR"
+    d = R.interpret_receipt(dict(BASE, quantity_text=q, unit_price_text=p, total_text=t), text, TODAY)
+    assert d["fields"]["liters"] is None and d["fields"]["total_price_eur"] is None
+    assert [d["marks"][k] for k in ("liters", "unit_price", "total")] == ["check"] * 3
+    assert [w["code"] for w in d["warnings"]] == ["negative_amount"]
+    assert d["warnings"][0]["text"] == "Bloček obsahuje zápornú sumu (vrátenie?), skontroluj ho."
+    assert d["reasons"]["total"] == R.REASON_TEXTS["negative"]
+
+
+# ---- S2 country from another receipt
+PAGE_TWO_COUNTRIES = "Tankstelle Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n---\nSlovensko Bratislava 06.03.2026 30,00 l 1,700 51,00 EUR"
+
+
+def test_mixed_country_page_with_two_receipts_never_prefills_foreign():
+    d = R.interpret_receipt(dict(BASE, country_printed="AT"), PAGE_TWO_COUNTRIES, TODAY, page_receipts=2)
+    assert d["fields"]["is_foreign"] is None and d["marks"]["country"] == "check"
+    assert "country_uncertain" in [w["code"] for w in d["warnings"]] and "foreign_receipt" not in [w["code"] for w in d["warnings"]]
+    assert [w["text"] for w in d["warnings"] if w["code"] == "country_uncertain"] == ["Na strane je viac krajín, krajinu nastav ručne."]
+
+
+def test_same_country_page_with_two_receipts_keeps_foreign():
+    text = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n--\nGraz AT 06.03.2026 30,00 l 1,700 51,00 EUR"
+    d = R.interpret_receipt(dict(BASE, country_printed="AT"), text, TODAY, page_receipts=2)
+    assert d["fields"]["is_foreign"] is True and "country_uncertain" not in [w["code"] for w in d["warnings"]]
+
+
+def test_one_receipt_on_a_mixed_looking_page_keeps_the_old_behaviour():
+    d = R.interpret_receipt(dict(BASE, country_printed="AT"), PAGE_TWO_COUNTRIES, TODAY, page_receipts=1)
+    assert d["fields"]["is_foreign"] is True
+
+
+# ---- S3 evidence boundaries
+@pytest.mark.parametrize("printed,text", [("3.12.2026", "Datum 13.12.2026"), ("03.12.20", "03.12.2026 10:11"), ("1,68", "Cena 1,683 EUR"),
+                                          ("27,19", "Menge 127,19 l"), ("45,11", "Summe 45,119"), ("12.2026", "3.12.2026 x")])
+def test_evidence_is_boundary_aware(printed, text):
+    assert not R.evidence(printed, text, "date" if printed.count(".") >= 1 and printed[0].isdigit() and len(printed) > 6 else None)
+
+
+@pytest.mark.parametrize("printed,text,kind", [("3.12.2026", "x\nDatum: 3.12.2026 14:32", "date"), ("1,683", "Cena 1,683 EUR/l", None),
+                                               ("27,19 l", "Menge: 27,19 l Preis", None), ("45,11", "Summe 45,11", None), ("3.12.2026", "3.12.2026", "date")])
+def test_evidence_still_matches_inside_a_longer_line(printed, text, kind):
+    assert R.evidence(printed, text, kind)
+
+
+def test_date_prefixed_by_digit_and_separator_is_refused():
+    assert not R.evidence("3.12.2026", "1.3.12.2026", "date") and not R.evidence("3.12.2026", "1-3.12.2026", "date")
+
+
+def test_boundary_through_the_draft_for_every_field():
+    text = "Datum 13.12.2026 Menge 127,19 l Cena 11,659 Summe 145,11"
+    d = R.interpret_receipt(dict(BASE, date_text="3.12.2026", quantity_text="27,19", unit_price_text="1,659", total_text="45,11"), text, TODAY)
+    assert d["fields"]["refuel_date"] is None and d["fields"]["liters"] is None and d["fields"]["total_price_eur"] is None
+    assert [w["code"] for w in d["warnings"]].count("not_in_text") == 1
+    assert all(d["seen"][k] is None for k in ("date_text", "quantity_text", "unit_price_text", "total_text"))
+
+
+# ---- S4 extraction keys
+def _item(**kw):
+    base = {k: None for k in R.RECEIPT_KEYS}
+    base.update(kw)
+    return base
+
+
+def test_every_receipt_key_must_be_present():
+    import json as _j
+    for key in R.RECEIPT_KEYS:
+        item = _item()
+        del item[key]
+        with pytest.raises(R.SchemaError):
+            R.parse_extraction(_j.dumps({"receipts": [item], "non_fuel_count": 0}))
+    ok, _ = R.parse_extraction(_j.dumps({"receipts": [_item(extra="x")], "non_fuel_count": 0}))
+    assert "extra" not in ok[0] and set(ok[0]) == set(R.RECEIPT_KEYS)
+
+
+@pytest.mark.parametrize("unit", ["l", "kg", "kWh", "other", None])
+def test_allowed_units(unit):
+    import json as _j
+    assert R.parse_extraction(_j.dumps({"receipts": [_item(quantity_unit=unit)], "non_fuel_count": 0}))[0][0]["quantity_unit"] == unit
+
+
+@pytest.mark.parametrize("unit", ["L", "litres", "gallon", "", "KWH", "m3"])
+def test_other_units_are_a_schema_failure(unit):
+    import json as _j
+    with pytest.raises(R.SchemaError):
+        R.parse_extraction(_j.dumps({"receipts": [_item(quantity_unit=unit)], "non_fuel_count": 0}))
+
+
+# ---- S9 currency evidence
+@pytest.mark.parametrize("cur,text", [("EUR", "x 45,11 EUR"), ("€", "45,11 €"), ("Eur", "45,11 Eur"), ("euro", "45,11 Euro"), ("EUR", "45,11 eur")])
+def test_currency_printed_in_the_text_counts(cur, text):
+    d = R.interpret_receipt(dict(BASE, currency=cur), "05.03.2026 27,19 l 1,659 " + text, TODAY)
+    assert d["seen"]["currency"] == "EUR" and d["marks"]["total"] == "ok" and d["warnings"] == []
+
+
+def test_currency_not_in_the_text_is_none_and_money_is_checked():
+    d = R.interpret_receipt(dict(BASE, currency="EUR"), "05.03.2026 27,19 l 1,659 45,11", TODAY)
+    assert d["seen"]["currency"] is None and d["marks"]["total"] == "check" and d["marks"]["unit_price"] == "check"
+    assert [w["code"] for w in d["warnings"]] == ["currency_missing"]
+    d = R.interpret_receipt(dict(BASE, currency="EUR"), "05.03.2026 27,19 l 1,659 45,11 EURO", TODAY)
+    assert d["seen"]["currency"] == "EUR"
+    assert not R.interpret_receipt(dict(BASE, currency="EUR"), "05.03.2026 27,19 l 1,659 45,11 EUROPA", TODAY)["seen"]["currency"]
+
+
+# ---- S10 text cut
+def test_page_text_cut_warning_on_the_draft():
+    d = R.interpret_receipt(BASE, TEXT, TODAY, text_cut=True)
+    assert [w["code"] for w in d["warnings"]] == ["page_text_cut"]
+    assert d["warnings"][0]["text"] == "Text strany bol príliš dlhý, časť sa nečítala."
+    assert R.interpret_receipt(BASE, TEXT, TODAY)["warnings"] == []
+
+
+# ---- S12 dotted times
+@pytest.mark.parametrize("text", ["03.12.2026 10.12.15", "03.12.2026 10.12.15 Cas", "Datum 03.12.2026  13.12.26", "03.12.2026 a 10.12.15"])
+def test_a_time_with_dots_is_not_a_second_date(text):
+    assert R.parse_date(text) == (date(2026, 12, 3), "ok")
+
+
+def test_two_four_digit_dates_and_two_digit_pairs_stay_ambiguous():
+    assert R.parse_date("03.12.2026 a 04.12.2026") == (None, "ambiguous")
+    assert R.parse_date("03.12.26 a 04.12.26") == (None, "ambiguous")
+    assert R.parse_date("03.12.2026 a 25.12.26") == (None, "ambiguous")      # not whitespace only, not a time (day 25)
+    assert R.parse_date("10.12.15 03.12.2026 a 25.12.26")[1] == "ambiguous"
+
+
+# ---- S13
+def test_no_double_warning_on_a_kwh_receipt():
+    d = R.interpret_receipt(dict(BASE, quantity_unit="kWh", quantity_text="350,00", unit_price_text="1,500", total_text="525,00"),
+                            "05.03.2026 350,00 1,500 525,00 EUR", TODAY)
+    assert [w["code"] for w in d["warnings"]] == ["unit_kWh"]
+
+
+def test_number_token_does_not_span_a_newline():
+    assert R.number_candidates("27,19\n1,659") == [27.19]
+    assert R.number_candidates("1 234,56") == [1234.56]
