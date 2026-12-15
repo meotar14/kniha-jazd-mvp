@@ -280,6 +280,37 @@ class BasicAuthMiddleware:
 
 AuthMiddleware = BasicAuthMiddleware
 
+NO_STORE_PREFIXES = ("/auth/", "/users", "/settings", "/backup/export")
+NO_STORE_SUFFIXES = (".csv", ".xlsx")
+
+
+def _wants_no_store(path: str) -> bool:
+    """Personal data and sessions: the account and user routes, the settings, the backup and the CSV/xlsx exports."""
+    return path.startswith(NO_STORE_PREFIXES) or path.endswith(NO_STORE_SUFFIXES)
+
+
+class NoStoreMiddleware:
+    """Adds `Cache-Control: no-store` to the answers (also errors) of the routes above, so neither a shared cache nor
+    the browser's back-forward cache keeps them. A route that already set its own Cache-Control keeps it."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or not _wants_no_store(scope.get("path", "")):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_header(message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                if not any(name.lower() == b"cache-control" for name, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_header)
+
 
 NOT_ADMIN_BODY = "Na túto akciu treba oprávnenie správcu."
 

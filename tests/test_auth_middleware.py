@@ -329,7 +329,9 @@ def test_middleware_class_is_pure_asgi_and_the_only_one():
     from starlette.middleware.base import BaseHTTPMiddleware
 
     assert not issubclass(auth.BasicAuthMiddleware, BaseHTTPMiddleware)
-    assert [m.cls for m in app.user_middleware] == [auth.BasicAuthMiddleware]
+    # round 2 B4 added the small pure-ASGI NoStoreMiddleware (Cache-Control: no-store); the login middleware is the only other one
+    assert not issubclass(auth.NoStoreMiddleware, BaseHTTPMiddleware)
+    assert [m.cls for m in app.user_middleware] == [auth.NoStoreMiddleware, auth.BasicAuthMiddleware]
 
 
 # ---- cookie flags -----------------------------------------------------------------------------------------------

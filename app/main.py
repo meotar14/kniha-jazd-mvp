@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from . import fuel, generator, models, schemas, sessions
-from .auth import BasicAuthMiddleware
+from .auth import BasicAuthMiddleware, NoStoreMiddleware
 from .auth import require_admin
 from .auth_routes import router as auth_router
 from .users import router as users_router, warn_emergency_name_collision
@@ -52,6 +52,7 @@ from .version import APP_CONTACTS, APP_VERSION
 
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 app.add_middleware(BasicAuthMiddleware)  # login for the whole app (see app/auth.py)
+app.add_middleware(NoStoreMiddleware)  # outermost: also the 401/403/503 answers of the login carry no-store
 app.include_router(auth_router)
 app.include_router(users_router)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"

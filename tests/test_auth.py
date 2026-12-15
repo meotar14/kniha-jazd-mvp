@@ -267,7 +267,12 @@ def test_middleware_is_pure_asgi_and_registered():
     from app.auth import BasicAuthMiddleware
 
     assert not issubclass(BasicAuthMiddleware, BaseHTTPMiddleware)
-    assert [m.cls for m in app.user_middleware] == [BasicAuthMiddleware]
+    # round 2 B4 added the small pure-ASGI NoStoreMiddleware (Cache-Control: no-store); the login middleware is still registered
+    # and is the only other one (the list is outermost first)
+    from app.auth import NoStoreMiddleware
+
+    assert not issubclass(NoStoreMiddleware, BaseHTTPMiddleware)
+    assert [m.cls for m in app.user_middleware] == [NoStoreMiddleware, BasicAuthMiddleware]
 
 
 def test_failure_waits_before_answering(monkeypatch):
