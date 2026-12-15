@@ -191,8 +191,11 @@ def test_cr2_delimiter_vote_ignores_delimiters_inside_quotes():
     assert _values(_csv('"a,b";c')) == ["a,b", "c"]
 
 
-def test_cr2_doubled_quote_is_a_literal_quote_and_spaces_are_stripped():
-    assert _values(_csv('  "say ""hi""" , b ')) == ["say &quot;hi&quot;", "b"]  # a literal quote, shown escaped
+def test_cr2_doubled_quote_is_a_literal_quote_and_spaces_stay_in_the_value_but_not_in_the_label():
+    # 0.6.6 (D3): the value is the header exactly as in the file (the server compares it character by character), the label is trimmed
+    html = _csv('  "say ""hi""" , b ')
+    assert _values(html) == ["  say &quot;hi&quot; ", " b "]  # a literal quote, shown escaped
+    assert ">say &quot;hi&quot;</option>" in html and ">b</option>" in html
 
 
 def test_cr2_trailing_delimiter_and_empty_file():
