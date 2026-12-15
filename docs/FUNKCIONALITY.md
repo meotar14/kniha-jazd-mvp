@@ -163,7 +163,7 @@ Spoločné pravidlá:
   - Voľba vypnutá: len dopĺňanie a aktualizácia.
   - Záznam, ku ktorému sa nenájde nadradený záznam (napr. plán bez auta), sa preskočí. Odpoveď to uvádza.
 - Import v časti `Záloha a obnova` v `Nastaveniach` má voľbu `Nahradiť existujúce jazdy a tankovania` na začiatku vypnutú a zaškrtnuté všetky sekcie. Riadok pod voľbou a otázka pred spustením vždy hovoria, čo sa pri aktuálnom výbere stane: len zlúčenie bez mazania; nahradenie jázd a tankovaní z plánov v súbore a zlúčenie ostatných sekcií; alebo (voľba a všetkých osem sekcií) úplná obnova, pri ktorej sa celá databáza nahradí obsahom súboru (červený riadok). Neúplný súbor server pri úplnej obnove odmietne a nič nezmení. V API je `replace_existing` predvolene `true`.
-- Číslo, ktoré nie je konečné alebo sa nedá prečítať (NaN, Infinity, 1e999, aj zapísané ako reťazec), server odmietne s 400 celý súbor ešte pred akýmkoľvek zápisom a pomenuje sekciu, riadok a pole. Iná chyba importu dá všeobecný text `Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.`, podrobnosti sú len v logu servera.
+- Číslo, ktoré nie je konečné alebo sa nedá prečítať (NaN, Infinity, 1e999, aj zapísané ako reťazec), server odmietne s 400 celý súbor ešte pred akýmkoľvek zápisom a pomenuje sekciu, riadok a pole. Iná chyba importu dá všeobecný text `Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.`, podrobnosti sú len v logu servera Ak databáza neodpovedá, server odpovie 503 `Databáza neodpovedá, skús to znova. Nič sa nezmenilo.`
 - Import beží v jednej transakcii.
 
 ## Prihlásenie, používatelia a roly
