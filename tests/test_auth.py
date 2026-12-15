@@ -19,28 +19,7 @@ from helpers import backup_file
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
 EXEMPT = {("GET", "/health"), ("GET", "/meta")}
-CHALLENGE = 'Basic realm="Kniha jázd", charset="UTF-8"'
-# The real response carries the challenge as UTF-8 bytes; TestClient/httpx cannot hold a non-ASCII header value,
-# so the clients below see it with the non-ASCII character escaped. The exact bytes are pinned in test_challenge_bytes.
-CHALLENGE_SEEN = CHALLENGE.encode("ascii", "backslashreplace").decode()
-
-
-class _AsciiHeaders:
-    """Test-only ASGI shim: lets TestClient read a UTF-8 response header (escaped as \\xNN)."""
-
-    def __init__(self, inner):
-        self.inner = inner
-
-    def __getattr__(self, name):
-        return getattr(self.inner, name)
-
-    async def __call__(self, scope, receive, send):
-        async def fixed(message):
-            if message["type"] == "http.response.start":
-                message = {**message, "headers": [(k, v.decode("utf-8").encode("ascii", "backslashreplace")) for k, v in message["headers"]]}
-            await send(message)
-
-        await self.inner(scope, receive, fixed)
+CHALLENGE = 'Basic realm="Kniha jazd", charset="UTF-8"'
 
 
 @pytest.fixture(autouse=True)
@@ -53,12 +32,12 @@ def _no_failure_delay(monkeypatch):
 @pytest.fixture
 def anon(client):
     """Unauthenticated client on the real app (DB override comes from the `client` fixture)."""
-    return TestClient(_AsciiHeaders(app), headers={})
+    return TestClient(app, headers={})
 
 
 def assert_challenge(r):
     assert r.status_code == 401, (r.request.method, r.request.url, r.status_code, r.text[:200])
-    assert r.headers["www-authenticate"] == CHALLENGE_SEEN
+    assert r.headers["www-authenticate"] == CHALLENGE
     if r.request.method != "HEAD":  # a HEAD response has no body
         assert r.json() == {"detail": "Treba sa prihlásiť."}
 
@@ -123,23 +102,10 @@ def test_scheme_is_case_insensitive(anon):
     assert anon.get("/trips", headers={"Authorization": GOOD["Authorization"].replace("Basic", "basic")}).status_code == 200
 
 
-def test_challenge_bytes_are_utf8():
-    sent = []
-
-    async def run():
-        async def receive():
-            return {"type": "http.request", "body": b"", "more_body": False}
-
-        async def send(message):
-            sent.append(message)
-
-        scope = {"type": "http", "method": "GET", "path": "/trips", "query_string": b"", "headers": [], "http_version": "1.1"}
-        await app(scope, receive, send)
-
-    asyncio.run(run())
-    start = sent[0]
-    assert start["status"] == 401
-    assert (b"www-authenticate", 'Basic realm="Kniha jázd", charset="UTF-8"'.encode("utf-8")) in start["headers"]
+def test_challenge_header_is_exact_and_ascii(anon):
+    r = anon.get("/trips")
+    assert r.headers["www-authenticate"] == 'Basic realm="Kniha jazd", charset="UTF-8"'
+    assert r.headers["www-authenticate"].isascii()
 
 
 # ---- RFC 7617 and UTF-8 -------------------------------------------------------------------------------------
@@ -154,7 +120,7 @@ def _mini(username, password):
         return {"ok": True}
 
     mini.add_middleware(BasicAuthMiddleware, username=username, password=password)
-    return TestClient(_AsciiHeaders(mini), headers={})
+    return TestClient(mini, headers={})
 
 
 def test_first_colon_splits_so_password_may_contain_colon():
