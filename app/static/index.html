@@ -1561,6 +1561,18 @@
         modalOpener = null;
       }
 
+      // A click on a disabled button (the second click of a double click) drops the focus on the page behind the dialog (#main).
+      // When a save is done and the dialog is still open, the focus goes back to its button; a field of the dialog that has it keeps it,
+      // and the login card (a 401 during the save) is left alone.
+      function keepFocusInDialog(modalId, fallback) {
+        if (activeModalId !== modalId) return;
+        if (typeof auth !== "undefined" && auth.prompting) return;
+        const dialog = document.getElementById(modalId);
+        const active = document.activeElement;
+        if (!dialog || (active && dialog.contains(active))) return;
+        if (fallback && fallback.isConnected !== false && typeof fallback.focus === "function") fallback.focus();
+      }
+
       function openModalById(id, focusId = null) {
         clearFieldMarks();
         modalOpener = document.activeElement;
@@ -1590,6 +1602,14 @@
         const items = modalFocusable(activeModalId);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
+        // focus outside the open dialog (it fell to the page behind it): Tab brings it back in instead of going on behind the dialog
+        const dialog = document.getElementById(activeModalId);
+        const active = document.activeElement;
+        if (dialog && typeof dialog.contains === "function" && !(active && dialog.contains(active))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
@@ -3317,6 +3337,7 @@
           t_save.disabled = false;
           if (t_save.textContent === "Ukladám…") t_save.textContent = saveLabel;
           giveFocusBack(t_save, hadFocus);
+          if (typeof keepFocusInDialog === "function") keepFocusInDialog("modal_trip", t_save);
         }
       }
 

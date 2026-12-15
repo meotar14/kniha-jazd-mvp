@@ -347,3 +347,65 @@ def test_every_list_with_bulk_actions_gets_a_select_all_box_in_the_header():
     head_part = re.search(r"<th[^>]*>.*?</th>", out["partly"]).group(0)
     assert "data-select-all='plans'" in head_part and not re.search(r"\schecked\s", head_part), head_part   # only one of the two rows is ticked
     assert "data-select-all" not in out["plain"] and "Výber" not in out["plain"]
+
+
+# ---------------------------------------------------------------- Y6: focus after saving a trip, Tab stays in the dialog
+
+FOCUS_STUBS = """
+const log = [];
+class Node_ { constructor(name, parent = null) { this.name = name; this.parent = parent; this.tabIndex = 0; this.disabled = false; this.offsetParent = {}; this.isConnected = true; }
+  contains(n) { while (n) { if (n === this) return true; n = n.parent; } return false; }
+  focus() { document.activeElement = this; log.push(this.name); } }
+const main = new Node_("main"), modal = new Node_("modal"), save = new Node_("save", modal), first = new Node_("first", modal), other = new Node_("other", modal);
+const document = { activeElement: null, getElementById: id => (id === "modal_trip" ? modal : null) };
+let activeModalId = "modal_trip";
+const auth = { prompting: false };
+"""
+
+
+@needs_node
+def test_focus_that_fell_to_the_page_behind_the_dialog_returns_to_the_save_button():
+    out = run_node(FOCUS_STUBS, ["keepFocusInDialog"], """
+      document.activeElement = main;            // the second click of a double click landed on the disabled button: focus went to #main
+      keepFocusInDialog("modal_trip", save);
+      const back = { active: document.activeElement.name };
+      document.activeElement = other;           // focus on another field of the dialog stays where it is
+      keepFocusInDialog("modal_trip", save);
+      const stays = document.activeElement.name;
+      document.activeElement = null;            // nothing has the focus
+      keepFocusInDialog("modal_trip", save);
+      const fromNothing = document.activeElement.name;
+      document.activeElement = main; auth.prompting = true;   // the login card (a 401 during the save) has the focus: do not pull it away
+      keepFocusInDialog("modal_trip", save);
+      const behindLogin = document.activeElement.name;
+      auth.prompting = false; activeModalId = null;           // the dialog was closed meanwhile
+      keepFocusInDialog("modal_trip", save);
+      console.log(JSON.stringify({ back, stays, fromNothing, behindLogin, closed: document.activeElement.name }));
+    """)
+    assert out == {"back": {"active": "save"}, "stays": "other", "fromNothing": "save", "behindLogin": "main", "closed": "main"}, out
+
+
+def test_create_trip_returns_the_focus_into_the_dialog_after_the_save():
+    body = re.search(r"async function createTrip\(\) \{.*?\n      \}\n", SCRIPT, re.S).group(0)
+    assert 'keepFocusInDialog("modal_trip", t_save)' in body
+    assert body.index("giveFocusBack(t_save, hadFocus)") < body.index('keepFocusInDialog("modal_trip", t_save)')
+
+
+@needs_node
+def test_tab_with_the_focus_outside_the_open_dialog_goes_back_into_it():
+    out = run_node(FOCUS_STUBS + """
+function modalFocusable(id) { return [first, other, save]; }
+const mk = (shift) => ({ key: "Tab", shiftKey: shift, prevented: false, preventDefault() { this.prevented = true; } });
+""", ["modalKeydown"], """
+      document.activeElement = main;
+      const a = mk(false); modalKeydown(a); const forward = { active: document.activeElement.name, prevented: a.prevented };
+      document.activeElement = main;
+      const b = mk(true); modalKeydown(b); const backward = { active: document.activeElement.name, prevented: b.prevented };
+      document.activeElement = other;            // inside, not at an edge: the browser moves the focus itself
+      const c = mk(false); modalKeydown(c); const inside = { active: document.activeElement.name, prevented: c.prevented };
+      document.activeElement = save;             // last element: wraps to the first
+      const d = mk(false); modalKeydown(d); const wrap = { active: document.activeElement.name, prevented: d.prevented };
+      console.log(JSON.stringify({ forward, backward, inside, wrap }));
+    """)
+    assert out == {"forward": {"active": "first", "prevented": True}, "backward": {"active": "save", "prevented": True},
+                   "inside": {"active": "other", "prevented": False}, "wrap": {"active": "first", "prevented": True}}, out
