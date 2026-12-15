@@ -968,12 +968,30 @@ def import_customers_csv(
     failed = 0
     errors: list[dict] = []
 
+    seen_keys: set[tuple[str, str]] = set()
+    name_limit = models.Customer.__table__.c.name.type.length
+    address_limit = models.Customer.__table__.c.address.type.length
+
     for row_idx, row in enumerate(data_rows, start=2):
         name = (row.get(name_key) or "").strip()
         address = (row.get(addr_key) or "").strip()
         if not name or not address:
             failed += 1
             errors.append({"row": row_idx, "reason": "chýba názov alebo adresa"})
+            continue
+        if len(name) > name_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"názov je dlhší ako {name_limit} znakov"})
+            continue
+        if len(address) > address_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"adresa je dlhšia ako {address_limit} znakov"})
+            continue
+        # The session does not autoflush, so a row added earlier in this file is invisible to the query below: remember it.
+        key = (name, address)
+        if key in seen_keys:
+            failed += 1
+            errors.append({"row": row_idx, "reason": "duplicita v súbore"})
             continue
         distance_value = (row.get(dist_key) or "").strip() if dist_key else ""
         distance_km: float | None = None
@@ -994,6 +1012,7 @@ def import_customers_csv(
             errors.append({"row": row_idx, "reason": "vzdialenosť chýba a automatický odhad zlyhal"})
             continue
 
+        seen_keys.add(key)
         existing = db.query(models.Customer).filter(models.Customer.name == name, models.Customer.address == address).first()
         if existing:
             existing.distance_from_base_km = distance_km
@@ -1008,6 +1027,9 @@ def import_customers_csv(
         "updated": updated,
         "failed": failed,
         "errors": errors[:100],
+        # the true totals: `errors` lists only the first 100 entries, and one row can give two entries
+        "errors_total": len(errors),
+        "problem_rows": len({entry["row"] for entry in errors}),
         "detected_columns": reader.fieldnames,
         "used_mapping": {"name": name_key, "address": addr_key, "distance": dist_key},
     }
