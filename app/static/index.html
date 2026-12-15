@@ -3575,8 +3575,16 @@
       // ===== Receipt scan (0.9.0) =====
       // The scan lives in the NEW-refuel dialog only (never the edit form) and only when the server says features.scan. The elements are built
       // here (nothing in the static markup), so with the scan off the dialog is the one of 0.8.0. Everything that comes from the server is shown with textContent.
-      const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf" };
-      const scan = { ui: null, wired: false, moved: [] };
+      const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
+        markKeys: ["date", "liters", "unit_price", "total", "country"],
+        seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
+        status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
+      };
+      const scan = {
+        ui: null, wired: false, moved: [],
+        token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
+        rows: [], current: -1, urls: [], fileUrl: "", fileType: "", asked: false, foreignBase: null,
+      };
 
       function scanEnabled() {
         return typeof auth !== "undefined" && Boolean(auth.session && auth.session.features && auth.session.features.scan === true);
@@ -3645,6 +3653,12 @@
           if (picked) scanReceipt(picked);
         });
         scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, cols, card };
+        if (!scan.wired) {   // the static dialog keeps these two listeners; they do nothing while the scan is off
+          const dialog = document.getElementById("modal_refuel");
+          dialog.addEventListener("change", scanOnFormChanged);
+          dialog.addEventListener("input", scanOnFormChanged);
+          scan.wired = true;
+        }
       }
 
       function removeScanUi() {
@@ -3656,6 +3670,384 @@
         scan.moved = [];
         ui.box.remove();
         ui.cols.remove();
+      }
+
+      // ---- the request ----
+      function scanProblem(text) {
+        const error = new Error(text);
+        error.scanMessage = text;
+        return error;
+      }
+
+      function scanText(value, max = 200) {
+        return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
+      }
+
+      function scanNumber(value) {
+        return typeof value === "number" && Number.isFinite(value) ? value : null;
+      }
+
+      function scanCountWord(n, one, few, many) {
+        return n === 1 ? one : n >= 2 && n <= 4 ? few : many;
+      }
+
+      // The message line next to the button (role=alert for a problem, role=status for information); never raw server JSON.
+      function scanShowMessage(text, isError) {
+        if (!scan.ui) return;
+        scan.ui.line.setAttribute("role", isError ? "alert" : "status");
+        scan.ui.line.classList.toggle("error", Boolean(isError));
+        scan.ui.line.textContent = text;
+      }
+
+      function scanClearMessage() {
+        scanShowMessage("", false);
+      }
+
+      // Plain Slovak text per status; the server's `detail` is a fixed sentence and is shown only when it is a short plain string.
+      function scanErrorInfo(status, payload, retryHeader) {
+        const raw = payload && typeof payload === "object" && typeof payload.detail === "string" ? payload.detail.trim() : "";
+        const detail = raw && raw.length <= 200 && !/[<>{}]/.test(raw) ? raw : "";
+        const generic = "Čítanie bločku sa nepodarilo, skús to znova.";
+        const header = Number(retryHeader);
+        const given = payload && typeof payload === "object" && Number(payload.retry_after) > 0 ? Number(payload.retry_after) : header > 0 ? header : 0;
+        const wait = Math.min(300, Math.ceil(given));
+        if (status === 404) return { text: "Čítanie bločkov nie je zapnuté.", retry: 0, hide: true };
+        if (status === 400) return { text: detail || "Súbor je prázdny.", retry: 0 };
+        if (status === 413) return { text: "Súbor je príliš veľký (najviac 8 MB).", retry: 0 };
+        if (status === 415) return { text: "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.", retry: 0 };
+        if (status === 422) return { text: detail || "Súbor sa nepodarilo spracovať.", retry: 0 };
+        if (status === 429) {
+          const retry = wait || (payload && payload.busy ? 3 : 10);
+          return payload && payload.busy
+            ? { text: `Čítanie je práve zaneprázdnené, skús to o ${retry} s.`, retry }
+            : { text: `${detail || "Čítanie je dočasne zaneprázdnené."} Skús to o ${retry} s.`, retry };
+        }
+        if (status === 503) return { text: (detail || "Služba čítania bločkov je preťažená, skús to neskôr.") + (wait ? ` Skús to o ${wait} s.` : ""), retry: wait };
+        if (status === 502 || status === 504) return { text: detail || (status === 504 ? "Čítanie bločku trvalo príliš dlho, skús to znova." : generic), retry: 0 };
+        return { text: generic, retry: 0 };
+      }
+
+      function scanStopCountdown() {
+        if (scan.countdown) { clearInterval(scan.countdown); scan.countdown = null; }
+        scan.retryLeft = 0;
+        if (scan.ui) { scan.ui.wait.textContent = ""; if (!scan.running) scan.ui.button.disabled = false; }
+      }
+
+      // 429 and 503 with a wait: the button stays disabled for a few seconds and then simply works again (never an automatic retry).
+      function scanStartCountdown(seconds) {
+        scanStopCountdown();
+        if (!scan.ui || !(seconds > 0)) return;
+        scan.retryLeft = Math.ceil(seconds);
+        scan.ui.wait.textContent = `${scan.retryLeft} s`;
+        scan.ui.button.disabled = true;
+        if (scan.ui.wait.parentElement !== scan.ui.box) scan.ui.button.insertAdjacentElement("afterend", scan.ui.wait);
+        scan.countdown = setInterval(() => {
+          scan.retryLeft -= 1;
+          if (scan.retryLeft <= 0) scanStopCountdown();
+          else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
+        }, 1000);
+      }
+
+      // While a scan runs the whole form and the save button are disabled and a busy line with the seconds is shown (with a way to cancel).
+      function scanSetBusy(on) {
+        const ui = scan.ui;
+        if (!ui) return;
+        ["r_vehicle", "r_date", "r_liters", "r_price", "r_city", "r_foreign", "r_odo", "r_save"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = on;
+        });
+        ui.button.disabled = on || scan.retryLeft > 0;
+        if (scan.tick) { clearInterval(scan.tick); scan.tick = null; }
+        const hadFocus = ui.busy.contains(document.activeElement);
+        if (on) {
+          const seconds = scanEl("span", { id: "scan_elapsed", "aria-hidden": "true", text: "0 s" });
+          const cancel = scanEl("button", { type: "button", id: "scan_cancel", class: "btn-small", text: "Zrušiť" });
+          cancel.addEventListener("click", () => scanCancel("user"));
+          ui.busy.setAttribute("role", "status");
+          ui.busy.replaceChildren(scanEl("span", { id: "scan_busy_text", text: "Čítam bloček… " }), seconds, cancel);
+          ui.busy.hidden = false;
+          scan.tick = setInterval(() => { seconds.textContent = `${Math.floor((Date.now() - scan.startedAt) / 1000)} s`; }, 1000);
+          if (!(typeof auth !== "undefined" && auth.prompting)) cancel.focus();
+        } else {
+          ui.busy.replaceChildren();
+          ui.busy.hidden = true;
+          const active = document.activeElement;
+          if ((hadFocus || !active || active === document.body) && !(typeof auth !== "undefined" && auth.prompting) && !ui.button.disabled) ui.button.focus();
+        }
+      }
+
+      // Stops the running scan (its answer, if it still comes, changes nothing). `reason` only decides the line next to the button.
+      function scanCancel(reason) {
+        const wasRunning = scan.running;
+        scan.token += 1;
+        if (scan.controller) { try { scan.controller.abort(); } catch (_) { /* already gone */ } scan.controller = null; }
+        scan.running = false;
+        if (!scan.ui || !wasRunning) return;
+        scanSetBusy(false);
+        if (reason === "user") scanShowMessage("Čítanie bločku bolo zrušené.", false);
+        else if (reason === "vehicle") scanShowMessage("Čítanie bolo zrušené, lebo si zmenil vozidlo.", false);
+      }
+
+      // The dialog is closed (or the scan switched off): nothing of the scan stays, the object URLs are released.
+      function scanReset() {
+        scanCancel();
+        scanStopCountdown();
+        scan.urls.forEach(url => URL.revokeObjectURL(url));
+        scan.urls = [];
+        scan.fileUrl = "";
+        scan.fileType = "";
+        scan.rows = [];
+        scan.current = -1;
+        scan.asked = false;
+        scan.foreignBase = null;
+        const ui = scan.ui;
+        if (!ui) return;
+        ui.line.textContent = "";
+        ui.line.classList.remove("error");
+        ui.list.replaceChildren();
+        ui.draft.replaceChildren();
+        ui.draft.hidden = true;
+        ui.confirmBox.replaceChildren();
+        ui.confirmBox.hidden = true;
+        ui.cols.classList.remove("scan-open");
+        ui.card.classList.remove("scan-active");
+      }
+
+      async function scanRefreshFeatures() {
+        let features = { scan: false };
+        try {
+          const res = await apiFetch("/auth/session");
+          if (res.status === 200) {
+            const fresh = await readApiPayload(res);
+            if (fresh && typeof fresh === "object" && fresh.features && typeof fresh.features === "object") features = fresh.features;
+          }
+        } catch (_) { /* no answer: the 404 already told us the scan is off */ }
+        if (auth.session) auth.session = { ...auth.session, features };
+        syncScanFeature();
+      }
+
+      // ---- photo reduction (only a photo over the 8 MB cap; a PDF is never reduced) ----
+      function scanBrowserEnv() {
+        return {
+          decode: async file => {
+            if (typeof createImageBitmap === "function") {
+              try { return await createImageBitmap(file); } catch (_) { /* fall back to an image element */ }
+            }
+            return new Promise((resolve, reject) => {
+              const url = URL.createObjectURL(file);
+              const img = new Image();
+              img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+              img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+              img.src = url;
+            });
+          },
+          render: (bitmap, width, height) => new Promise((resolve, reject) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("canvas")); return; }
+            ctx.fillStyle = "#fff";   // white behind a transparent PNG (JPEG has no alpha)
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("blob"))), "image/jpeg", 0.85);
+          }),
+        };
+      }
+
+      // The longest side is lowered stepwise until the JPEG fits the cap; the browser applies the photo's orientation when it decodes.
+      async function scanShrinkPhoto(file, env) {
+        const cannot = "Túto fotku sa nepodarilo zmenšiť, prehliadač ju nevie otvoriť. Nahraj menšiu fotku alebo PDF.";
+        let bitmap;
+        try { bitmap = await env.decode(file); } catch (_) { throw scanProblem(cannot); }
+        const w0 = Number(bitmap && (bitmap.width || bitmap.naturalWidth)) || 0;
+        const h0 = Number(bitmap && (bitmap.height || bitmap.naturalHeight)) || 0;
+        if (!(w0 > 0 && h0 > 0)) throw scanProblem(cannot);
+        const longest = Math.max(w0, h0);
+        const first = Math.min(longest, 4096);
+        const steps = [first, ...[3200, 2560, 2048, 1600, 1280].filter(side => side < first)];
+        try {
+          for (const side of steps) {
+            const k = side / longest;
+            const blob = await env.render(bitmap, Math.max(1, Math.round(w0 * k)), Math.max(1, Math.round(h0 * k)));
+            if (blob && blob.size <= SCAN.maxBytes) return blob;
+          }
+        } catch (_) { throw scanProblem(cannot); }
+        finally { if (bitmap && typeof bitmap.close === "function") bitmap.close(); }
+        throw scanProblem("Fotku sa nepodarilo zmenšiť dosť, nahraj menšiu fotku alebo PDF.");
+      }
+
+      // ---- one scan ----
+      async function scanReceipt(file) {
+        if (!scan.ui || !file) return;
+        if (scan.running) {   // a new scan replaces the one that still runs (its answer is dropped)
+          scanCancel();
+          if (runGuarded.busy) runGuarded.busy.delete("refuelScan");
+        }
+        return runGuarded("refuelScan", null, null, "", () => scanRun(file));
+      }
+
+      function scanPrecheck(file, type) {
+        if (!SCAN.types.includes(type)) return "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.";
+        if (!(file.size > 0)) return "Súbor je prázdny.";
+        if (type === "application/pdf" && file.size > SCAN.maxBytes) return "PDF má viac ako 8 MB. Rozdeľ ho na menšie súbory, PDF sa v prehliadači nezmenšuje.";
+        return "";
+      }
+
+      async function scanRun(file) {
+        const ui = scan.ui;
+        if (!ui) return;
+        scanStopCountdown();
+        scanClearMessage();
+        const type = typeof file.type === "string" ? file.type : "";
+        const problem = scanPrecheck(file, type);
+        if (problem) { scanShowMessage(problem, true); return; }
+        const token = ++scan.token;
+        const controller = new AbortController();
+        scan.controller = controller;
+        scan.running = true;
+        scan.startedAt = Date.now();
+        const vehicleId = Number(r_vehicle.value) > 0 ? Number(r_vehicle.value) : 0;
+        scanSetBusy(true);
+        const stale = () => scan.token !== token || scan.ui !== ui;
+        try {
+          let body = file;
+          let sendType = type;
+          if (file.size > SCAN.maxBytes) {
+            body = await scanShrinkPhoto(file, scanBrowserEnv());
+            sendType = "image/jpeg";
+            if (stale()) return;
+          }
+          const path = vehicleId ? `/refuels/scan?vehicle_id=${vehicleId}` : "/refuels/scan";
+          const res = await apiFetch(path, { method: "POST", headers: { "Content-Type": sendType }, body, signal: controller.signal });
+          if (stale()) return;
+          if (res.status === 401) { scanShowMessage("Prihlásenie vypršalo. Po prihlásení stlač tlačidlo znova.", true); return; }
+          const payload = await readApiPayload(res);
+          if (stale()) return;
+          if (!res.ok) {
+            const info = scanErrorInfo(res.status, payload, res.headers && typeof res.headers.get === "function" ? res.headers.get("Retry-After") : null);
+            if (info.hide) { await scanRefreshFeatures(); return; }
+            scanShowMessage(info.text, true);
+            if (info.retry > 0) scanStartCountdown(info.retry);
+            return;
+          }
+          if (!scanAcceptResponse(payload, file, vehicleId)) scanShowMessage("Odpoveď servera sa nepodarilo prečítať, skús to znova.", true);
+        } catch (e) {
+          if (stale()) return;
+          scanShowMessage(e && (e.scanMessage || e.network) ? e.message : "Čítanie bločku sa nepodarilo, skús to znova.", true);
+        } finally {
+          if (!stale()) { scan.running = false; scan.controller = null; scanSetBusy(false); }
+        }
+      }
+
+      // ---- the draft list ----
+
+      // Whatever the server sent is reduced to the shape the page shows: strings cut and cleaned, numbers finite, unknown keys dropped.
+      function scanNormalizeDraft(d) {
+        const f = d.fields && typeof d.fields === "object" ? d.fields : {};
+        const seen = d.seen && typeof d.seen === "object" ? d.seen : {};
+        const marks = d.marks && typeof d.marks === "object" ? d.marks : {};
+        const reasons = d.reasons && typeof d.reasons === "object" ? d.reasons : {};
+        const dup = d.possible_duplicate && typeof d.possible_duplicate === "object" ? d.possible_duplicate : null;
+        const out = {
+          page: Number.isInteger(d.page) && d.page > 0 ? d.page : 1,
+          index: Number.isInteger(d.index) && d.index > 0 ? d.index : 1,
+          fields: {
+            refuel_date: typeof f.refuel_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.refuel_date) ? f.refuel_date : null,
+            liters: scanNumber(f.liters),
+            total_price_eur: scanNumber(f.total_price_eur),
+            location_city: scanText(f.location_city, 128) || null,
+            is_foreign: f.is_foreign === true ? true : null,   // the scan only ever sets it; null leaves the checkbox alone
+          },
+          seen: {}, marks: {}, reasons: {}, warnings: [],
+          possible_duplicate: dup && Number.isInteger(dup.refuel_id) ? { refuel_id: dup.refuel_id, month_plan_id: Number.isInteger(dup.month_plan_id) ? dup.month_plan_id : null } : null,
+        };
+        SCAN.seenKeys.forEach(k => { out.seen[k] = scanText(seen[k], 80) || null; });
+        SCAN.markKeys.forEach(k => {
+          out.marks[k] = ["ok", "check", "missing"].includes(marks[k]) ? marks[k] : "check";
+          const reason = scanText(reasons[k], 300);
+          if (reason && out.marks[k] !== "ok") out.reasons[k] = reason;
+        });
+        (Array.isArray(d.warnings) ? d.warnings : []).slice(0, 20).forEach(w => {
+          const text = w && typeof w === "object" ? scanText(w.text, 300) : "";
+          if (text) out.warnings.push({ code: scanText(w.code, 40).replace(/[^A-Za-z0-9_]/g, ""), text });
+        });
+        return out;
+      }
+
+      // A duplicate hint counts only for the vehicle it was asked for.
+      function scanDuplicateValid(row) {
+        return Boolean(row.draft.possible_duplicate) && Number(r_vehicle.value) === row.vehicleId && row.vehicleId > 0;
+      }
+
+      function scanRowStatus(row) {
+        if (row.state === "saved" || row.state === "skipped") return row.state;
+        if (scanDuplicateValid(row)) return "duplicate";
+        const d = row.draft;
+        return SCAN.markKeys.some(k => d.marks[k] !== "ok") || d.warnings.length ? "check" : "new";
+      }
+
+      function scanSummaryText(count, skipped) {
+        const skippedText = skipped > 0 ? `${skipped} ${scanCountWord(skipped, "iný bloček preskočený", "iné bločky preskočené", "iných bločkov preskočených")}` : "";
+        if (count === 0) return "Nenašiel som žiadne tankovanie." + (skippedText ? ` ${skippedText}.` : "");
+        return `Našiel som ${count} ${scanCountWord(count, "tankovanie", "tankovania", "tankovaní")}${skippedText ? `, ${skippedText}` : ""}`;
+      }
+
+      // Replaces everything of the previous scan (rows, object URL, loaded draft); returns false when the answer is not a scan answer.
+      function scanAcceptResponse(payload, file, vehicleId) {
+        if (!payload || typeof payload !== "object" || !Array.isArray(payload.drafts)) return false;
+        const previousRows = scan.rows;
+        scan.urls.forEach(url => URL.revokeObjectURL(url));
+        scan.urls = [];
+        scan.fileUrl = "";
+        scan.rows = payload.drafts.slice(0, 40).filter(d => d && typeof d === "object").map(d => ({ draft: scanNormalizeDraft(d), state: "", vehicleId }));
+        scan.current = -1;
+        scan.asked = false;
+        scan.meta = {
+          skipped: Number.isInteger(payload.non_fuel_skipped) && payload.non_fuel_skipped > 0 ? payload.non_fuel_skipped : 0,
+          pages: Number.isInteger(payload.pages) && payload.pages > 0 ? payload.pages : 1,
+          pageErrors: (Array.isArray(payload.page_errors) ? payload.page_errors : []).map(e => (e && Number.isInteger(e.page) && e.page > 0 ? e.page : 0)).filter(Boolean).slice(0, 8),
+        };
+        if (scan.rows.length) {
+          scan.fileUrl = URL.createObjectURL(file);   // the ORIGINAL file, for the thumbnail or the PDF link
+          scan.fileType = file.type;
+          scan.urls.push(scan.fileUrl);
+        }
+        scanRenderList();
+        return previousRows !== scan.rows;
+      }
+
+      function scanRenderList() {
+        const ui = scan.ui;
+        if (!ui) return;
+        const kids = [scanEl("p", { id: "scan_summary", class: "scan-summary", text: scanSummaryText(scan.rows.length, scan.meta.skipped) })];
+        scan.meta.pageErrors.forEach(page => kids.push(scanEl("p", { class: "scan-page-error", role: "alert", text: `Strana ${page} sa nepodarilo prečítať, skús ju nahrať znova.` })));
+        if (scan.rows.length) {
+          const head = scanEl("tr", {}, ...["Strana", "Dátum", "Litre", "Spolu", "Stav", ""].map(t => scanEl("th", { scope: "col", text: t })));
+          const body = scan.rows.map((row, i) => {
+            const status = scanRowStatus(row);
+            const open = scanEl("button", { type: "button", class: "btn-small", text: "Skontrolovať" });
+            open.addEventListener("click", () => scanOpenRow(i));
+            const seen = row.draft.seen;
+            return scanEl("tr", { "data-status": status },
+              scanEl("td", { text: String(row.draft.page) }),
+              scanEl("td", { text: seen.date_text || "—" }),
+              scanEl("td", { text: seen.quantity_text || "—" }),
+              scanEl("td", { text: seen.total_text || "—" }),
+              scanEl("td", {}, scanEl("span", { class: `scan-chip ${status}`, text: SCAN.status[status] })),
+              scanEl("td", {}, open));
+          });
+          kids.push(scanEl("div", { class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, head, ...body)));
+        }
+        ui.list.replaceChildren(...kids);
+      }
+
+      function scanOnFormChanged(event) {
+        if (!scan.ui || !event || !event.target) return;
+        if (event.target.id === "r_vehicle" && event.type === "change") {
+          if (scan.running) scanCancel("vehicle");
+          if (scan.rows.length) scanRenderList();
+        }
       }
 
       async function editVehicle(id) {
