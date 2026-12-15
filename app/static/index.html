@@ -298,6 +298,59 @@
       .action-status { margin: 0; flex: 1; min-height: 0; font-weight: 600; }
       .action-status:empty, .modal-msg:empty { display: none; }
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
+      /* u431:css-begin */
+      /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
+      /* Date field with calendar (0.9.0). The real <input type="date"> stays as value holder (hidden like .file-native); everything else is .u431-prefixed. */
+      .u431-real { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+      .u431-field { position: relative; display: block; }
+      .u431-field .u431-text { padding-right: 54px; }
+      .u431-field .u431-open { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+      .u431-field .u431-open:hover:not(:disabled) { background: var(--group); color: var(--ink); }
+      .u431-field .u431-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+      .u431-field .u431-open:disabled { opacity: 0.4; cursor: default; }
+      .u431-field .u431-open svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .u431-field .u431-hint { margin: -8px 0 12px; }
+      .u431 {
+        --ux-surface: var(--card); --ux-surface-2: var(--panel); --ux-surface-3: var(--group);
+        --ux-ink: var(--ink); --ux-ink-2: var(--muted); --ux-ink-3: var(--muted);
+        --ux-line-2: var(--field-line); --ux-accent: var(--accent); --ux-accent-ink: var(--accent-ink); --ux-ring: var(--ring);
+        --ux-ease: cubic-bezier(.2, .8, .2, 1);
+        color: var(--ux-ink); letter-spacing: -.01em; -webkit-tap-highlight-color: transparent;
+      }
+      .u431-pop { position: fixed; left: 0; top: 0; z-index: 2000; width: 292px; max-width: calc(100vw - 16px); }
+      .u431-pop[hidden] { display: none; }
+      .u431-c { width: 100%; padding: 12px 12px 10px; border-radius: 20px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line-2), 0 20px 44px -22px rgba(0, 0, 0, .45); }
+      .u431-hd { display: flex; align-items: center; height: 32px; padding: 0 2px 0 8px; }
+      .u431-hd b { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+      .u431-nav { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 9px; display: grid; place-items: center; background: none; color: var(--ux-ink-2); transform: scale(var(--k, 1)); transition: background-color .15s, color .15s, opacity .15s, transform .4s cubic-bezier(.34, 1.7, .5, 1); cursor: pointer; }
+      .u431-nav:hover:not(:disabled) { background: var(--ux-surface-3); color: var(--ux-ink); }
+      .u431-nav:active:not(:disabled) { --k: .86; transition: transform .1s var(--ux-ease); }
+      .u431-nav:disabled { opacity: .25; cursor: default; }
+      .u431-nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .u431-wk, .u431-g { display: grid; grid-template-columns: repeat(7, 1fr); }
+      .u431-wk { margin-top: 4px; }
+      .u431-wk span { height: 24px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); }
+      .u431-gw { position: relative; overflow: hidden; }
+      .u431-g { position: relative; grid-template-rows: repeat(6, 32px); }
+      .u431-g.is-l { animation: u431-l .42s cubic-bezier(.25, 1, .4, 1); }
+      .u431-g.is-r { animation: u431-r .42s cubic-bezier(.25, 1, .4, 1); }
+      @keyframes u431-l { from { opacity: 0; transform: translateX(44px); } }
+      @keyframes u431-r { from { opacity: 0; transform: translateX(-44px); } }
+      .u431-sel { position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--ux-accent); box-shadow: 0 6px 14px -6px var(--ux-accent); transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(var(--ss, 0)); transition: transform .5s cubic-bezier(.3, 1.45, .5, 1); pointer-events: none; }
+      .u431-sel.is-jump { transition: none; }
+      .u431-d { position: relative; z-index: 1; justify-self: center; width: 32px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ux-ink); transition: color .2s var(--ux-ease), background-color .15s; cursor: pointer; }
+      .u431-d:hover:not(:disabled):not([aria-selected="true"]) { background: color-mix(in srgb, var(--ux-ink) 9%, transparent); }
+      .u431-d:disabled { color: var(--ux-ink-3); opacity: .5; cursor: default; }
+      .u431-d[aria-selected="true"] { color: var(--ux-accent-ink); font-weight: 700; transition: color .2s var(--ux-ease) .12s; }
+      .u431-d[aria-current="date"] { font-weight: 700; color: var(--ux-ring); }   /* the accent colour (light theme: yellow) is too faint as text; today is marked by the ring colour and the dot */
+      .u431-d[aria-current="date"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+      .u431-d[aria-current="date"][aria-selected="true"] { color: var(--ux-accent-ink); }
+      .u431 .u431-d:focus-visible, .u431 .u431-nav:focus-visible { outline: 3px solid var(--ux-ring); outline-offset: 1px; }
+      .u431-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      @media (prefers-reduced-motion: reduce) {
+        .u431, .u431 *, .u431 *::before, .u431 *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+      }
+      /* u431:css-end */
       input.field-invalid, select.field-invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
       .field-error { color: var(--danger); font-size: var(--fs-small); margin: 4px 0 0; }
       .sel-count-line { margin: 4px 0 0; }
@@ -2344,6 +2397,7 @@
         return m ? m[1] : "";
       }
 
+      /* u431:begin */
       /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
       // ===== Calendar for date fields (0.9.0): the pure logic. All dates here are local Y-M-D, never through UTC. =====
       const U431_TEXT = {
@@ -2478,6 +2532,333 @@
         const p = u431Parts(iso);
         return U431_TEXT.weekdayNames[u431Weekday(iso)] + ", " + p.d + ". " + U431_TEXT.months[p.m - 1] + " " + p.y + (iso === todayIso ? U431_TEXT.today : "");
       }
+
+      // ===== Calendar for date fields (0.9.0): popover, enhancer, value contract =====
+      // The real <input type="date"> stays in the page (same id, ISO value, min/max/required/disabled, onchange, the field marks). It is the single
+      // source of truth and is only hidden; a wrapper before it holds the visible text field and the calendar button. `el.value = "2026-12-03"` or ""
+      // updates the visible text at once (the instance property delegates to the native one); a pick or a valid typed entry sets the value and fires
+      // `input` and `change` on the real element; a programmatic set fires nothing (as natively).
+      const u431 = { pop: null, field: null, view: null, selIso: "", min: "", max: "", today: "", rm: false, timer: 0, watching: false };
+
+      function u431Today() {
+        const t = new Date();
+        return u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
+      }
+
+      function u431El(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function u431Arrow(path) {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        const d = document.createElementNS(ns, "path");
+        d.setAttribute("d", path);
+        svg.appendChild(d);
+        return svg;
+      }
+
+      function u431Build() {
+        if (u431.pop) return u431.pop;
+        const root = u431El("div", "ux u431 u431-pop");
+        root.hidden = true;
+        root.setAttribute("role", "dialog");
+        root.setAttribute("aria-label", U431_TEXT.popup);
+        const card = u431El("div", "u431-c");
+        const head = u431El("div", "u431-hd");
+        const title = u431El("b");
+        title.setAttribute("aria-live", "polite");
+        const prev = u431El("button", "u431-nav");
+        prev.type = "button";
+        prev.setAttribute("aria-label", U431_TEXT.prev);
+        prev.appendChild(u431Arrow("m14.5 6-6 6 6 6"));
+        const next = u431El("button", "u431-nav");
+        next.type = "button";
+        next.setAttribute("aria-label", U431_TEXT.next);
+        next.appendChild(u431Arrow("m9.5 6 6 6-6 6"));
+        head.append(title, prev, next);
+        const wk = u431El("div", "u431-wk");
+        wk.setAttribute("aria-hidden", "true");
+        U431_TEXT.weekdays.forEach(w => wk.appendChild(u431El("span", "", w)));
+        const gw = u431El("div", "u431-gw");
+        const sel = u431El("i", "u431-sel");
+        sel.setAttribute("aria-hidden", "true");
+        const grid = u431El("div", "u431-g");
+        grid.setAttribute("role", "grid");
+        grid.setAttribute("aria-label", U431_TEXT.grid);
+        gw.append(sel, grid);
+        card.append(head, wk, gw);
+        const live = u431El("p", "u431-live");
+        live.setAttribute("role", "status");
+        root.append(card, live);
+        document.body.appendChild(root);
+        const pop = { root, title, prev, next, grid, sel, live };
+        u431.pop = pop;
+
+        prev.addEventListener("click", () => u431Shift(-1));
+        next.addEventListener("click", () => u431Shift(1));
+        grid.addEventListener("click", event => {
+          const b = event.target.closest ? event.target.closest(".u431-d") : null;
+          if (b && !b.disabled) u431Pick(b.dataset.iso);
+        });
+        grid.addEventListener("keydown", event => {
+          const b = event.target.closest ? event.target.closest(".u431-d") : null;
+          if (!b) return;
+          const to = u431Move(b.dataset.iso, event.key, event.shiftKey);
+          if (!to) return;      // Enter and Space press the day button (its click picks)
+          event.preventDefault();
+          u431Go(u431Clamp(to, u431.min, u431.max), true);
+        });
+        // The keys of the calendar never reach the dialog behind it (its Esc and its Tab trap).
+        root.addEventListener("keydown", event => {
+          event.stopPropagation();
+          const f = u431.field;
+          if (!f) return;
+          if (event.key === "Escape") { event.preventDefault(); u431Close(true); return; }
+          if (event.key !== "Tab") return;
+          const items = Array.from(root.querySelectorAll("button")).filter(b => !b.disabled && b.tabIndex >= 0);
+          if (!items.length) return;
+          if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); u431Close(true); }
+          else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { u431Close(false); f.btn.focus(); }   // the Tab goes on from the field's button
+        });
+        document.addEventListener("pointerdown", event => {
+          const f = u431.field;
+          if (f && !root.contains(event.target) && !f.wrap.contains(event.target)) u431Close(false);
+        }, true);
+        window.addEventListener("scroll", event => { if (u431.field && !root.contains(event.target)) u431Place(); }, true);
+        window.addEventListener("resize", () => { if (u431.field) u431Place(); });
+        return pop;
+      }
+
+      // Below the field, above it when there is no room; always inside the viewport.
+      function u431Place() {
+        const f = u431.field, root = u431.pop.root;
+        if (!f.wrap.isConnected || !f.text.offsetParent) { u431Close(false); return; }
+        const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        const r = f.text.getBoundingClientRect();
+        const w = root.offsetWidth, h = root.offsetHeight;
+        const below = vh - r.bottom - 8, above = r.top - 8;
+        let top = h <= below || below >= above ? r.bottom + 6 : r.top - h - 6;
+        top = Math.max(8, Math.min(top, vh - h - 8));
+        root.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+        root.style.top = top + "px";
+      }
+
+      function u431Sel(jump) {
+        const pop = u431.pop;
+        const b = u431.selIso ? pop.grid.querySelector('[data-iso="' + u431.selIso + '"]') : null;
+        pop.sel.classList.toggle("is-jump", !!jump || u431.rm);
+        if (b) { pop.sel.style.setProperty("--sx", b.offsetLeft + "px"); pop.sel.style.setProperty("--sy", b.offsetTop + "px"); }
+        pop.sel.style.setProperty("--ss", b ? 1 : 0);
+        if (jump) { void pop.sel.offsetWidth; pop.sel.classList.toggle("is-jump", u431.rm); }
+      }
+
+      function u431Render(dir) {
+        const pop = u431.pop, v = u431.view, g = u431Grid(v.y, v.m);
+        pop.grid.textContent = "";
+        g.cells.forEach((day, i) => {
+          if (!day) { const gap = u431El("span"); gap.setAttribute("role", "gridcell"); pop.grid.appendChild(gap); return; }
+          const iso = u431Iso(v.y, v.m, day);
+          const b = u431El("button", "u431-d", String(day));
+          b.type = "button";
+          b.setAttribute("role", "gridcell");
+          b.dataset.iso = iso;
+          b.tabIndex = -1;
+          b.setAttribute("aria-selected", iso === u431.selIso ? "true" : "false");
+          if (iso === u431.today) b.setAttribute("aria-current", "date");
+          b.setAttribute("aria-label", u431DayLabel(iso, u431.today));
+          b.disabled = !u431InRange(iso, u431.min, u431.max);
+          pop.grid.appendChild(b);
+        });
+        const own = iso => { const p = u431Parts(iso); return p && p.y === v.y && p.m === v.m ? pop.grid.querySelector('[data-iso="' + iso + '"]') : null; };
+        let tab = own(u431.selIso) || own(u431.today);
+        if (!tab || tab.disabled) tab = pop.grid.querySelector(".u431-d:not(:disabled)");
+        if (tab) tab.tabIndex = 0;
+        pop.title.textContent = u431Head(v.y, v.m);
+        const key = v.y * 12 + v.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
+        pop.prev.disabled = !!lo && key <= lo.y * 12 + lo.m;
+        pop.next.disabled = !!hi && key >= hi.y * 12 + hi.m;
+        pop.grid.classList.remove("is-l", "is-r");
+        if (dir && !u431.rm) { void pop.grid.offsetWidth; pop.grid.classList.add(dir > 0 ? "is-l" : "is-r"); }
+        u431Sel(true);
+      }
+
+      function u431Shift(n) {
+        const v = u431.view, t = u431MonthShift(v.y, v.m, n), key = t.y * 12 + t.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
+        if ((lo && key < lo.y * 12 + lo.m) || (hi && key > hi.y * 12 + hi.m)) return;
+        u431.view = t;
+        u431Render(n);
+      }
+
+      // Move to a day (keyboard): changes the month when needed (the grid slides) and puts the focus on the day.
+      function u431Go(iso, focus) {
+        const p = u431Parts(iso), v = u431.view;
+        const dir = (p.y * 12 + p.m) - (v.y * 12 + v.m);
+        if (dir) { u431.view = { y: p.y, m: p.m }; u431Render(dir > 0 ? 1 : -1); }
+        const b = u431.pop.grid.querySelector('[data-iso="' + iso + '"]');
+        if (!b) return;
+        u431.pop.grid.querySelectorAll(".u431-d").forEach(x => { x.tabIndex = -1; });
+        b.tabIndex = 0;
+        if (focus) b.focus({ preventScroll: true });
+      }
+
+      function u431Pick(iso) {
+        const f = u431.field, pop = u431.pop;
+        if (!f) return;
+        const before = u431.selIso;
+        f.setIso(iso);
+        u431.selIso = iso;
+        pop.grid.querySelectorAll(".u431-d").forEach(b => { const on = b.dataset.iso === iso; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
+        u431Sel(!before || before.slice(0, 7) !== iso.slice(0, 7));
+        if (!u431.rm && pop.sel.animate) pop.sel.animate([{ filter: "brightness(1.15)" }, { filter: "none" }], { duration: 400 });
+        pop.live.textContent = u431DayLabel(iso, u431.today);
+        f.text.focus({ preventScroll: true });
+        clearTimeout(u431.timer);
+        const field = f;
+        u431.timer = setTimeout(() => { if (u431.field === field) u431Close(false); }, u431.rm ? 0 : 280);   // the circle springs over first
+      }
+
+      function u431Open(f, focusDay) {
+        if (f.el.disabled) return;
+        if (u431.field && u431.field !== f) u431Close(false);
+        if (f.text.value.trim() !== u431Format(f.el.value)) f.commit();
+        const pop = u431Build();
+        clearTimeout(u431.timer);
+        u431.field = f;
+        u431.min = f.el.getAttribute("min") || "";
+        u431.max = f.el.getAttribute("max") || "";
+        u431.today = u431Today();
+        u431.rm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        u431.selIso = u431Parts(f.el.value) ? f.el.value : "";
+        const start = u431.selIso || u431Clamp(u431.today, u431.min, u431.max), p = u431Parts(start);
+        u431.view = { y: p.y, m: p.m };
+        pop.root.hidden = false;
+        u431Render(0);
+        u431Place();
+        f.btn.setAttribute("aria-expanded", "true");
+        if (focusDay !== false) { const b = pop.grid.querySelector('.u431-d[tabindex="0"]'); if (b) b.focus({ preventScroll: true }); }
+      }
+
+      function u431Close(focusBack) {
+        const f = u431.field;
+        if (!f) return;
+        clearTimeout(u431.timer);
+        u431.pop.root.hidden = true;
+        f.btn.setAttribute("aria-expanded", "false");
+        u431.field = null;
+        if (focusBack) f.text.focus({ preventScroll: true });
+      }
+
+      function u431Enhance(el) {
+        if (el.dataset.u431 || !el.parentNode) return;
+        el.dataset.u431 = "1";
+        const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        const wrap = u431El("span", "u431-field");
+        const text = u431El("input", "u431-text");
+        text.type = "text";
+        text.autocomplete = "off";
+        text.placeholder = U431_TEXT.placeholder;
+        const btn = u431El("button", "u431-open");
+        btn.type = "button";
+        btn.setAttribute("aria-label", U431_TEXT.open);
+        btn.setAttribute("aria-haspopup", "dialog");
+        btn.setAttribute("aria-expanded", "false");
+        btn.appendChild(u431Arrow("M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"));
+        const hint = u431El("div", "field-error u431-hint");
+        hint.id = "u431h_" + el.id;
+        hint.hidden = true;
+        wrap.append(text, btn, hint);
+        el.parentNode.insertBefore(wrap, el);
+        el.classList.add("u431-real");
+        el.tabIndex = -1;
+        el.setAttribute("aria-hidden", "true");
+        // the label (it has no `for` in the page): clicking it focuses the field; the visible field is named by it
+        let label = el.previousElementSibling && el.previousElementSibling.tagName === "LABEL" ? el.previousElementSibling : null;
+        if (!label && el.parentElement) label = el.parentElement.querySelector("label");
+        if (label) {
+          if (!label.htmlFor) label.htmlFor = el.id;
+          if (!label.id) label.id = "u431l_" + el.id;
+          text.setAttribute("aria-labelledby", label.id);
+        } else text.setAttribute("aria-label", U431_TEXT.popup);
+
+        const f = { el, wrap, text, btn, hint, bad: false };
+        f.sync = () => {
+          text.disabled = btn.disabled = el.disabled;
+          if (el.required) text.setAttribute("aria-required", "true"); else text.removeAttribute("aria-required");
+          text.classList.toggle("field-invalid", el.classList.contains("field-invalid") || f.bad);
+          if (el.getAttribute("aria-invalid") === "true" || f.bad) text.setAttribute("aria-invalid", "true"); else text.removeAttribute("aria-invalid");
+          const ids = [el.getAttribute("aria-describedby"), f.bad ? hint.id : ""].filter(Boolean).join(" ");
+          if (ids) text.setAttribute("aria-describedby", ids); else text.removeAttribute("aria-describedby");
+        };
+        f.refresh = () => { text.value = u431Format(native.get.call(el)); };
+        f.setBad = message => { f.bad = !!message; hint.textContent = message || ""; hint.hidden = !message; f.sync(); };
+        f.setIso = iso => {
+          const was = native.get.call(el);
+          native.set.call(el, iso);
+          f.setBad("");
+          f.refresh();
+          if (native.get.call(el) !== was) {
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        };
+        // the typed text: empty is a valid empty value; unreadable (or outside min/max) leaves the value empty and marks the field
+        f.commit = () => {
+          const raw = text.value.trim();
+          if (!raw) { f.setIso(""); return; }
+          const iso = u431ParseTyped(raw);
+          if (iso && u431InRange(iso, el.getAttribute("min") || "", el.getAttribute("max") || "")) { f.setIso(iso); return; }
+          const was = native.get.call(el);
+          native.set.call(el, "");
+          f.setBad(iso ? U431_TEXT.range : U431_TEXT.hint);
+          if (was) { el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+        };
+
+        Object.defineProperty(el, "value", { configurable: true, get() { return native.get.call(el); }, set(v) { native.set.call(el, v); f.setBad(""); f.refresh(); } });
+        el.focus = options => text.focus(options);
+        el.showPicker = () => u431Open(f, true);
+        el.addEventListener("focus", () => text.focus());       // a click on the label
+        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false); });
+        text.addEventListener("change", event => { event.stopPropagation(); f.commit(); });
+        text.addEventListener("keydown", event => {
+          if (event.key === "Enter") f.commit();
+          else if (event.key === "Escape" && u431.field === f) { event.stopPropagation(); event.preventDefault(); u431Close(true); }
+          else if (event.key === "ArrowDown" && !event.shiftKey && !event.ctrlKey && !event.metaKey && u431.field !== f) { event.preventDefault(); u431Open(f, true); }
+        });
+        btn.addEventListener("click", () => { if (u431.field === f) u431Close(true); else u431Open(f, true); });
+        if (typeof MutationObserver === "function") new MutationObserver(f.sync).observe(el, { attributes: true, attributeFilter: ["class", "aria-invalid", "aria-describedby", "disabled", "required"] });
+        const hadFocus = document.activeElement === el;
+        f.refresh();
+        f.sync();
+        if (hadFocus) text.focus();
+      }
+
+      // ONE enhancer: the static fields at start, the fields of the edit forms (rendered later) through openFormModal and the observer below.
+      function enhanceDateFields(root) {
+        const top = root || document;
+        const found = [];
+        if (top.matches && top.matches('input[type="date"]')) found.push(top);
+        if (top.querySelectorAll) found.push(...top.querySelectorAll('input[type="date"]'));
+        found.forEach(u431Enhance);
+      }
+
+      function u431Watch() {
+        if (u431.watching || typeof MutationObserver !== "function") return;
+        u431.watching = true;
+        new MutationObserver(records => {
+          records.forEach(r => r.addedNodes.forEach(n => { if (n.nodeType === 1) enhanceDateFields(n); }));
+          if (u431.field && !u431.field.wrap.isConnected) u431Close(false);
+        }).observe(document.body, { childList: true, subtree: true });
+      }
+
+      enhanceDateFields(document);
+      u431Watch();
+      /* u431:end */
 
       // `field` (id of the input) goes with the error, so the form can mark that input.
       function parseIntegerField(input, fieldLabel, options = null) {
@@ -2718,6 +3099,7 @@
       function openFormModal(title, html, onSubmit, onDelete = null) {
         editModalTitle.textContent = title;
         editModalBody.innerHTML = html;
+        if (typeof enhanceDateFields === "function") enhanceDateFields(editModalBody);   // the date fields of the form get the calendar before the first focus
         modalSubmitHandler = onSubmit;
         modalDeleteHandler = onDelete;
         edit_modal_delete.hidden = !onDelete;
