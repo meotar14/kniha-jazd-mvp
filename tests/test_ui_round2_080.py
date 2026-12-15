@@ -197,3 +197,34 @@ def test_menu_items_are_capped_to_the_viewport_and_placed_on_toggle():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
     assert re.search(r"\.menu-items \{[^}]*max-width: min\(340px, calc\(100vw - 16px\)\)", css)
     assert re.search(r'addEventListener\("toggle"[^\n]*placeMenuItems', SCRIPT)
+
+
+# ---------------------------------------------------------------- V5: another vehicle in the "Nový plán" form does not keep the first vehicle's odometer and base address
+
+PLAN_STUBS = """
+let monthPlanStartTouched = false, monthPlanBaseTouched = false;
+const m_vid = { value: "1" }, m_did = { value: "5" }, m_year = { value: "2026" }, m_month = { value: "4" }, m_start = { value: "" }, m_base = { value: "" };
+const allPlansCache = [
+  { vehicle_id: 1, driver_id: 5, year: 2026, month: 3, end_odometer_km: 51000, base_address: "Adresa A 1" },
+  { vehicle_id: 2, driver_id: 5, year: 2026, month: 3, end_odometer_km: 7000, base_address: "Adresa B 2" },
+];
+function applyFreePlanMonth() {} function applyDefaultDriverForSelectedVehicle() {}
+"""
+PLAN_FUNCS = ["previousMonthPeriod", "findPreviousMonthPlan", "applyPreviousMonthPlanStartOdometer", "applyPreviousMonthPlanBaseAddress", "handleMonthPlanVehicleChange"]
+
+
+@needs_node
+def test_switching_the_vehicle_never_leaves_the_other_vehicles_odometer_or_address():
+    out = run_node(PLAN_STUBS, PLAN_FUNCS, """
+      const rows = {};
+      handleMonthPlanVehicleChange(); rows.a = [m_start.value, m_base.value];                        // vehicle 1: its own previous plan
+      m_vid.value = "2"; handleMonthPlanVehicleChange(); rows.b = [m_start.value, m_base.value];     // vehicle 2: its own previous plan, not A's
+      m_vid.value = "3"; handleMonthPlanVehicleChange(); rows.c = [m_start.value, m_base.value];     // a vehicle without a previous plan: empty
+      m_vid.value = "1"; handleMonthPlanVehicleChange();
+      m_start.value = "60000"; monthPlanStartTouched = true; m_base.value = "Moja adresa"; monthPlanBaseTouched = true;
+      m_vid.value = "3"; handleMonthPlanVehicleChange(); rows.typed = [m_start.value, m_base.value];  // what the user typed himself stays
+      console.log(JSON.stringify(rows));
+    """)
+    assert out["a"] == ["51000", "Adresa A 1"] and out["b"] == ["7000", "Adresa B 2"]
+    assert out["c"] == ["", ""]
+    assert out["typed"] == ["60000", "Moja adresa"]

@@ -2642,6 +2642,10 @@
       function handleMonthPlanVehicleChange() {
         if (typeof applyFreePlanMonth === "function") applyFreePlanMonth();
         applyDefaultDriverForSelectedVehicle();
+        // what the page prefilled for the vehicle before is not this vehicle's: clear it first, then fill from this vehicle's own previous plan (if the page knows it);
+        // a value the user typed himself stays
+        if (!monthPlanStartTouched) m_start.value = "";
+        if (!monthPlanBaseTouched) m_base.value = "";
         applyPreviousMonthPlanStartOdometer();
         applyPreviousMonthPlanBaseAddress();
       }
