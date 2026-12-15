@@ -217,10 +217,48 @@ DRIVER = {"full_name": "Csrf Driver", "license_number": "CSRF-1"}
 
 def test_cross_site_post_with_valid_credentials_is_403(anon):
     for h in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "http://evil.example"},
-              {"Origin": "null"}, {"Origin": "http://testserver:9999"}, {"Origin": "https://testserver"} if False else {"Origin": "http://evil.example", "Sec-Fetch-Site": "none"}):
+              {"Origin": "null"}, {"Origin": "http://testserver:9999"},
+              {"Sec-Fetch-Site": "cross-site", "Origin": "http://testserver"}):
         r = anon.post("/drivers", json=DRIVER, headers={**GOOD, **h})
         assert r.status_code == 403, h
         assert r.json() == {"detail": "Požiadavka z inej stránky sa nepovolila."}
+
+
+def test_sec_fetch_site_present_decides_alone_origin_and_host_are_not_compared(anon):
+    # behind a proxy that changes Host the browser still says same-origin; Origin must not be compared then
+    for i, h in enumerate(({"Sec-Fetch-Site": "same-origin", "Host": "proxy.internal", "Origin": "https://kniha.example"},
+                           {"Sec-Fetch-Site": "none", "Origin": "http://elsewhere.example"})):
+        r = anon.post("/drivers", json={**DRIVER, "license_number": f"SF-{i}"}, headers={**GOOD, **h})
+        assert r.status_code == 200, (h, r.text)
+
+
+@pytest.mark.parametrize(
+    "origin,host,blocked",
+    [
+        ("http://evil.example", "testserver", True),
+        ("http://testserver", "testserver", False),
+        ("http://testserver:8014", "testserver:8014", False),
+        ("http://testserver:8014", "testserver", True),
+        ("http://TESTSERVER:8014", "testserver:8014", False),
+        ("http://testserver:8014", "TestServer:8014", False),
+        ("http://[::1]:8000", "[::1]:8000", False),
+        ("http://[::1]:8000", "[::1]:9000", True),
+        ("null", "testserver", True),
+        ("", "testserver", True),
+    ],
+)
+def test_without_sec_fetch_site_origin_must_equal_host(origin, host, blocked):
+    from app.auth import BasicAuthMiddleware
+
+    scope = {"method": "POST", "headers": [(b"origin", origin.encode()), (b"host", host.encode())]}
+    assert BasicAuthMiddleware._is_cross_site(scope) is blocked
+
+
+def test_neither_header_passes_and_safe_methods_are_never_blocked():
+    from app.auth import BasicAuthMiddleware
+
+    assert BasicAuthMiddleware._is_cross_site({"method": "POST", "headers": [(b"host", b"testserver")]}) is False
+    assert BasicAuthMiddleware._is_cross_site({"method": "GET", "headers": [(b"origin", b"http://evil.example")]}) is False
 
 
 def test_cross_site_multipart_import_and_delete_and_put_are_403(anon):

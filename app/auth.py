@@ -82,8 +82,10 @@ class BasicAuthMiddleware:
         if scope["method"] in SAFE_METHODS:
             return False
         fetch_site = _header(scope, b"sec-fetch-site")
-        if fetch_site is not None and fetch_site.strip().lower() not in ("same-origin", "none"):
-            return True
+        if fetch_site is not None:
+            # a browser sets it and a page cannot forge it; decided by it alone (a proxy may change Host)
+            return fetch_site.strip().lower() not in ("same-origin", "none")
+        # no Sec-Fetch headers (e.g. Chrome on a plain-HTTP LAN address): Origin, when sent, must equal Host
         origin = _header(scope, b"origin")
         if origin is not None:
             host = _header(scope, b"host") or ""
