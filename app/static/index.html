@@ -2344,6 +2344,141 @@
         return m ? m[1] : "";
       }
 
+      /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
+      // ===== Calendar for date fields (0.9.0): the pure logic. All dates here are local Y-M-D, never through UTC. =====
+      const U431_TEXT = {
+        months: ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"],
+        weekdays: ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"],
+        weekdayNames: ["pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota", "nedeľa"],
+        prev: "Predchádzajúci mesiac",
+        next: "Nasledujúci mesiac",
+        grid: "Dátumy",
+        today: ", dnes",
+        popup: "Kalendár",
+        open: "Otvoriť kalendár",
+        hint: "Zadaj dátum ako 3.12.2026",
+        range: "Dátum je mimo povoleného rozsahu",
+        placeholder: "napr. 3.12.2026",
+      };
+
+      // A real calendar date? (round trip through Date, so 31.2. and 29.2.2026 are refused)
+      function u431Valid(y, m, d) {
+        if (![y, m, d].every(Number.isInteger) || y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1) return false;
+        const t = new Date(2000, 0, 1);
+        t.setFullYear(y, m - 1, d);
+        return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+      }
+
+      function u431Iso(y, m, d) {
+        return String(y).padStart(4, "0") + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+
+      // ISO "YYYY-MM-DD" -> { y, m, d } or null
+      function u431Parts(iso) {
+        const m = typeof iso === "string" ? iso.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+        if (!m) return null;
+        const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+        return u431Valid(y, mo, d) ? { y, m: mo, d } : null;
+      }
+
+      // What the user typed -> ISO or null. Day first, never month first. A two-digit year is 20YY.
+      // Separators: dot, slash, dash, space (a doubled one counts as one). Only digits: ddmmyy, ddmmyyyy, and
+      // seven digits as d mm yyyy (the day has one digit) - only when that is no real date, as dd m yyyy.
+      // "2026-12-03" (year first) is read as ISO.
+      function u431ParseTyped(text) {
+        const raw = String(text == null ? "" : text).trim();
+        if (!raw) return null;
+        let y, m, d;
+        if (/^\d+$/.test(raw)) {
+          const n = raw.length;
+          if (n === 8) { d = +raw.slice(0, 2); m = +raw.slice(2, 4); y = +raw.slice(4); }
+          else if (n === 6) { d = +raw.slice(0, 2); m = +raw.slice(2, 4); y = 2000 + +raw.slice(4); }
+          else if (n === 7) {
+            if (u431Valid(+raw.slice(3), +raw.slice(1, 3), +raw[0])) { d = +raw[0]; m = +raw.slice(1, 3); y = +raw.slice(3); }
+            else { d = +raw.slice(0, 2); m = +raw[2]; y = +raw.slice(3); }
+          } else return null;
+        } else {
+          const parts = raw.replace(/[.\/\s-]+$/, "").split(/[.\/\s-]+/);
+          if (parts.length !== 3 || !parts.every(p => /^\d+$/.test(p))) return null;
+          if (parts[0].length === 4) { y = +parts[0]; m = +parts[1]; d = +parts[2]; if (parts[1].length > 2 || parts[2].length > 2) return null; }
+          else {
+            if (parts[0].length > 2 || parts[1].length > 2) return null;
+            d = +parts[0]; m = +parts[1];
+            if (parts[2].length === 2) y = 2000 + +parts[2];
+            else if (parts[2].length === 4) y = +parts[2];
+            else return null;
+          }
+        }
+        return u431Valid(y, m, d) ? u431Iso(y, m, d) : null;
+      }
+
+      // Text of a field: the page's own style (same as the tables).
+      function u431Format(iso) {
+        return iso ? formatDateSk(iso) : "";
+      }
+
+      // Weekday, Monday = 0 ... Sunday = 6
+      function u431Weekday(iso) {
+        const p = u431Parts(iso);
+        return (new Date(p.y, p.m - 1, p.d).getDay() + 6) % 7;
+      }
+
+      // Month grid: Monday first, always 42 cells (6 rows), 0 = empty cell.
+      function u431Grid(y, m) {
+        const lead = u431Weekday(u431Iso(y, m, 1));
+        const days = new Date(y, m, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < 42; i++) { const day = i - lead + 1; cells.push(day >= 1 && day <= days ? day : 0); }
+        return { lead, days, cells };
+      }
+
+      function u431MonthShift(y, m, n) {
+        const t = y * 12 + (m - 1) + n;
+        return { y: Math.floor(t / 12), m: (t % 12 + 12) % 12 + 1 };
+      }
+
+      function u431InRange(iso, min, max) {
+        if (u431Parts(min) && iso < min) return false;
+        if (u431Parts(max) && iso > max) return false;
+        return true;
+      }
+
+      function u431Clamp(iso, min, max) {
+        if (u431Parts(min) && iso < min) return min;
+        if (u431Parts(max) && iso > max) return max;
+        return iso;
+      }
+
+      // Keyboard move of the focused day. Arrows: day / week. PageUp/PageDown: month, with Shift: year (the day is
+      // kept, at the end of a shorter month it is cut to the last day). Home/End: Monday/Sunday of that week. Else null.
+      function u431Move(iso, key, shift) {
+        const p = u431Parts(iso);
+        if (!p) return null;
+        const byDays = n => { const t = new Date(p.y, p.m - 1, p.d + n); return u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+        if (key === "ArrowRight") return byDays(1);
+        if (key === "ArrowLeft") return byDays(-1);
+        if (key === "ArrowDown") return byDays(7);
+        if (key === "ArrowUp") return byDays(-7);
+        if (key === "Home") return byDays(-u431Weekday(iso));
+        if (key === "End") return byDays(6 - u431Weekday(iso));
+        if (key === "PageDown" || key === "PageUp") {
+          const n = (key === "PageDown" ? 1 : -1) * (shift ? 12 : 1);
+          const t = u431MonthShift(p.y, p.m, n);
+          return u431Iso(t.y, t.m, Math.min(p.d, new Date(t.y, t.m, 0).getDate()));
+        }
+        return null;
+      }
+
+      function u431Head(y, m) {
+        return U431_TEXT.months[m - 1] + " " + y;
+      }
+
+      // "streda, 3. december 2026" (+ ", dnes" for today)
+      function u431DayLabel(iso, todayIso) {
+        const p = u431Parts(iso);
+        return U431_TEXT.weekdayNames[u431Weekday(iso)] + ", " + p.d + ". " + U431_TEXT.months[p.m - 1] + " " + p.y + (iso === todayIso ? U431_TEXT.today : "");
+      }
+
       // `field` (id of the input) goes with the error, so the form can mark that input.
       function parseIntegerField(input, fieldLabel, options = null) {
         const { required = true, field = null } = options || {};
