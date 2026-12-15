@@ -450,3 +450,14 @@ def test_every_interpolation_of_the_footer_line_is_escaped_no_exception():
     line = next(l for l in code.splitlines() if "footer_brand.innerHTML" in l)
     exprs = re.findall(r"\$\{([^}]*)\}", line)
     assert exprs and all(e.startswith("esc(") for e in exprs), exprs
+
+
+# ---------------------------------------------------------------- found in the browser run: the status bar covered the user menu
+
+def test_header_stacks_above_the_sticky_status_bar_so_the_user_menu_stays_clickable():
+    def z(selector):
+        rule = re.search(rf"(?m)^\s*{re.escape(selector)}\s*\{{([^}}]*)\}}", STYLE).group(1)
+        return int(re.search(r"z-index:\s*(\d+)", rule).group(1)), "position" in rule
+    top_stack, _ = z(".top-stack")
+    nav, positioned = z(".topnav")
+    assert positioned and nav > top_stack, (nav, top_stack)
