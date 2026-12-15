@@ -58,6 +58,7 @@ Pri štarte si aplikácia sama vytvorí tabuľky (aj `users` a `sessions`) a dop
 - Aplikácia musí bežať ako JEDEN proces uvicornu (Dockerfile to tak robí, bez `--workers`): počítadlo zlých pokusov, čakanie pri mene a fronta hashovania sú v pamäti procesu.
 - Heslo v `POSTGRES_PASSWORD` zmeň z hodnoty v `.env.example`.
 - Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor. Logo smie mať najviac 2 MB; väčšie server odmietne s textom `Logo je príliš veľké (najviac 2 MB).` Nové logo zmaže staršie súbory loga s inou príponou.
+- Aplikácia sama neobmedzuje veľkosť nahrávaných dát (logo, import zálohy, import CSV): limit loga 2 MB sa kontroluje až po prijatí nahraného súboru. Ak aplikáciu vystavíš mimo dôveryhodnej siete, nastav limit veľkosti požiadavky na reverznom proxy, napríklad `client_max_body_size 20m;` v nginxe. Aj najväčšia záloha bežnej inštalácie sa do toho vojde.
 - Databáza je v adresári `POSTGRES_DATA_PATH`. Zálohuj ju aj JSON zálohou z aplikácie.
 
 ## 4. Image a značky na GHCR
