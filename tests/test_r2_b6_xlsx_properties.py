@@ -1,4 +1,4 @@
-"""0.8.0 round 2, B6: the export files carry no personal names in their file properties."""
+"""0.8.0 round 2, B6: the export files carry only neutral file properties (checked positively, no personal string needed)."""
 import io
 import re
 import zipfile
@@ -7,25 +7,24 @@ import pytest
 
 from helpers import add_manual_trips
 
-FORBIDDEN = ("Markovic", "Mario", "Liscak", "Ladislav", "airo")
-
-
-def _core(response) -> str:
+def _parts(response) -> tuple[str, str]:
     assert response.status_code == 200, response.text
     with zipfile.ZipFile(io.BytesIO(response.content)) as z:
-        return z.read("docProps/core.xml").decode("utf-8")
+        app = z.read("docProps/app.xml").decode("utf-8") if "docProps/app.xml" in z.namelist() else ""
+        return z.read("docProps/core.xml").decode("utf-8"), app
 
 
 @pytest.mark.parametrize("path", ["/month-plans/{pid}/trips.xlsx", "/month-plans/{pid}/full-export.xlsx", "/trips.xlsx"])
 def test_export_core_properties_are_neutral(client, seed, path):
     add_manual_trips(client, seed["plan_id"], 2)
-    core = _core(client.get(path.format(pid=seed["plan_id"])))
+    core, app = _parts(client.get(path.format(pid=seed["plan_id"])))
     assert re.search(r"<dc:creator>Kniha jázd</dc:creator>", core), core
     assert re.search(r"<cp:lastModifiedBy>Kniha jázd</cp:lastModifiedBy>", core), core
-    for word in FORBIDDEN:
-        assert word not in core, (word, core)
-    for tag in ("dc:title", "dc:subject", "cp:keywords", "dc:description"):
+    for tag in ("dc:title", "dc:subject", "cp:keywords", "dc:description", "cp:category"):
         assert not re.search(rf"<{tag}>[^<]+</{tag}>", core), (tag, core)
+    for tag in ("Company", "Manager"):
+        for text in re.findall(rf"<{tag}>([^<]*)</{tag}>", app):
+            assert text in ("", "Kniha jázd"), (tag, text, app)
 
 
 def test_export_cells_are_unchanged_by_the_property_reset(client, seed):
