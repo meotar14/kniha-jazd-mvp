@@ -32,6 +32,8 @@ from .backup import (
     FULL_RESTORE_OPTIONAL_SECTIONS,
     _build_backup_payload,
     BackupNumberError,
+    check_backup_meta_sections,
+    check_backup_structure,
     find_non_finite_in_export,
     normalize_backup_numbers,
     _full_restore_backup,
@@ -455,6 +457,10 @@ async def import_backup_json(
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Neplatný súbor zálohy: na najvyššej úrovni musí byť objekt JSON")
 
+    try:
+        check_backup_meta_sections(payload)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     meta = payload.get("meta")
     payload_sections = meta.get("sections") if isinstance(meta, dict) else None
     selected_sections = _normalize_backup_sections(sections or payload_sections)
@@ -469,6 +475,11 @@ async def import_backup_json(
                 status_code=400,
                 detail=f"Úplné obnovenie vyžaduje kompletnú zálohu. Chýbajúce sekcie: {', '.join(missing)}. Nič sa nezmenilo.",
             )
+
+    try:  # structure first: a "" or {} section must never read as "no rows" and wipe a table
+        check_backup_structure(payload, selected_sections)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:  # numbers are checked and converted BEFORE anything is written (all or nothing)
         normalize_backup_numbers(payload, selected_sections)

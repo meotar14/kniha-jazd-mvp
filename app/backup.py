@@ -141,6 +141,34 @@ def _reset_postgres_sequences(db: Session) -> None:
         )
 
 
+def check_backup_meta_sections(payload: dict) -> None:
+    """meta.sections, when the file has it, must be a list of strings (else BackupNumberError, a 400 before anything is written)."""
+    meta = payload.get("meta")
+    if not isinstance(meta, dict) or meta.get("sections") is None:
+        return
+    value = meta["sections"]
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise BackupNumberError("Súbor zálohy: meta.sections musí byť zoznam. Nič sa nezmenilo.")
+
+
+def check_backup_structure(payload: dict, sections: list[str]) -> None:
+    """Before anything is written: every selected section that the file has is a list of objects ([] is a legitimately empty
+    table); settings is an object (null and {} keep the stored settings). A missing section is left to the callers."""
+    for section in sections:
+        if section not in payload:
+            continue
+        data = payload[section]
+        if section == "settings":
+            if data is not None and not isinstance(data, dict):
+                raise BackupNumberError("Súbor zálohy: sekcia settings musí byť objekt. Nič sa nezmenilo.")
+            continue
+        if not isinstance(data, list):
+            raise BackupNumberError(f"Súbor zálohy: sekcia {section} musí byť zoznam záznamov. Nič sa nezmenilo.")
+        for index, row in enumerate(data, start=1):
+            if not isinstance(row, dict):
+                raise BackupNumberError(f"Súbor zálohy: v sekcii {section} je riadok {index} bez záznamu. Nič sa nezmenilo.")
+
+
 def _normalize_backup_sections(values: list[str] | None) -> list[str]:
     if not values:
         return list(BACKUP_SECTIONS)
