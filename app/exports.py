@@ -160,6 +160,17 @@ def _load_template_workbook(year: int):
     return workbook
 
 
+def stamp_unfilled_month_headers(workbook, filled_sheets, year: int, company_name: str | None) -> None:
+    """A month without a plan is not filled, so it kept the template header (company, year 2026) under a tab retitled for
+    the exported year. Write the exported year (J4) and the company (J2) into it, as _fill_template_month_sheet does for
+    a filled month; nothing else on the sheet changes."""
+    filled = {id(sheet) for sheet in filled_sheets}
+    for sheet in workbook.worksheets:
+        if id(sheet) not in filled and re.fullmatch(r"\d{2}_\d{4}", sheet.title):
+            sheet["J2"] = company_name or "Spoločnosť"
+            sheet["J4"] = year
+
+
 def _resolve_template_sheet(workbook, month: int, year: int):
     preferred_sheet = f"{month:02d}_{year}"
     fallback_sheet = f"{month:02d}_2026"

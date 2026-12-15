@@ -31,6 +31,7 @@ from .backup import (
 from .exports import (
     MONTH_NAMES_SK,
     _fill_template_month_sheet,
+    stamp_unfilled_month_headers,
     _load_template_workbook,
     _resolve_template_sheet,
     build_export_rows_for_mixed_trips,
@@ -1599,6 +1600,7 @@ def export_trips_xlsx(
 
     settings_row = ensure_settings_row(db)
     workbook = _load_template_workbook(target_month_plan.year)
+    filled_sheets: list = []
     year_plans = (
         db.query(models.MonthPlan)
         .options(joinedload(models.MonthPlan.vehicle), joinedload(models.MonthPlan.driver))
@@ -1620,6 +1622,8 @@ def export_trips_xlsx(
         rows = query.order_by(models.Trip.trip_date.asc(), models.Trip.id.asc()).all()
         sheet = _resolve_template_sheet(workbook, plan.month, plan.year)
         _fill_template_month_sheet(sheet, plan, rows, settings_row.company_name)
+        filled_sheets.append(sheet)
+    stamp_unfilled_month_headers(workbook, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     stream = BytesIO()
     workbook.save(stream)
@@ -1764,6 +1768,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
 
     settings_row = ensure_settings_row(db)
     wb = _load_template_workbook(target_month_plan.year)
+    filled_sheets: list = []
     for plan in year_plans:
         trips = (
             db.query(models.Trip)
@@ -1774,6 +1779,8 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
         )
         sheet = _resolve_template_sheet(wb, plan.month, plan.year)
         _fill_template_month_sheet(sheet, plan, trips, settings_row.company_name)
+        filled_sheets.append(sheet)
+    stamp_unfilled_month_headers(wb, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     refuels = (
         db.query(models.Refuel)

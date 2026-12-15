@@ -164,3 +164,29 @@ def test_template_texts_have_the_corrected_diacritics():
         texts = {c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str)}
         assert "Počiatočný stav km:" in texts and "STAV TACHOMETRA" in texts, ws.title
         assert "Počiatočny stav km:" not in texts and "STAV TACHOMETRU" not in texts, ws.title
+
+
+def _two_plans_2027(client, seed):
+    for month in (1, 2):
+        r = client.post("/month-plans", json={"vehicle_id": seed["vehicle_id"], "driver_id": seed["driver_id"], "year": 2027, "month": month,
+                                              "base_address": "Test Base Street 1, Testville", "start_odometer_km": 1000 * month, "end_odometer_km": 1000 * month + 50})
+        assert r.status_code == 200, r.text
+        if month == 1:
+            first = r.json()["id"]
+    return first
+
+
+@pytest.mark.parametrize("endpoint", ["full-export.xlsx", "trips.xlsx"])
+def test_every_month_sheet_of_a_2027_export_carries_the_exported_year_and_company(client, seed, db, endpoint):
+    """0.7.0 B8: a month without a plan used to keep the template header (company 'airo, s.r.o.', year 2026) under a sheet
+    retitled to 2027. Now it carries the exported year and the settings company, like a filled month."""
+    first = _two_plans_2027(client, seed)
+    wb = load_xlsx(client.get(f"/month-plans/{first}/{endpoint}"))
+    month_sheets = [ws for ws in wb.worksheets if ws.title[:2].isdigit()]
+    assert [ws.title for ws in month_sheets] == [f"{m:02d}_2027" for m in range(1, 13)]
+    for ws in month_sheets:
+        assert ws["J4"].value == 2027, (ws.title, ws["J4"].value)
+        assert ws["J2"].value == "Test Company", (ws.title, ws["J2"].value)
+    # the month cell and the filled months' other header cells are untouched
+    assert [ws["J3"].value for ws in month_sheets][:3] == ["Január", "Február", "Marec"]
+    assert month_sheets[0]["A3"].value == "ŠPZ : TEST-001" and month_sheets[5]["A3"].value == "ŠPZ :"
