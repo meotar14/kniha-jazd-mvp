@@ -252,3 +252,34 @@ def test_header_chip_is_compact_with_the_role_as_a_badge_and_the_menu_stays_abov
     assert re.search(r"\.chip-role \{[^}]*background: var\(--panel\)[^}]*border-radius", css)
     assert re.search(r"\.ctl-vehicle \{ max-width: 270px; min-width: 0; \}", css)
     assert re.search(r"\.topnav \{ position: relative; z-index: 50;", css)   # round 1 fix kept: the user menu is above .top-stack (40)
+
+
+# ---------------------------------------------------------------- V10: the month arrows stop at January 2000 and December 2100
+
+MONTH_STUBS = """
+const guideCtx = { vehicleId: 1, year: 2000, month: 1, planId: null }; let guideUserChanged = false; const said = []; const synced = [];
+const ctx_vehicle = { value: "1" }, ctx_month = { value: "1" }, ctx_year = { value: "2000" };
+function announce(t, e) { said.push([t, Boolean(e)]); }
+function syncGuideContext() { synced.push([guideCtx.year, guideCtx.month]); ctx_year.value = String(guideCtx.year); }
+"""
+MONTH_FUNCS = ["shiftPeriod", "yearInRange", "readContextControls", "shiftContextMonth", "onContextChange"]
+
+
+@needs_node
+def test_month_arrows_do_not_leave_the_year_range_and_a_typed_year_outside_it_is_explained():
+    out = run_node(MONTH_STUBS, MONTH_FUNCS, """
+      shiftContextMonth(-1); const lowEnd = [guideCtx.year, guideCtx.month];
+      guideCtx.year = 2100; guideCtx.month = 12; ctx_year.value = "2100"; ctx_month.value = "12"; shiftContextMonth(1); const highEnd = [guideCtx.year, guideCtx.month];
+      shiftContextMonth(-1); const inside = [guideCtx.year, guideCtx.month];
+      ctx_year.value = "1999"; ctx_month.value = String(guideCtx.month); said.length = 0; onContextChange();
+      const typed = { said: said.slice(), year: guideCtx.year, field: ctx_year.value };
+      ctx_year.value = "2030"; said.length = 0; onContextChange();
+      console.log(JSON.stringify({ lowEnd, highEnd, inside, typed, ok: said, okYear: guideCtx.year }));
+    """)
+    assert out["lowEnd"] == [2000, 1] and out["highEnd"] == [2100, 12] and out["inside"] == [2100, 11]
+    assert out["typed"] == {"said": [["Rok musí byť 2000 až 2100.", True]], "year": 2100, "field": "2100"}
+    assert out["ok"] == [] and out["okYear"] == 2030
+
+
+def test_arrows_are_disabled_at_the_ends():
+    assert re.search(r'ctx_prev\.disabled = guideCtx\.year === 2000 && guideCtx\.month === 1;\s*ctx_next\.disabled = guideCtx\.year === 2100 && guideCtx\.month === 12;', SCRIPT)

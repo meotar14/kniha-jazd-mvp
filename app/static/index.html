@@ -1921,8 +1921,12 @@
         guideUserChanged = true;
         readContextControls();
         guideCtx.planId = null;
-        syncGuideContext();
+        const typed = ctx_year.value;
+        syncGuideContext();   // puts the last valid year back into the field
+        if (typed !== "" && !yearInRange(Number(typed))) announce("Rok musí byť 2000 až 2100.", true);
       }
+
+      function yearInRange(year) { return Number.isInteger(year) && year >= 2000 && year <= 2100; }
 
       function onContextPlanChange() {
         guideUserChanged = true;
@@ -1935,6 +1939,7 @@
         readContextControls();
         if (guideCtx.year === null || guideCtx.month === null) return;
         const next = shiftPeriod(guideCtx.year, guideCtx.month, delta);
+        if (!yearInRange(next.year)) return;   // January 2000 back and December 2100 forward are the ends (the arrows are disabled there)
         guideCtx.year = next.year;
         guideCtx.month = next.month;
         guideCtx.planId = null;
@@ -2001,6 +2006,8 @@
           ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
           ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
           ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
+          ctx_prev.disabled = guideCtx.year === 2000 && guideCtx.month === 1;
+          ctx_next.disabled = guideCtx.year === 2100 && guideCtx.month === 12;
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
