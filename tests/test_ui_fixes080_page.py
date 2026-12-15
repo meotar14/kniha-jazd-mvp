@@ -596,3 +596,19 @@ def test_the_empty_context_box_does_not_claim_there_is_no_car_when_the_load_fail
     """)
     assert "Zatiaľ nie je zadané žiadne auto" in out["normal"]
     assert "Zatiaľ nie je zadané žiadne auto" not in out["failed"] and "nepodarilo načítať" in out["failed"], out
+
+
+# ---------------------------------------------------------------- Y8: layout rules (measured in headless Chromium by hand, see the report)
+
+def _css():
+    return re.search(r"<style>(.*?)</style>", HTML, re.S).group(1)
+
+
+def test_layout_rules_for_the_narrow_widths():
+    css = _css()
+    assert re.search(r"\.stepper\s*\{[^}]*flex-wrap:\s*wrap", css)
+    assert re.search(r"@media \(max-width: 1180px\) \{\s*\.rec \{ grid-template-columns: 28px minmax\(0, 1fr\) auto;", css)   # same breakpoint as .month-layout
+    assert re.search(r"@media \(max-width: 1180px\) \{ \.month-layout \{ grid-template-columns: minmax\(0, 1fr\); \} \}", css)
+    assert re.search(r"th\.txt, td\.txt \{[^}]*overflow-wrap:\s*break-word", css) and "overflow-wrap: anywhere; }" not in re.search(r"th\.txt, td\.txt \{[^}]*\}", css).group(0)
+    assert re.search(r"\.fuel-est \{[^}]*flex-wrap:\s*nowrap", css)
+    assert re.search(r"@media \(max-width: 700px\) \{[^@]*\.actions-col \{ position: static; box-shadow: none; \}", css)

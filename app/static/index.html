@@ -176,7 +176,7 @@
       .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; margin-top: 12px; }
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
-      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
+      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: break-word; }   /* a word breaks only when it is wider than the cell */
       .card-wide { grid-column: 1 / -1; }
       /* Nastavenia: three normal cards in two columns would leave an empty cell beside the third one (2 columns from 760 px, 3 from 1116 px). */
       @media (min-width: 760px) and (max-width: 1115px) { .card-holidays { grid-column: 1 / -1; } }
@@ -186,7 +186,7 @@
       h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
       .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
       .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
-      td.txt:has(.fuel-est) { min-width: 180px; max-width: 190px; }
+      td.txt:has(.fuel-est) { min-width: 230px; max-width: 250px; }
       .table-wrap:has(> table:empty) { display: none; }
       table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
@@ -259,7 +259,7 @@
       .rec .what { min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
       .rec .what small { display: block; color: var(--muted); font-size: var(--fs-small); }
       .rec .chips { display: contents; }
-      .fuel-est { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+      .fuel-est { display: inline-flex; flex-wrap: nowrap; align-items: baseline; gap: 2px 8px; }
       .fuel-est .fuel-label { font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
       .fuel-est .fuel-amount { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
       .fuel-est.fuel-none { font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -305,14 +305,19 @@
         .btn-small { min-height: 44px; padding: 10px 14px; }
         .modal-head button { min-height: 44px; padding: 10px 14px; }
       }
-      @media (max-width: 700px) {
-        .row { grid-template-columns: minmax(0, 1fr); }
+      /* the month list is stacked wherever the month layout is one column (see .month-layout), not only on a phone */
+      @media (max-width: 1180px) {
         .rec { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "icon chips chips"; row-gap: 6px; padding: 12px 8px; }
         .rec > svg { grid-area: icon; }
         .rec .date { grid-area: date; font-size: 15px; color: var(--muted); }
         .rec .what { grid-area: what; font-size: 17px; }
         .rec .chips { grid-area: chips; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .rec .num { grid-area: num; }
+      }
+      @media (max-width: 700px) {
+        .row { grid-template-columns: minmax(0, 1fr); }
+        /* the pinned "Akcie" column would cover half of a phone-wide table: it scrolls with the rest */
+        .actions-col { position: static; box-shadow: none; }
         .topnav-inner { padding: 10px 16px; gap: 10px 12px; }
         .wrap { padding: 16px 16px 12px; }
         .brand { flex: 1 1 100%; }
@@ -332,7 +337,7 @@
         .list-strip { font-size: 17px; }
         .group-row { font-size: 18px; }
       }
-      .stepper { display: flex; align-items: center; gap: 0; margin: 0 0 24px; }
+      .stepper { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 0; margin: 0 0 24px; }
       .stepper button { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 12px; padding: 6px 4px; font-size: 20px; font-weight: 400; flex: 0 0 auto; }
       .stepper button + button::before { content: ""; display: block; width: clamp(16px, 8vw, 150px); height: 1px; background: var(--btn-line); margin-right: 14px; }
       .stepper button:not(:first-child) { flex: 1 1 auto; justify-content: center; }
