@@ -280,17 +280,18 @@ class BasicAuthMiddleware:
 
 AuthMiddleware = BasicAuthMiddleware
 
-NO_STORE_PREFIXES = ("/auth/", "/users", "/settings", "/backup/export")
-NO_STORE_SUFFIXES = (".csv", ".xlsx")
+NO_STORE_EXEMPT_PATHS = ("/", "/ui", "/ui/", "/health", "/meta")
+NO_STORE_EXEMPT_PREFIXES = ("/assets/",)
 
 
 def _wants_no_store(path: str) -> bool:
-    """Personal data and sessions: the account and user routes, the settings, the backup and the CSV/xlsx exports."""
-    return path.startswith(NO_STORE_PREFIXES) or path.endswith(NO_STORE_SUFFIXES)
+    """Every answer carries personal data or a session except the static shell, the assets, /health, /meta and the
+    redirect at "/": those are exempt (the page and the assets keep their own revalidation rules)."""
+    return path not in NO_STORE_EXEMPT_PATHS and not path.startswith(NO_STORE_EXEMPT_PREFIXES)
 
 
 class NoStoreMiddleware:
-    """Adds `Cache-Control: no-store` to the answers (also errors) of the routes above, so neither a shared cache nor
+    """Adds `Cache-Control: no-store` to the answers (also 401/403/404/422) of every route except the exempt ones above, so neither a shared cache nor
     the browser's back-forward cache keeps them. A route that already set its own Cache-Control keeps it."""
 
     def __init__(self, app) -> None:
