@@ -2853,6 +2853,7 @@
           text.disabled = btn.disabled = el.disabled;
           if (el.required) text.setAttribute("aria-required", "true"); else text.removeAttribute("aria-required");
           text.classList.toggle("field-invalid", el.classList.contains("field-invalid") || f.bad);
+          ["scan-ok", "scan-check", "scan-missing"].forEach(c => text.classList.toggle(c, el.classList.contains(c)));   // the marks of a scanned receipt show on the visible field
           if (el.getAttribute("aria-invalid") === "true" || f.bad) text.setAttribute("aria-invalid", "true"); else text.removeAttribute("aria-invalid");
           const ids = [el.getAttribute("aria-describedby"), f.bad ? hint.id : ""].filter(Boolean).join(" ");
           if (ids) text.setAttribute("aria-describedby", ids); else text.removeAttribute("aria-describedby");
@@ -2885,7 +2886,7 @@
         el.focus = options => text.focus(options);
         el.showPicker = () => u431Open(f, true);
         el.addEventListener("focus", () => text.focus());       // a click on the label
-        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false); });
+        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false); if (typeof onFieldEdited === "function") onFieldEdited({ target: el }); });   // the first key removes the page's mark of this field (the real input gets no event before the entry is committed)
         text.addEventListener("change", event => { event.stopPropagation(); f.commit(); });
         text.addEventListener("keydown", event => {
           if (event.key === "Enter") f.commit();
@@ -4802,6 +4803,7 @@
         const img = scanEl("img", { src: scan.fileUrl, alt: "Odfotený bloček" });
         const thumb = scanEl("button", { type: "button", class: "scan-thumb", "aria-pressed": "false", "aria-label": "Zväčšiť bloček" }, img);
         thumb.addEventListener("click", () => {
+          if (typeof u431Close === "function") u431Close(false);   // an open calendar closes when the receipt is zoomed
           const on = thumb.classList.toggle("zoomed");
           thumb.setAttribute("aria-pressed", on ? "true" : "false");
           thumb.setAttribute("aria-label", on ? "Zmenšiť bloček" : "Zväčšiť bloček");
