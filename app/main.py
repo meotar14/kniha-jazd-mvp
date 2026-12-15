@@ -269,6 +269,13 @@ def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": holiday_id}
 
 
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+STATIC_ROOT = Path(__file__).parent / "static"
+UPLOADS_DIR = STATIC_ROOT / "uploads"
+BRANDING_DIR = STATIC_ROOT / "branding"
+_SVG_ASSET_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+
+
 @app.post("/settings/logo", dependencies=[Depends(require_admin)])
 def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
@@ -276,11 +283,13 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     if suffix not in allowed:
         raise HTTPException(status_code=400, detail="Nepodporovaný formát loga. Povolené sú PNG, JPG, JPEG, WEBP a SVG.")
 
-    content = file.file.read()
+    content = file.file.read(LOGO_MAX_BYTES + 1)  # never more than the limit (plus one byte to see that it is over)
+    if len(content) > LOGO_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Logo je príliš veľké (najviac 2 MB).")
     if not content:
         raise HTTPException(status_code=400, detail="Súbor s logom je prázdny")
 
-    uploads_dir = Path(__file__).parent / "static" / "uploads"
+    uploads_dir = UPLOADS_DIR
     uploads_dir.mkdir(parents=True, exist_ok=True)
     logo_path = uploads_dir / f"company_logo{suffix}"
     logo_path.write_bytes(content)
@@ -289,14 +298,17 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     row.company_logo_url = f"/assets/company_logo{suffix}"
     db.commit()
     db.refresh(row)
+    # the new logo is stored and saved: the older company_logo.* with another extension is no longer needed
+    for old in uploads_dir.glob("company_logo.*"):
+        if old.name != logo_path.name and old.is_file():
+            old.unlink(missing_ok=True)
     return serialize_settings(row)
 
 
 @app.get("/assets/{filename}", include_in_schema=False)
 def assets(filename: str) -> FileResponse:
     safe_name = Path(filename).name
-    static_root = Path(__file__).parent / "static"
-    for directory in (static_root / "uploads", static_root / "branding"):
+    for directory in (UPLOADS_DIR, BRANDING_DIR):
         asset_path = directory / safe_name
         # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out: 404, never 500)
         if safe_name in ("", ".", "..") or not asset_path.is_file():
@@ -305,7 +317,12 @@ def assets(filename: str) -> FileResponse:
             asset_path.resolve().relative_to(directory.resolve())
         except ValueError:
             continue
-        return FileResponse(asset_path)
+        # nosniff for everything; an SVG opened directly in the browser may carry a script, "sandbox" gives it no origin
+        # (no session, no cookies); inside an <img> a script never runs anyway
+        headers = {"X-Content-Type-Options": "nosniff"}
+        if asset_path.suffix.lower() == ".svg":
+            headers["Content-Security-Policy"] = _SVG_ASSET_CSP
+        return FileResponse(asset_path, headers=headers)
     raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
 
