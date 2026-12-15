@@ -2134,7 +2134,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
+      const auth = { returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
 
       // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
       // Returns the Slovak sentence that says so, or "" when the address is fine.
@@ -3958,6 +3958,8 @@
         const o = opts || {};
         auth.prompting = true;
         stopLoginWait();
+        // remember who had the focus before the card (once: a second show for another mode must not replace it); hideLoginCard gives it back
+        if (!auth.returnFocus && document.activeElement && document.activeElement !== document.body) auth.returnFocus = document.activeElement;
         const mode = o.mode || (o.mustChange ? "change" : "login");
         setLoginMode(mode);
         login_lead.textContent = o.expired ? "Platnosť prihlásenia vypršala." : o.mustChange ? "Správca ti nastavil dočasné heslo. Zvoľ si vlastné, aby si mohol pokračovať." : "";
@@ -3983,6 +3985,9 @@
         change_current.value = "";
         change_new.value = "";
         change_repeat.value = "";
+        const back = auth.returnFocus;
+        auth.returnFocus = null;
+        if (back && back.isConnected !== false && typeof back.focus === "function") back.focus();
       }
 
       function setAppInert(on) {
