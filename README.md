@@ -18,7 +18,7 @@ Adresár v `POSTGRES_DATA_PATH` musí existovať. Compose si stiahne hotový ima
 
 Po spustení:
 
-- webové rozhranie: `http://localhost:8014/ui`
+- webové rozhranie: `http://localhost:8014/ui` (prehliadač sa opýta na meno a heslo z `APP_USERNAME` a `APP_PASSWORD`)
 - dokumentácia API (Swagger): `http://localhost:8014/docs`
 - kontrola stavu: `http://localhost:8014/health`
 
@@ -36,8 +36,8 @@ Súbor `.env.example` má tieto kľúče:
 | `POSTGRES_HOST` | server databázy, pri tomto Compose súbore `db` | aplikácia |
 | `POSTGRES_PORT` | port databázy, `5432` | aplikácia |
 | `POSTGRES_DATA_PATH` | adresár na hostiteľovi, kde PostgreSQL drží dáta | len `docker-compose.yml` |
-| `APP_USERNAME` | prihlasovacie meno, bez dvojbodky; bez neho sa aplikácia nespustí | aplikácia |
-| `APP_PASSWORD` | prihlasovacie heslo, aspoň 10 znakov; bez neho sa aplikácia nespustí | aplikácia |
+| `APP_USERNAME` | prihlasovacie meno, bez dvojbodky; povinné, bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
+| `APP_PASSWORD` | prihlasovacie heslo, aspoň 10 znakov; povinné, bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
 | `APP_PORT` | port na hostiteľovi, na ktorom je aplikácia (vnútri kontajnera 8000) | len `docker-compose.yml` |
 
 Aplikácia číta kľúče `POSTGRES_*`, `APP_USERNAME` a `APP_PASSWORD` (`app/config.py`). Ak chýbajú kľúče `POSTGRES_*`, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
@@ -63,11 +63,11 @@ Image je `ghcr.io/meotar14/kniha-jazd-mvp`. Pri publikovaní sa nahrá so značk
 - Rátá report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
 - Ukazuje pri ručných jazdách informatívny odhad paliva. Nie je to účtovný údaj, neukladá sa a nie je v exportoch.
 - Exportuje jazdy do CSV a Excelu (šablóna knihy jázd, hárky `MM_<rok>`), plán s hárkom `Tankovania`, report do CSV.
-- Importuje zákazníkov z CSV.
+- Importuje zákazníkov z CSV (najviac 2 MB a 1000 dátových riadkov, kódovanie UTF-8).
 - Zálohuje a obnovuje údaje po sekciách do JSON.
 - Má štátne sviatky Slovenska a vlastné dni voľna.
 
-Čo aplikácia nerobí: nemá používateľské účty ani prihlásenie, nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy" v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
+Čo aplikácia nerobí: nemá používateľské účty (je jedno spoločné prihlásenie, pozri časť Prihlásenie), nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy" v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
 
 ## 6. Online odhad vzdialenosti
 
