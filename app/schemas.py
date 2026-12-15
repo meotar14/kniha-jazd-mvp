@@ -29,6 +29,11 @@ class VehicleCreate(BaseModel):
     default_driver_id: int | None = None
     use_custom_customer_catalog: bool = False
 
+    @field_validator("plate_number", mode="before")
+    @classmethod
+    def trim_plate(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
 
 class VehicleUpdate(VehicleCreate):
     pass
@@ -37,6 +42,11 @@ class VehicleUpdate(VehicleCreate):
 class DriverCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=128)
     license_number: str = Field(min_length=2, max_length=64)
+
+    @field_validator("license_number", mode="before")
+    @classmethod
+    def trim_licence(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
 
 
 class DriverUpdate(DriverCreate):

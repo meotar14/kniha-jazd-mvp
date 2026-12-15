@@ -654,18 +654,26 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
+def _same_identifier(a: str | None, b: str | None) -> bool:
+    """Plates and licence numbers are the same when they differ only in case or surrounding spaces."""
+    return (a or "").strip().casefold() == (b or "").strip().casefold()
+
+
 def _plate_taken(db: Session, plate_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number)
-    if exclude_id is not None:
-        query = query.filter(models.Vehicle.id != exclude_id)
-    return query.first() is not None
+    # compared in Python (the fleet is small): SQL lower() is ASCII-only on SQLite and locale-bound on PostgreSQL
+    return any(
+        _same_identifier(plate, plate_number)
+        for vehicle_id, plate in db.query(models.Vehicle.id, models.Vehicle.plate_number).all()
+        if vehicle_id != exclude_id
+    )
 
 
 def _licence_taken(db: Session, license_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Driver.id).filter(models.Driver.license_number == license_number)
-    if exclude_id is not None:
-        query = query.filter(models.Driver.id != exclude_id)
-    return query.first() is not None
+    return any(
+        _same_identifier(licence, license_number)
+        for driver_id, licence in db.query(models.Driver.id, models.Driver.license_number).all()
+        if driver_id != exclude_id
+    )
 
 
 def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
