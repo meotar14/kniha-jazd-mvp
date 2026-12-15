@@ -157,3 +157,9 @@ def test_compose_does_not_abort_when_only_files_are_set():
     assert "APP_PASSWORD:?" not in text and "APP_USERNAME:?" not in text
     for name in ("APP_USERNAME_FILE", "APP_PASSWORD_FILE", "APP_PUBLIC_ORIGIN", "APP_HASH_CONCURRENCY"):
         assert name in text and name in (ROOT / ".env.example").read_text(encoding="utf-8")
+
+
+def test_audit_logger_has_its_own_handler_and_info_level():
+    # the server configures only its own loggers; without this the INFO audit lines would never reach the container log
+    lg = logging.getLogger("kniha_jazd")
+    assert lg.handlers and lg.getEffectiveLevel() <= logging.INFO

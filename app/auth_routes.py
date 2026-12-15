@@ -11,6 +11,7 @@ import json
 import logging
 import math
 import secrets
+import threading
 import unicodedata
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -48,24 +49,31 @@ class NameThrottle:
 
     def __init__(self) -> None:
         self._entries: OrderedDict[str, list[float]] = OrderedDict()  # key -> [failures, last_failure, locked_until]
+        self._lock = threading.Lock()  # the event loop and the worker threads (admin unlock/delete) both touch it
 
     def __len__(self) -> int:
         return len(self._entries)
 
     def clear(self, key: str | None = None) -> None:
-        if key is None:
-            self._entries.clear()
-        else:
-            self._entries.pop(key, None)
+        with self._lock:
+            if key is None:
+                self._entries.clear()
+            else:
+                self._entries.pop(key, None)
 
     def remaining(self, key: str) -> int:
-        entry = self._entries.get(key)
-        if entry is None:
-            return 0
-        left = entry[2] - monotonic()
-        return math.ceil(left) if left > 0 else 0
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return 0
+            left = entry[2] - monotonic()
+            return math.ceil(left) if left > 0 else 0
 
     def failed(self, key: str) -> None:
+        with self._lock:
+            self._failed_locked(key)
+
+    def _failed_locked(self, key: str) -> None:
         moment = monotonic()
         entry = self._entries.get(key)
         if entry is None or (entry[2] <= moment and moment - entry[1] > FAILURE_MEMORY_SECONDS) or (0 < entry[2] <= moment):

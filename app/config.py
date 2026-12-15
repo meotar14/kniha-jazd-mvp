@@ -115,6 +115,21 @@ settings = Settings()
 _log = logging.getLogger("kniha_jazd.auth")
 
 
+def configure_logging() -> None:
+    """The auth/audit lines (INFO, no secrets) must reach the container log: the server configures only its own
+    loggers, so the application's `kniha_jazd` logger gets its own stderr handler once."""
+    root = logging.getLogger("kniha_jazd")
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        root.addHandler(handler)
+    if root.level == logging.NOTSET:
+        root.setLevel(logging.INFO)
+
+
+configure_logging()
+
+
 def log_startup_warnings(current: Settings | None = None) -> None:
     """A WARNING (never the value) for an emergency password of 10-14 characters: still accepted so existing
     deployments keep starting, but shorter than the 15 required for web users."""
