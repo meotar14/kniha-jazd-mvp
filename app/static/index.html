@@ -3731,7 +3731,9 @@
 
       async function deletePlan(id) {
         if (!confirm("Zmazať tento plán? Zmažú sa aj všetky jeho jazdy a tankovania. Vrátiť sa to nedá.")) return;
-        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        // the line is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
+        const message = "Plán bol zmazaný (aj s jazdami a tankovaniami).";
+        try { await callApi(`/month-plans/${id}`, "DELETE"); show(message); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {

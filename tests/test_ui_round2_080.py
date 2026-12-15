@@ -398,3 +398,20 @@ def test_chip_is_capped_and_keeps_the_full_name_for_the_mouse_and_screen_readers
     assert re.search(r"\.user-menu summary \{[^}]*max-width: 150px;", css)
     assert re.search(r"\.chip-name \{[^}]*max-width: 84px; overflow: hidden; text-overflow: ellipsis", css)
     assert 'user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`)' in SCRIPT
+
+
+# ---------------------------------------------------------------- round 3 G9: single plan delete says it plainly, also after the reload
+
+@needs_node
+def test_single_plan_delete_status_names_trips_and_refuels_and_survives_the_reload():
+    out = run_node("""
+let line = ""; const calls = [];
+function confirm() { return true; } function show(t) { line = typeof t === "string" ? t : "Záznam #4 bol zmazaný."; } function showError(e) { line = "CHYBA"; }
+function clearStatus() { line = ""; }
+async function callApi(path, method) { calls.push(method + " " + path); return { message: "Záznam #4 bol zmazaný." }; }
+async function loadMonthPlans() { clearStatus(); } async function loadTripsFiltered() { clearStatus(); } function clearRefuelsView() {}
+""", ["deletePlan"], """
+      await deletePlan(4);
+      console.log(JSON.stringify({ line, calls }));
+    """)
+    assert out == {"line": "Plán bol zmazaný (aj s jazdami a tankovaniami).", "calls": ["DELETE /month-plans/4"]}, out
