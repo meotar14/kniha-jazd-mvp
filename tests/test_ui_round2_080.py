@@ -415,3 +415,19 @@ async function loadMonthPlans() { clearStatus(); } async function loadTripsFilte
       console.log(JSON.stringify({ line, calls }));
     """)
     assert out == {"line": "Plán bol zmazaný (aj s jazdami a tankovaniami).", "calls": ["DELETE /month-plans/4"]}, out
+
+
+# ---------------------------------------------------------------- round 3 G10: naive server datetimes are UTC
+
+@needs_node
+def test_last_login_time_is_shown_in_local_time_from_a_naive_utc_string():
+    import os, subprocess, shutil, json as _json
+    from ui_helpers import extract_function
+    code = extract_function(SCRIPT, "parseServerTime") + "\n" + extract_function(SCRIPT, "formatLoginTime") + """
+console.log(JSON.stringify({ winter: formatLoginTime("2026-12-15T18:24:58"), summer: formatLoginTime("2026-07-01T10:00:00.123456"), withZ: formatLoginTime("2026-12-15T18:24:58Z"),
+  offset: formatLoginTime("2026-12-15T18:24:58+02:00"), never: formatLoginTime(null), junk: formatLoginTime("xyz"), space: formatLoginTime("2026-12-15 18:24:58") }));
+"""
+    res = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True, env={**os.environ, "TZ": "Europe/Bratislava"})
+    assert res.returncode == 0, res.stderr
+    out = _json.loads(res.stdout)
+    assert out == {"winter": "15.12.2026 19:24", "summer": "01.07.2026 12:00", "withZ": "15.12.2026 19:24", "offset": "15.12.2026 17:24", "never": "nikdy", "junk": "xyz", "space": "15.12.2026 19:24"}, out

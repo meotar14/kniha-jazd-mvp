@@ -4371,9 +4371,17 @@
         return result;
       }
 
+      // The server sends its datetimes as naive UTC ("2026-12-15T18:24:58", no Z, no offset); new Date() would read such a string as LOCAL time.
+      // A string with a time but without an offset is UTC; a pure date (YYYY-MM-DD) and a string with an offset are left alone.
+      function parseServerTime(value) {
+        const text = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return new Date(text.replace(" ", "T") + "Z");
+        return new Date(text);
+      }
+
       function formatLoginTime(value) {
         if (!value) return "nikdy";
-        const date = new Date(value);
+        const date = parseServerTime(value);
         if (Number.isNaN(date.getTime())) return String(value);
         return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
       }
