@@ -424,10 +424,10 @@
       .confirm-card h2 { margin: 0 0 8px; }
 
       /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
-      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 200px; }
+      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 150px; }   /* any name: the chip never grows past this, so the header keeps one row at 1440 */
       .chip-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
-      .chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-      .chip-name { font-size: 14px; font-weight: 800; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip-text { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; line-height: 1.15; }
+      .chip-name { font-size: 14px; font-weight: 800; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .chip-role { align-self: flex-start; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 0 6px; margin-top: 1px; white-space: nowrap; }   /* the role as a small badge */
       .menu-items button.menu-logout { color: var(--danger); }
       .menu-items button.menu-logout:hover { background: var(--panel); }
@@ -4259,7 +4259,8 @@
         user_chip_name.textContent = shown;
         user_chip_role.textContent = roleLabel(session);
         user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
-        user_chip.title = `${shown} (${roleLabel(session)})`;
+        user_chip.title = `${shown} (${roleLabel(session)})`;   // the full name for the mouse
+        user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`);   // and for screen readers (the visible name may be cut)
       }
 
       function closeUserMenu(refocus = false) {

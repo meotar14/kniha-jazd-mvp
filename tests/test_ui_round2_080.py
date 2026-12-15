@@ -386,3 +386,12 @@ def test_network_error_and_busy_answer_during_a_countdown_clear_aria_disabled():
     assert out["countdown"] is None
     assert out["network"] == {"aria": None, "busy": None, "wait": True}   # the countdown stays informational
     assert out["busyAnswer"]["aria"] is None and "zaneprázdnený" in out["busyAnswer"]["err"]
+
+
+# ---------------------------------------------------------------- round 3 G6: the chip is capped for any name (real browser: 5, 18 and 33 characters all give a 78 px header at 1440)
+
+def test_chip_is_capped_and_keeps_the_full_name_for_the_mouse_and_screen_readers():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"\.user-menu summary \{[^}]*max-width: 150px;", css)
+    assert re.search(r"\.chip-name \{[^}]*max-width: 84px; overflow: hidden; text-overflow: ellipsis", css)
+    assert 'user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`)' in SCRIPT
