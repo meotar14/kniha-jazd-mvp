@@ -585,6 +585,8 @@ EXPORT_STUBS = """
 const x_mid = { value: "" };
 const opened = [], shown = [];
 const window = { open(url, target) { opened.push(url); } };
+// 0.8.0: the downloads call openDownload (session check, then the file); here it records the url it was given, so the assertions below are unchanged
+function openDownload(url) { opened.push(url); }
 function show(m) { shown.push(m); }
 function showError(e) { show(typeof e === "string" ? e : e.message); }
 """

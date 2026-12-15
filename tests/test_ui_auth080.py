@@ -32,7 +32,7 @@ def enclosing_function(text, pos):
 
 def test_every_raw_fetch_sits_in_one_of_the_allowed_functions():
     # callApi and the three uploads go through apiFetch; only the wrapper, the session check, the login, the logout and the download guard fetch directly
-    allowed = {"apiFetch", "startPage", "submitLogin", "signOut", "sessionIsValid"}
+    allowed = {"apiFetch", "startPage", "submitLogin", "signOut", "sessionState"}
     found = {enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"(?<![\w.])fetch\(", SCRIPT)}
     assert found <= allowed, found - allowed
     assert "apiFetch" in found
@@ -573,3 +573,47 @@ def test_admin_only_controls_carry_the_class_and_the_stylesheet_hides_them_unles
     # customers, plans and trips stay available to every role: nothing there is admin-only
     for name in ("openAddTrip", "createCustomer", "importCustomersCsv", "createMonthPlan", "bulkDeleteCustomers"):
         assert not re.search(rf'admin-only[^>]*{name}|{name}[^>]*admin-only', HTML), name
+
+
+# ---------------------------------------------------------------- P6: every download is guarded by the session check
+
+DOWNLOAD_FUNCTIONS = ["downloadBackupJson", "downloadTripsCsv", "downloadTripsXlsx", "downloadMonthPlanFullXlsx", "downloadFilteredTripsCsv", "downloadFilteredTripsXlsx", "downloadReportCsv"]
+DOWNLOAD_STUBS = """
+const events = []; let status = 200, openReturnsNull = false, fetchThrows = false, prompts = 0;
+const blank = { location: { set href(v) { events.push("go:" + v); } }, close() { events.push("close"); } };
+const window = { open(url, target) { events.push("open:" + url); return openReturnsNull ? null : blank; } };
+async function fetch(path) { events.push("fetch:" + path); if (fetchThrows) throw new Error("net"); return { status }; }
+function onAuthLost() { prompts += 1; }
+function showError(m) { events.push("error:" + m); }
+"""
+
+
+def test_the_seven_downloads_use_openDownload_and_nothing_else_opens_a_window():
+    for name in DOWNLOAD_FUNCTIONS:
+        code = extract_function(SCRIPT, name)
+        assert code and "openDownload(" in code and "window.open(" not in code, name
+    outside = [enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"window\.open\(", SCRIPT)]
+    assert outside and set(outside) == {"openDownload"}, outside
+
+
+@needs_node
+def test_download_goes_through_only_after_a_200_session_check():
+    out = run_node(DOWNLOAD_STUBS, ["sessionState", "openDownload"], """
+      const runs = {};
+      for (const [label, st] of [["ok", 200], ["expired", 401], ["down", 503]]) {
+        events.length = 0; status = st;
+        await openDownload("/trips.csv?x=1");
+        runs[label] = events.slice();
+      }
+      events.length = 0; status = 200; openReturnsNull = true;      // a popup blocker: the file is opened the plain way once the check passed
+      await openDownload("/a.xlsx"); runs.blocked = events.slice();
+      events.length = 0; openReturnsNull = false; fetchThrows = true;
+      await openDownload("/a.xlsx"); runs.net = events.slice();
+      console.log(JSON.stringify({ runs, prompts }));
+    """)
+    runs = out["runs"]
+    assert runs["ok"] == ["open:", "fetch:/auth/session", "go:/trips.csv?x=1"]           # a tab opened inside the click (Safari blocks one opened after an await), loaded only on 200
+    assert runs["expired"] == ["open:", "fetch:/auth/session", "close"] and out["prompts"] == 1   # 401: the file is never requested, the login card appears
+    assert runs["down"][:3] == ["open:", "fetch:/auth/session", "close"] and runs["down"][3].startswith("error:") and not any(e.startswith("go:") for e in runs["down"])
+    assert runs["blocked"] == ["open:", "fetch:/auth/session", "open:/a.xlsx"]
+    assert runs["net"][-1].startswith("error:") and not any(e.startswith("go:") or e.startswith("open:/") for e in runs["net"])

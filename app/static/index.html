@@ -2551,7 +2551,7 @@
         const sections = getSelectedBackupSections("backup_sections_export");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
-        window.open(`/backup/export?${query}`, "_blank");
+        openDownload(`/backup/export?${query}`);
       }
 
       async function importBackupJson() {
@@ -3574,36 +3574,59 @@
         } catch (e) { showError(e); }
       }
 
+      // The cookie session is checked right before a file is opened (after an expiry the new tab would show raw JSON): 200 opens the file,
+      // 401 shows the login card, anything else is an error line. Only the tab itself is opened inside the click, because Safari refuses
+      // a tab opened after a network answer; it stays empty until the check passes and is closed otherwise.
+      async function sessionState() {
+        try {
+          const res = await fetch("/auth/session");
+          if (res.status === 200) return "ok";
+          if (res.status === 401) { onAuthLost(); return "login"; }
+        } catch (_) { /* falls through: the server did not answer */ }
+        return "error";
+      }
+
+      async function openDownload(url) {
+        const tab = window.open("", "_blank");
+        const state = await sessionState();
+        if (state === "ok") {
+          if (tab) tab.location.href = url; else window.open(url, "_blank");
+          return;
+        }
+        if (tab) tab.close();
+        if (state === "error") showError("Server neodpovedá, súbor sa neotvoril. Skús to znova.");
+      }
+
       function downloadTripsCsv() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        window.open(`/month-plans/${id}/trips.csv?mode=all`, "_blank");
+        openDownload(`/month-plans/${id}/trips.csv?mode=all`);
       }
 
       function downloadTripsXlsx() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        window.open(`/month-plans/${id}/trips.xlsx?mode=all`, "_blank");
+        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`);
       }
 
       function downloadMonthPlanFullXlsx() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export."); return; }
-        window.open(`/month-plans/${id}/full-export.xlsx`, "_blank");
+        openDownload(`/month-plans/${id}/full-export.xlsx`);
       }
 
       function downloadFilteredTripsCsv() {
-        window.open(`/trips.csv?${buildTripsQuery()}`, "_blank");
+        openDownload(`/trips.csv?${buildTripsQuery()}`);
       }
 
       function downloadFilteredTripsXlsx() {
-        window.open(`/trips.xlsx?${buildTripsQuery()}`, "_blank");
+        openDownload(`/trips.xlsx?${buildTripsQuery()}`);
       }
 
       function downloadReportCsv() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export reportu."); return; }
-        window.open(`/month-plans/${id}/report.csv`, "_blank");
+        openDownload(`/month-plans/${id}/report.csv`);
       }
 
       async function deleteHoliday(id) {
