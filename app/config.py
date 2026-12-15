@@ -2,6 +2,17 @@ from dataclasses import dataclass, field
 import os
 
 MIN_PASSWORD_LENGTH = 10
+DEFAULT_HASH_CONCURRENCY = 2
+
+
+def hash_concurrency_from_env(value: str | None = None) -> int:
+    """APP_HASH_CONCURRENCY: how many password hashes may run at once (1-16, default 2); anything else = default."""
+    raw = os.getenv("APP_HASH_CONCURRENCY", "") if value is None else value
+    try:
+        number = int(raw.strip())
+    except ValueError:
+        return DEFAULT_HASH_CONCURRENCY
+    return number if 1 <= number <= 16 else DEFAULT_HASH_CONCURRENCY
 
 
 class ConfigError(RuntimeError):
