@@ -1,7 +1,7 @@
 import math
 from datetime import date, datetime
 
-from sqlalchemy import Float, inspect as sa_inspect, text
+from sqlalchemy import Numeric, inspect as sa_inspect, text
 from sqlalchemy.orm import Session
 
 from . import models
@@ -46,8 +46,8 @@ class BackupNumberError(ValueError):
 
 
 def _float_columns(model) -> list[str]:
-    """Names of the Float columns of a model (derived, never hand-listed)."""
-    return [c.key for c in sa_inspect(model).columns if isinstance(c.type, Float)]
+    """Names of the number columns of a model (derived, never hand-listed). Float subclasses Numeric, so one check covers both."""
+    return [c.key for c in sa_inspect(model).columns if isinstance(c.type, Numeric)]
 
 
 def normalize_backup_numbers(payload: dict, sections: list[str]) -> None:
