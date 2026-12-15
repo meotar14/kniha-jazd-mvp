@@ -33,6 +33,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app import models  # noqa: E402
 from app.db import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app import receipts as _receipts  # noqa: E402
+
+REAL_MAKE_CLIENT = _receipts.make_client  # the untouched factory (tests inspect it; the autouse guard replaces the module attribute)
 
 def basic_header(username: str, password: str) -> dict[str, str]:
     token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
@@ -209,3 +212,18 @@ def _reset_auth_state():
     yield
     auth.reset_state()
     auth_routes.throttle.clear()
+
+
+@pytest.fixture(autouse=True)
+def _scan_isolation(monkeypatch):
+    """The receipt scan never reaches a network from a test: the HTTP client factory raises unless a test injects a
+    fake transport; the admission counters start empty."""
+    from app import receipts
+
+    def _no_network():
+        raise RuntimeError("a test tried to build a real HTTP client for the receipt scan")
+
+    monkeypatch.setattr(receipts, "make_client", _no_network)
+    receipts.admission.reset()
+    yield
+    receipts.admission.reset()

@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse, Response
 
-from . import auth, models, passwords, sessions
+from . import auth, models, passwords, receipts, sessions
 from .config import settings
 
 log = logging.getLogger("kniha_jazd.auth")
@@ -196,7 +196,7 @@ def _open_session(db, user_id: int | None) -> str:
 
 
 def _login_ok(request: Request, token: str, body: dict) -> JSONResponse:
-    response = JSONResponse(body)
+    response = JSONResponse({**body, "features": receipts.features()})
     response.headers.append("set-cookie", auth.build_session_cookie(token, request.scope))
     return response
 
@@ -270,7 +270,7 @@ async def session(request: Request) -> Response:
         return JSONResponse(UNAVAILABLE, status_code=503)
     if ctx is None:
         return JSONResponse(auth.UNAUTHORIZED_BODY, status_code=401)
-    return JSONResponse(_context_body(ctx))
+    return JSONResponse({**_context_body(ctx), "features": receipts.features()})
 
 
 def _delete_token(db, token: str) -> None:

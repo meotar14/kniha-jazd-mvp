@@ -82,7 +82,7 @@ def _fast(fast_hashing, monkeypatch):
 
 # ---- wire format: the keys the page reads ------------------------------------------------------------------------
 
-SESSION_KEYS = {"name", "display_name", "role", "emergency", "must_change_password"}
+SESSION_KEYS = {"name", "display_name", "role", "emergency", "must_change_password", "features"}
 
 
 def test_session_and_login_answer_exactly_the_keys_the_page_reads(client, db):
