@@ -21,15 +21,15 @@ class Settings:
     app_password: str = field(default=os.getenv("APP_PASSWORD", ""), repr=False)
 
     def __post_init__(self) -> None:
-        if not self.app_username:
+        if not self.app_username.strip():
             raise ConfigError("Aplikácia sa nespustí: premenná APP_USERNAME musí byť nastavená a nesmie byť prázdna.")
         if ":" in self.app_username:
             raise ConfigError("Aplikácia sa nespustí: premenná APP_USERNAME nesmie obsahovať dvojbodku.")
         if not self.app_password:
             raise ConfigError("Aplikácia sa nespustí: premenná APP_PASSWORD musí byť nastavená a nesmie byť prázdna.")
-        if len(self.app_password) < MIN_PASSWORD_LENGTH:
+        if len(self.app_password.strip()) < MIN_PASSWORD_LENGTH:
             raise ConfigError(
-                f"Aplikácia sa nespustí: premenná APP_PASSWORD musí mať aspoň {MIN_PASSWORD_LENGTH} znakov."
+                f"Aplikácia sa nespustí: premenná APP_PASSWORD musí mať aspoň {MIN_PASSWORD_LENGTH} znakov. Medzery na začiatku a na konci sa nepočítajú."
             )
 
     @property

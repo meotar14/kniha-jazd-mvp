@@ -361,6 +361,9 @@ def _settings(**env):
         ("anna", "", "APP_PASSWORD"),
         ("anna", "krátke123", "APP_PASSWORD"),  # 9 characters
         ("an:na", "dlhe-heslo-123", "APP_USERNAME"),
+        ("   ", "dlhe-heslo-123", "APP_USERNAME"),
+        ("anna", " " * 10, "APP_PASSWORD"),
+        ("anna", "  abcdefgh  ", "APP_PASSWORD"),  # only 8 real characters
     ],
 )
 def test_settings_refuse_bad_credentials_and_name_the_variable_without_the_value(username, password, variable):
@@ -376,6 +379,20 @@ def test_settings_refuse_bad_credentials_and_name_the_variable_without_the_value
 def test_ten_character_password_is_accepted_and_not_in_repr():
     s = _settings(app_username="anna", app_password="1234567890")
     assert "1234567890" not in repr(s)
+
+
+def test_short_password_message_explains_edge_spaces():
+    from app.config import ConfigError
+
+    with pytest.raises(ConfigError, match="Medzery na začiatku a na konci sa nepočítajú."):
+        _settings(app_username="anna", app_password="  abcdefgh  ")
+
+
+def test_inner_space_counts_and_credentials_are_kept_exactly_as_configured():
+    s = _settings(app_username="anna", app_password="abcdef ghijkl")  # 12 characters with an inner space
+    assert s.app_password == "abcdef ghijkl"
+    s = _settings(app_username=" anna ", app_password="  abcdefghij  ")
+    assert (s.app_username, s.app_password) == (" anna ", "  abcdefghij  ")  # no strip at compare time
 
 
 def _import_with_env(env_extra, drop=()):
