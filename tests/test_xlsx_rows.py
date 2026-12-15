@@ -75,7 +75,7 @@ def test_xlsx_export_over_template_capacity_keeps_trips_summary_and_merges(clien
     assert 6 + count < s
     assert ws.cell(row=s, column=2).value == "Súhrn :"
     assert ws.cell(row=s, column=9).value == 10.0 * count
-    assert ws.cell(row=s + 1, column=2).value == "Počiatočny stav km:"
+    assert ws.cell(row=s + 1, column=2).value == "Počiatočný stav km:"
     assert ws.cell(row=s + 2, column=2).value == "Konečný stav km:"
     assert ws.cell(row=s + 3, column=2).value == "Prejdené km :"
     assert ws.cell(row=s + 1, column=4).value == 10000
@@ -155,3 +155,12 @@ def test_print_setup_is_set_on_every_filled_sheet_of_the_full_export(client, see
     ws = wb["03_2026"]
     assert ws.print_area == f"'03_2026'!$A$1:$K${SUMMARY_ROW + 3 + 2}", ws.print_area
     assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0
+
+
+def test_template_texts_have_the_corrected_diacritics():
+    """0.7.0 B5: 'Počiatočny' -> 'Počiatočný', 'STAV TACHOMETRU' -> 'STAV TACHOMETRA' in every month sheet of the template."""
+    wb = load_workbook(TRIPS_TEMPLATE_XLSX)
+    for ws in wb.worksheets:
+        texts = {c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str)}
+        assert "Počiatočný stav km:" in texts and "STAV TACHOMETRA" in texts, ws.title
+        assert "Počiatočny stav km:" not in texts and "STAV TACHOMETRU" not in texts, ws.title
