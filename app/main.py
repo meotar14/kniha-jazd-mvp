@@ -12,14 +12,16 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from . import fuel, generator, models, schemas, sessions
 from .auth import BasicAuthMiddleware
+from .auth import require_admin
 from .auth_routes import router as auth_router
+from .users import router as users_router
 from .config import log_startup_warnings
 from .db import Base, SessionLocal, engine, get_db
 from .backup import (
@@ -49,6 +51,7 @@ from .version import APP_CONTACTS, APP_VERSION
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 app.add_middleware(BasicAuthMiddleware)  # login for the whole app (see app/auth.py)
 app.include_router(auth_router)
+app.include_router(users_router)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 
 
@@ -126,7 +129,9 @@ def _translate_known_validation_error(error: dict) -> str:
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc: RequestValidationError) -> JSONResponse:
     """The FastAPI default response ({"detail": [ {type, loc, msg, input, ctx}, ... ]}, status 422) with `msg` in Slovak."""
-    errors = [{**error, "msg": _translate_validation_error(error)} for error in exc.errors()]
+    # Only type, loc and msg: `input` and `ctx` would echo what was submitted (a rejected password, for example).
+    # The page reads loc and msg only.
+    errors = [{"type": error["type"], "loc": error["loc"], "msg": _translate_validation_error(error)} for error in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
@@ -176,19 +181,24 @@ def on_startup() -> None:
     log_startup_warnings()
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/meta")
+@app.api_route("/meta", methods=["GET", "HEAD"])
 def meta() -> dict:
     return {"version": APP_VERSION, "contacts": APP_CONTACTS}
 
 
-@app.get("/ui", include_in_schema=False)
+@app.api_route("/ui", methods=["GET", "HEAD"], include_in_schema=False)
 def ui() -> FileResponse:
     return FileResponse(STATIC_INDEX, headers={"Cache-Control": "no-cache"})
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse("/ui", status_code=302)
 
 
 @app.get("/settings")
@@ -196,7 +206,7 @@ def get_settings(db: Session = Depends(get_db)) -> dict:
     return serialize_settings(ensure_settings_row(db))
 
 
-@app.put("/settings")
+@app.put("/settings", dependencies=[Depends(require_admin)])
 def update_settings(payload: schemas.AppSettingsUpdate, db: Session = Depends(get_db)) -> dict:
     row = ensure_settings_row(db)
     row.company_name = payload.company_name.strip()
@@ -222,7 +232,7 @@ def list_holidays(year: int | None = None, db: Session = Depends(get_db)) -> lis
     return [serialize_holiday(row) for row in rows]
 
 
-@app.post("/holidays")
+@app.post("/holidays", dependencies=[Depends(require_admin)])
 def create_holiday(payload: schemas.HolidayCreate, db: Session = Depends(get_db)) -> dict:
     existing = db.query(models.Holiday).filter(models.Holiday.holiday_date == payload.holiday_date).first()
     if existing:
@@ -237,7 +247,7 @@ def create_holiday(payload: schemas.HolidayCreate, db: Session = Depends(get_db)
     return serialize_holiday(row)
 
 
-@app.delete("/holidays/{holiday_id}")
+@app.delete("/holidays/{holiday_id}", dependencies=[Depends(require_admin)])
 def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(models.Holiday, holiday_id)
     if not row:
@@ -247,7 +257,7 @@ def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": holiday_id}
 
 
-@app.post("/settings/logo")
+@app.post("/settings/logo", dependencies=[Depends(require_admin)])
 def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     suffix = Path(file.filename or "").suffix.lower()
@@ -341,7 +351,7 @@ def ensure_holidays_for_year(db: Session, year: int) -> None:
         db.commit()
 
 
-@app.get("/backup/export")
+@app.get("/backup/export", dependencies=[Depends(require_admin)])
 def export_backup_json(sections: list[str] = Query(default=[]), db: Session = Depends(get_db)) -> Response:
     payload = _build_backup_payload(db, _normalize_backup_sections(sections))
     backup_name = f"kniha_jazd_backup_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
@@ -353,7 +363,7 @@ def export_backup_json(sections: list[str] = Query(default=[]), db: Session = De
 
 
 # The handler stays async; item 4 (blocking handlers) did not change that.
-@app.post("/backup/import")
+@app.post("/backup/import", dependencies=[Depends(require_admin)])
 async def import_backup_json(
     file: UploadFile = File(...),
     replace_existing: bool = Form(True),
@@ -676,7 +686,7 @@ def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
     )
 
 
-@app.post("/vehicles")
+@app.post("/vehicles", dependencies=[Depends(require_admin)])
 def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)) -> dict:
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
@@ -700,7 +710,7 @@ def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)
     return {"id": vehicle.id, "plate_number": vehicle.plate_number}
 
 
-@app.put("/vehicles/{vehicle_id}")
+@app.put("/vehicles/{vehicle_id}", dependencies=[Depends(require_admin)])
 def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
@@ -753,7 +763,7 @@ def _delete_vehicle_rows(db: Session, vehicle: models.Vehicle) -> None:
     db.delete(vehicle)
 
 
-@app.delete("/vehicles/{vehicle_id}")
+@app.delete("/vehicles/{vehicle_id}", dependencies=[Depends(require_admin)])
 def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
@@ -768,7 +778,7 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": vehicle_id}
 
 
-@app.post("/drivers")
+@app.post("/drivers", dependencies=[Depends(require_admin)])
 def create_driver(payload: schemas.DriverCreate, db: Session = Depends(get_db)) -> dict:
     duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
     if _licence_taken(db, payload.license_number):
@@ -790,7 +800,7 @@ def list_drivers(db: Session = Depends(get_db)) -> list[dict]:
     return [serialize_driver(r) for r in rows]
 
 
-@app.put("/drivers/{driver_id}")
+@app.put("/drivers/{driver_id}", dependencies=[Depends(require_admin)])
 def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
@@ -811,7 +821,7 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     return serialize_driver(driver)
 
 
-@app.delete("/drivers/{driver_id}")
+@app.delete("/drivers/{driver_id}", dependencies=[Depends(require_admin)])
 def delete_driver(driver_id: int, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
@@ -1378,7 +1388,7 @@ def delete_trip(trip_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": trip_id}
 
 
-@app.post("/vehicles/bulk-delete")
+@app.post("/vehicles/bulk-delete", dependencies=[Depends(require_admin)])
 def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
     skipped: list[dict] = []
@@ -1397,7 +1407,7 @@ def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depen
     return {"deleted": deleted, "skipped": skipped}
 
 
-@app.post("/drivers/bulk-delete")
+@app.post("/drivers/bulk-delete", dependencies=[Depends(require_admin)])
 def bulk_delete_drivers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
     skipped: list[dict] = []

@@ -54,9 +54,10 @@ def test_the_response_shape_is_the_fastapi_default_except_msg(client, seed):
     assert r.status_code == 422
     assert list(r.json()) == ["detail"]
     err = r.json()["detail"][0]
-    assert set(err) == {"type", "loc", "msg", "input", "ctx"}   # FastAPI 0.115 leaves `url` out of its default response
+    # 0.8.0 (B9): `input` and `ctx` are dropped on purpose, they echo what was submitted (a rejected password).
+    # The page reads only `loc` and `msg`. The check is as strict as before: the exact key set.
+    assert set(err) == {"type", "loc", "msg"}
     assert err["type"] == "string_too_short" and err["loc"] == ["body", "plate_number"]
-    assert err["input"] == "X" and err["ctx"] == {"min_length": 2}
     assert err["msg"] == "Hodnota musí mať aspoň 2 znaky."
 
 

@@ -18,6 +18,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 import anyio
+from fastapi import HTTPException, Request
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -260,3 +261,14 @@ class BasicAuthMiddleware:
 
 
 AuthMiddleware = BasicAuthMiddleware
+
+
+NOT_ADMIN_BODY = "Na túto akciu treba oprávnenie správcu."
+
+
+def require_admin(request: Request) -> None:
+    """Dependency for admin-only routes. The role comes from the middleware (read from `users` on every request);
+    the emergency account is always admin. No context at all (a route outside the middleware) is refused too."""
+    context = request.scope.get("auth")
+    if context is None or context.role != "admin":
+        raise HTTPException(status_code=403, detail=NOT_ADMIN_BODY)

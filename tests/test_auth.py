@@ -19,7 +19,8 @@ from helpers import backup_file
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
 # 0.8.0: the exempt set grew (the page shell /ui, the redirect /, the three auth routes), see tests/test_auth_middleware.py
-EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session")}
+EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session"),
+          ("HEAD", "/health"), ("HEAD", "/meta"), ("HEAD", "/ui"), ("HEAD", "/")}  # HEAD routes exist since 0.8.0 (B7)
 
 
 @pytest.fixture(autouse=True)
@@ -154,10 +155,11 @@ def test_health_and_meta_are_open(anon):
 
 
 def test_head_on_exempt_paths_passes_the_gate(anon):
-    # HEAD is exempt from the login; the app has no HEAD handler for them, so its own answer is 405 (not a login answer)
+    # HEAD is exempt from the login. 0.8.0 (B7): the routes now answer HEAD themselves, so it is 200 (it was 405
+    # because only the middleware exempted HEAD while the routes were GET-only)
     for path in ("/health", "/meta"):
         r = anon.head(path)
-        assert r.status_code == 405 and "www-authenticate" not in r.headers, path
+        assert r.status_code == 200 and "www-authenticate" not in r.headers, path
 
 
 @pytest.mark.parametrize(
@@ -308,7 +310,7 @@ def test_failed_http_request_awaits_the_delay_once_and_success_and_exempt_do_not
     assert calls == [1.0]
     assert anon.get("/trips", headers=GOOD).status_code == 200
     assert anon.get("/health").status_code == 200 and anon.get("/meta").status_code == 200
-    assert anon.head("/health").status_code == 405
+    assert anon.head("/health").status_code == 200  # 0.8.0 (B7): was 405, the route answers HEAD now
     assert calls == [1.0]
 
 
