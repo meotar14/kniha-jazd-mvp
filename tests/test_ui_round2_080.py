@@ -45,3 +45,23 @@ def test_login_card_remembers_the_outside_focus_once_and_ignores_focus_inside_th
       console.log(JSON.stringify({ kept, back, inside: auth.returnFocus === null }));
     """)
     assert out == {"kept": "opener", "back": ["opener"], "inside": True}
+
+
+# ---------------------------------------------------------------- R6: the restore line is set at startup and on pageshow
+
+@needs_node
+def test_restore_line_follows_a_box_that_the_browser_kept_ticked():
+    out = run_node("""
+const backup_replace = { checked: true }; const backup_restore_line = { textContent: "", classList: { toggle(c, on) { this.on = on; } } };
+const getSelectedBackupSections = () => new Array(8).fill("x");
+""", ["restoreModeInfo", "updateRestoreLine"], """
+      updateRestoreLine();
+      const kept = { text: backup_restore_line.textContent, danger: backup_restore_line.classList.on };
+      backup_replace.checked = false; updateRestoreLine();
+      console.log(JSON.stringify({ kept, merge: backup_restore_line.textContent }));
+    """)
+    assert out["kept"]["danger"] is True and out["kept"]["text"] != out["merge"]
+
+
+def test_restore_line_is_updated_at_startup_and_on_pageshow():
+    assert re.search(r'^\s*updateRestoreLine\(\);\n\s*window\.addEventListener\("pageshow", updateRestoreLine\);', SCRIPT, re.M)

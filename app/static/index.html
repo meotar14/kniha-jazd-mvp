@@ -2940,6 +2940,9 @@
         const t = event.target;
         if (t && (t.id === "backup_replace" || (t.closest && t.closest("#backup_sections_import")))) updateRestoreLine();
       });
+      // Firefox keeps a ticked box over a reload and when coming back to the page: the line under the box must say what the box says
+      updateRestoreLine();
+      window.addEventListener("pageshow", updateRestoreLine);
       document.addEventListener("change", onFieldEdited);
 
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
