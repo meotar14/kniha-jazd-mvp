@@ -1,34 +1,64 @@
-"""One shared login for the whole application: HTTP Basic, name and password from the environment.
+"""Authentication in ONE place: a pure ASGI middleware, the only middleware of the application.
 
-Pure ASGI middleware (NOT BaseHTTPMiddleware) registered on the app, so it wraps every route, the generated docs
-and anything mounted later. There is no bypass and no "disabled" mode. The Authorization header and the password
-are never logged or echoed.
+Who gets in:
+- a valid session cookie `kj_session` (looked up in a worker thread; the DB session is closed before the app runs),
+- else HTTP Basic for the emergency account (APP_USERNAME/APP_PASSWORD) ONLY, accepted silently. `WWW-Authenticate`
+  is never sent, so no browser shows its own login box. Basic never touches the database.
+A valid cookie wins; Basic is looked at only when there is no valid cookie. A bad or stale Basic header never blocks
+the exempt paths. There is no bypass and no "disabled" mode. Passwords, tokens and Authorization headers are never
+logged or echoed.
 """
 import asyncio
 import base64
 import binascii
+import logging
 import secrets
+from collections import deque
+from time import monotonic
 from urllib.parse import urlsplit
 
+import anyio
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from . import sessions
 from .config import settings
 
-# A wrong or missing login waits this long before the 401 (slows down guessing). Tests set it to 0.
-AUTH_FAILURE_DELAY_SECONDS = 1.0
+log = logging.getLogger("kniha_jazd.auth")
 
-CHALLENGE = 'Basic realm="Kniha jazd", charset="UTF-8"'
+# A wrong login (credentials were sent) waits this long before the 401 (slows down guessing). Tests set it to 0.
+# Nothing sent at all is answered at once.
+AUTH_FAILURE_DELAY_SECONDS = 1.0
+# Global budget for FAILED Basic attempts: at most this many per window; beyond it an immediate 429 (no sleep).
+# Never locks the account: a correct password always passes.
+FAILED_BASIC_BUDGET = 5
+FAILED_BASIC_WINDOW_SECONDS = 1.0
+
+COOKIE_NAME = "kj_session"
+MAX_TOKEN_LENGTH = 128
 UNAUTHORIZED_BODY = {"detail": "Treba sa prihlásiť."}
 CROSS_SITE_BODY = {"detail": "Požiadavka z inej stránky sa nepovolila."}
+UNAVAILABLE_BODY = {"detail": "Server je dočasne nedostupný, skús to znova."}
+MUST_CHANGE_BODY = {"detail": "Najprv si zmeň heslo."}
+TOO_MANY_BODY = {"detail": "Príliš veľa neúspešných pokusov, skús o chvíľu.", "retry_after": 1}
 
-# Open without login, exactly these and nothing else: the uptime monitor (/health, also the Docker healthcheck)
-# and the version check (/meta). Neither returns data of the application. Matching is exact: no prefix, no
-# trailing slash, and a query string disqualifies the request.
-EXEMPT_METHODS = frozenset({"GET", "HEAD"})
-EXEMPT_PATHS = frozenset({"/health", "/meta"})
+# Open without login, exactly these and nothing else. GET/HEAD /health and /meta (no query string allowed), GET/HEAD
+# /ui (static shell, a query string is fine) and / (302 to /ui), plus the three auth routes that must work without
+# a session. Matching is exact: no prefix, no trailing slash.
+SAFE_READ = frozenset({"GET", "HEAD"})
+EXEMPT_NO_QUERY = frozenset({"/health", "/meta"})
+EXEMPT_ANY_QUERY = frozenset({"/ui", "/"})
+EXEMPT_AUTH = frozenset({("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session")})
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+_failed_basic: deque[float] = deque(maxlen=64)
+
+
+def reset_state() -> None:
+    """Forget the failure budget (the tests call it between tests; there is no other caller)."""
+    _failed_basic.clear()
 
 
 def _header(scope: Scope, name: bytes) -> str | None:
@@ -56,13 +86,59 @@ def _parse_basic(value: str | None) -> tuple[bytes, bytes]:
         return b"", b""
 
 
+def session_token(scope: Scope) -> str:
+    """The `kj_session` cookie value or "" (also for an absurdly long value)."""
+    raw = _header(scope, b"cookie")
+    if not raw:
+        return ""
+    for part in raw.split(";"):
+        name, _, value = part.strip().partition("=")
+        if name == COOKIE_NAME:
+            value = value.strip()
+            return value if 0 < len(value) <= MAX_TOKEN_LENGTH else ""
+    return ""
+
+
+# ---- cookie -------------------------------------------------------------------------------------------------
+
+def _wants_secure(scope: Scope, public_origin: str) -> bool:
+    if scope.get("scheme") == "https":
+        return True
+    if public_origin.lower().startswith("https://"):
+        host = (_header(scope, b"host") or "").strip().lower()
+        return host == public_origin.partition("://")[2].lower()
+    return False
+
+
+def _cookie(value: str, max_age: int, scope: Scope, public_origin: str | None) -> str:
+    origin = settings.app_public_origin if public_origin is None else public_origin
+    parts = [f"{COOKIE_NAME}={value}", "HttpOnly", "SameSite=Strict", "Path=/", f"Max-Age={max_age}"]
+    if max_age == 0:
+        parts.append("Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+    if _wants_secure(scope, origin):
+        parts.append("Secure")
+    return "; ".join(parts)
+
+
+def build_session_cookie(token: str, scope: Scope, public_origin: str | None = None) -> str:
+    return _cookie(token, sessions.COOKIE_MAX_AGE_SECONDS, scope, public_origin)
+
+
+def build_delete_cookie(scope: Scope, public_origin: str | None = None) -> str:
+    return _cookie("", 0, scope, public_origin)
+
+
+# ---- middleware -----------------------------------------------------------------------------------------------
+
 class BasicAuthMiddleware:
+    """Name kept for compatibility (it still carries the emergency Basic path); it also does the cookie sessions."""
+
     def __init__(self, app: ASGIApp, username: str | None = None, password: str | None = None) -> None:
         self.app = app
         self._username = (settings.app_username if username is None else username).encode("utf-8")
         self._password = (settings.app_password if password is None else password).encode("utf-8")
 
-    def _credentials_ok(self, scope: Scope) -> bool:
+    def _emergency_basic_ok(self, scope: Scope) -> bool:
         name, password = _parse_basic(_header(scope, b"authorization"))
         # both parts are always compared: no early exit between name and password
         name_ok = secrets.compare_digest(name, self._username)
@@ -71,56 +147,111 @@ class BasicAuthMiddleware:
 
     @staticmethod
     def _is_exempt(scope: Scope) -> bool:
-        return (
-            scope["method"] in EXEMPT_METHODS
-            and scope["path"] in EXEMPT_PATHS
-            and not scope.get("query_string")
-        )
+        method, path, query = scope["method"], scope["path"], scope.get("query_string")
+        if method in SAFE_READ:
+            if path in EXEMPT_NO_QUERY and not query:
+                return True
+            if path in EXEMPT_ANY_QUERY:
+                return True
+        return (method, path) in EXEMPT_AUTH
 
     @staticmethod
-    def _is_cross_site(scope: Scope) -> bool:
+    def _is_cross_site(scope: Scope, public_origin: str | None = None) -> bool:
         if scope["method"] in SAFE_METHODS:
             return False
         fetch_site = _header(scope, b"sec-fetch-site")
         if fetch_site is not None:
             # a browser sets it and a page cannot forge it; decided by it alone (a proxy may change Host)
             return fetch_site.strip().lower() not in ("same-origin", "none")
-        # no Sec-Fetch headers (e.g. Chrome on a plain-HTTP LAN address): Origin, when sent, must equal Host
+        # no Sec-Fetch headers (e.g. Chrome on a plain-HTTP LAN address): Origin, when sent, must match
         origin = _header(scope, b"origin")
-        if origin is not None:
-            host = _header(scope, b"host") or ""
-            try:
-                origin_host = urlsplit(origin).netloc
-            except ValueError:
-                return True
-            if not origin_host or origin_host.lower() != host.strip().lower():
-                return True
-        return False
+        if origin is None:
+            return False
+        host = (_header(scope, b"host") or "").strip().lower()
+        public = (settings.app_public_origin if public_origin is None else public_origin).lower()
+        try:
+            parts = urlsplit(origin)
+            origin_host = parts.netloc.lower()
+        except ValueError:
+            return True
+        if not origin_host:  # "null", empty, malformed
+            return True
+        if public and host == public.partition("://")[2]:
+            # the request carries the public host: scheme, host and port must all match (http != https)
+            return f"{parts.scheme.lower()}://{origin_host}" != public
+        return origin_host != host
+
+    @staticmethod
+    def _failed_budget_spent() -> bool:
+        moment = monotonic()
+        while _failed_basic and moment - _failed_basic[0] >= FAILED_BASIC_WINDOW_SECONDS:
+            _failed_basic.popleft()
+        return len(_failed_basic) >= FAILED_BASIC_BUDGET
+
+    @staticmethod
+    async def _reply(scope: Scope, receive: Receive, send: Send, status: int, body: dict, headers: dict | None = None) -> None:
+        await JSONResponse(body, status_code=status, headers=headers)(scope, receive, send)
+
+    async def _lookup(self, scope: Scope, token: str):
+        factory = scope["app"].state.session_factory  # missing in a test = AttributeError on purpose, not a 503
+        return await anyio.to_thread.run_sync(sessions.lookup, factory, token)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         kind = scope["type"]
         if kind == "lifespan":
             await self.app(scope, receive, send)
             return
-        if kind == "http":
-            if self._is_exempt(scope):
-                await self.app(scope, receive, send)
-                return
-            if not self._credentials_ok(scope):
-                await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)
-                response = JSONResponse(UNAUTHORIZED_BODY, status_code=401, headers={"WWW-Authenticate": CHALLENGE})
-                await response(scope, receive, send)
-                return
-            if self._is_cross_site(scope):
-                await JSONResponse(CROSS_SITE_BODY, status_code=403)(scope, receive, send)
-                return
+        if kind == "websocket":
+            # the app has no websocket: always deny
+            await receive()  # websocket.connect
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        if kind != "http":
             await self.app(scope, receive, send)
             return
-        if kind == "websocket":
-            # the app has no websocket; deny anyway unless the credentials are right
-            if not self._credentials_ok(scope):
-                await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)
-                await receive()  # websocket.connect
-                await send({"type": "websocket.close", "code": 1008})
+
+        # CSRF first, before any credentials are looked at (also for POST /auth/login and /auth/logout)
+        if self._is_cross_site(scope):
+            await self._reply(scope, receive, send, 403, CROSS_SITE_BODY)
+            return
+        if self._is_exempt(scope):
+            await self.app(scope, receive, send)
+            return
+
+        context = None
+        db_error = False
+        token = session_token(scope)
+        if token:
+            try:
+                context = await self._lookup(scope, token)
+            except SQLAlchemyError:
+                db_error = True
+                log.warning("session lookup failed: database error")
+        if context is None:
+            sent = _header(scope, b"authorization") is not None
+            if sent and self._emergency_basic_ok(scope):
+                context = sessions.emergency_context("")
+                log.info("emergency account used HTTP Basic: %s %s", scope["method"], scope["path"])
+            elif db_error:
+                await self._reply(scope, receive, send, 503, UNAVAILABLE_BODY)
                 return
+            elif not sent:
+                await self._reply(scope, receive, send, 401, UNAUTHORIZED_BODY)  # nothing sent: no delay
+                return
+            else:
+                if self._failed_budget_spent():
+                    await self._reply(scope, receive, send, 429, TOO_MANY_BODY, {"Retry-After": "1"})
+                    return
+                _failed_basic.append(monotonic())
+                await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)
+                await self._reply(scope, receive, send, 401, UNAUTHORIZED_BODY)
+                return
+        if context.must_change_password and not scope["path"].startswith("/auth/"):
+            await self._reply(scope, receive, send, 403, MUST_CHANGE_BODY)
+            return
+        scope["auth"] = context
+        scope["auth_user"] = context.name
         await self.app(scope, receive, send)
+
+
+AuthMiddleware = BasicAuthMiddleware

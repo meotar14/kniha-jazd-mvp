@@ -193,3 +193,13 @@ def fast_hashing(monkeypatch):
     from app import passwords
 
     monkeypatch.setattr(passwords, "COST", (2**10, 8, 1))
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_state():
+    """The failed-Basic budget (and later the name waits) are process-global: every test starts clean."""
+    from app import auth
+
+    auth.reset_state()
+    yield
+    auth.reset_state()

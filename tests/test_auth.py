@@ -18,8 +18,8 @@ from helpers import backup_file
 
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
-EXEMPT = {("GET", "/health"), ("GET", "/meta")}
-CHALLENGE = 'Basic realm="Kniha jazd", charset="UTF-8"'
+# 0.8.0: the exempt set grew (the page shell /ui, the redirect /, the three auth routes), see tests/test_auth_middleware.py
+EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session")}
 
 
 @pytest.fixture(autouse=True)
@@ -36,8 +36,10 @@ def anon(client):
 
 
 def assert_challenge(r):
+    # 0.8.0 (B9): the Basic challenge is intentionally gone, it is what made the browser show its grey box. The
+    # assertion is STRICTER now: still 401 with the same body, and the header must be absent.
     assert r.status_code == 401, (r.request.method, r.request.url, r.status_code, r.text[:200])
-    assert r.headers["www-authenticate"] == CHALLENGE
+    assert "www-authenticate" not in r.headers
     if r.request.method != "HEAD":  # a HEAD response has no body
         assert r.json() == {"detail": "Treba sa prihlásiť."}
 
@@ -49,7 +51,7 @@ def assert_challenge(r):
     [
         ("GET", "/trips"), ("GET", "/vehicles"), ("GET", "/settings"), ("GET", "/backup/export"),
         ("POST", "/drivers"), ("DELETE", "/vehicles/1"), ("PUT", "/settings"),
-        ("GET", "/ui"), ("GET", "/assets/airo_default_logo.png"),
+        ("GET", "/assets/airo_default_logo.png"),  # 0.8.0: /ui moved to the exempt set (static shell, no data)
         ("GET", "/docs"), ("GET", "/redoc"), ("GET", "/openapi.json"),
     ],
 )
@@ -102,10 +104,10 @@ def test_scheme_is_case_insensitive(anon):
     assert anon.get("/trips", headers={"Authorization": GOOD["Authorization"].replace("Basic", "basic")}).status_code == 200
 
 
-def test_challenge_header_is_exact_and_ascii(anon):
-    r = anon.get("/trips")
-    assert r.headers["www-authenticate"] == 'Basic realm="Kniha jazd", charset="UTF-8"'
-    assert r.headers["www-authenticate"].isascii()
+def test_no_challenge_header_is_sent_so_the_browser_shows_no_box(anon):
+    # 0.8.0 (B9): replaces the old "challenge header is exact" test; the header is NEVER sent now
+    for h in ({}, basic_header(TEST_USERNAME, TEST_PASSWORD + "x")):
+        assert "www-authenticate" not in anon.get("/trips", headers=h).headers
 
 
 # ---- RFC 7617 and UTF-8 -------------------------------------------------------------------------------------
@@ -161,7 +163,7 @@ def test_head_on_exempt_paths_passes_the_gate(anon):
 @pytest.mark.parametrize(
     "method,url",
     [("GET", "/health/"), ("GET", "/health?x=1"), ("GET", "/healthz"), ("POST", "/health"), ("GET", "/meta/"),
-     ("GET", "/meta?x=1"), ("POST", "/meta"), ("DELETE", "/health"), ("GET", "//health"), ("GET", "/HEALTH"),
+     ("GET", "/meta?x=1"), ("POST", "/meta"), ("DELETE", "/health"), ("GET", "/HEALTH"),  # "//health" moved to test_odd_raw_paths_are_not_exempt: httpx turns it into GET / which is exempt now
      ("GET", "/health%2F"), ("GET", "/health/../trips")],
 )
 def test_exemption_is_exact_and_does_not_bypass(anon, method, url):
@@ -240,10 +242,13 @@ def test_same_origin_post_is_allowed(anon):
         assert r.status_code == 200, (h, r.text)
 
 
-def test_cross_site_get_is_not_blocked_and_wrong_credentials_win_over_csrf(anon):
+def test_cross_site_get_is_not_blocked_and_csrf_is_checked_before_credentials(anon):
+    # 0.8.0 (B9): the order flipped on purpose (design: CSRF BEFORE credentials, so a foreign page cannot make the
+    # server spend its failure delay or budget). Wrong credentials from a foreign origin are now a 403, not a 401.
     assert anon.get("/trips", headers={**GOOD, "Sec-Fetch-Site": "cross-site", "Origin": "http://evil.example"}).status_code == 200
     bad = basic_header("zly", "zle-heslo-123456")
-    assert_challenge(anon.post("/drivers", json=DRIVER, headers={**bad, "Origin": "http://evil.example"}))
+    r = anon.post("/drivers", json=DRIVER, headers={**bad, "Origin": "http://evil.example"})
+    assert r.status_code == 403 and r.json() == {"detail": "Požiadavka z inej stránky sa nepovolila."}
 
 
 # ---- structure ---------------------------------------------------------------------------------------------
@@ -267,7 +272,10 @@ def test_failure_waits_before_answering(monkeypatch):
 
     monkeypatch.setattr(app.auth.asyncio, "sleep", fake_sleep)
     monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 1.0)
+    # 0.8.0 (B9): nothing sent = immediate 401 (no delay); the 1 s delay is for WRONG credentials
     assert _mini("a", "heslo-1234567").get("/x").status_code == 401
+    assert delays == []
+    assert _mini("a", "heslo-1234567").get("/x", headers=basic_header("a", "wrong-password-1")).status_code == 401
     assert delays == [1.0]
     assert _mini("a", "heslo-1234567").get("/x", headers=basic_header("a", "heslo-1234567")).status_code == 200
     assert delays == [1.0]
@@ -295,13 +303,13 @@ def test_failed_http_request_awaits_the_delay_once_and_success_and_exempt_do_not
     monkeypatch.setattr(app.auth.asyncio, "sleep", recorder)
     monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 1.0)
     assert anon.get("/trips").status_code == 401
-    assert calls == [1.0]
+    assert calls == []  # 0.8.0 (B9): nothing sent = no delay
     assert anon.get("/trips", headers=basic_header(TEST_USERNAME, TEST_PASSWORD + "x")).status_code == 401
-    assert calls == [1.0, 1.0]
+    assert calls == [1.0]
     assert anon.get("/trips", headers=GOOD).status_code == 200
     assert anon.get("/health").status_code == 200 and anon.get("/meta").status_code == 200
     assert anon.head("/health").status_code == 405
-    assert calls == [1.0, 1.0]
+    assert calls == [1.0]
 
 
 def test_websocket_without_credentials_is_closed():
@@ -339,12 +347,12 @@ def _all_route_requests():
     return out
 
 
-def test_every_route_except_the_two_exempt_requires_login(anon):
+def test_every_route_except_the_exempt_ones_requires_login(anon):
     reqs = _all_route_requests()
     assert len(reqs) > 50 and ("GET", "/health") in reqs and ("GET", "/meta") in reqs and ("POST", "/backup/import") in reqs
     for method, path in reqs:
-        if (method, path) in EXEMPT:
-            assert anon.request(method, path).status_code == 200
+        if (method, path) in EXEMPT:  # 0.8.0 (B9): the exempt set grew; these only have to get past the login gate
+            assert anon.request(method, path, follow_redirects=False).status_code != 401, (method, path)
             continue
         assert_challenge(anon.request(method, path, follow_redirects=False))
 
