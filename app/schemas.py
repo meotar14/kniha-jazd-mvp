@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, field_validator
 
 
 def _parse_date_sk(value: Any) -> Any:
@@ -53,10 +53,15 @@ class DriverUpdate(DriverCreate):
     pass
 
 
+# One rule for a customer's distance, shared by POST/PUT /customers and the CSV import: greater than 0, a finite number.
+DistanceKm = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+DISTANCE_KM_ADAPTER = TypeAdapter(DistanceKm)
+
+
 class CustomerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     address: str = Field(min_length=3, max_length=256)
-    distance_from_base_km: float = Field(gt=0)
+    distance_from_base_km: DistanceKm
     active_for_generation: bool = True
     vehicle_id: int | None = None
 

@@ -174,7 +174,7 @@ Každý mesačný hárok v Exceli (aj bez plánu) má nastavenú tlač: A4 na š
 
 ## 10. Logo a vodotlač
 
-Do `Nastavení` môžeš zadať adresu loga a stlačiť `Uložiť nastavenia`. Alebo logo nahraj zo súboru: tlačidlom `Vybrať súbor` vyber obrázok (kým nič nevyberieš, stojí vedľa `Nevybraný súbor`) a stlač `Nahrať logo zo súboru`. Podporované sú PNG, JPG, JPEG, WEBP a SVG.
+Do `Nastavení` môžeš zadať adresu loga a stlačiť `Uložiť nastavenia`. Alebo logo nahraj zo súboru: tlačidlom `Vybrať súbor` vyber obrázok (kým nič nevyberieš, stojí vedľa `Nevybraný súbor`) a stlač `Nahrať logo zo súboru`. Podporované sú PNG, JPG, JPEG, WEBP a SVG. Logo smie mať najviac 2 MB.
 
 - Logo je v rohu aplikácie a ako slabá šikmá vodotlač na pozadí.
 - Bez vlastného loga, alebo ak sa vlastné nenačíta, sa použije predvolené logo.

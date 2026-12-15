@@ -106,6 +106,19 @@ def render_trip_export_csv(rows: list[dict]) -> str:
     return buffer.getvalue()
 
 
+EXPORT_AUTHOR = "Kniha jázd"
+
+
+def neutralize_workbook_properties(workbook) -> None:
+    """File properties of an export: the application as author and last editor, nothing personal. The template carries
+    the names of the people who made it; they must not travel in every file a user sends to an office."""
+    props = workbook.properties
+    props.creator = EXPORT_AUTHOR
+    props.lastModifiedBy = EXPORT_AUTHOR
+    for name in ("title", "subject", "keywords", "description", "category"):
+        setattr(props, name, None)
+
+
 def render_trip_export_xlsx(rows: list[dict]) -> bytes:
     workbook = Workbook()
     sheet = workbook.active
@@ -136,6 +149,7 @@ def render_trip_export_xlsx(rows: list[dict]) -> bytes:
                 row["distance_km"],
             ]
         )
+    neutralize_workbook_properties(workbook)
     stream = BytesIO()
     workbook.save(stream)
     return stream.getvalue()
