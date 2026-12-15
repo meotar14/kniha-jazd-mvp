@@ -141,3 +141,9 @@ def test_a_litre_token_keeps_the_litres(litre_text):
 def test_a_bag_line_on_another_line_does_not_force_a_unit():
     d = run("Dátum: 03.12.2026\nDiesel 41,23 l 1,683 69,39 EUR\nTaška 1 ks 0,20\nIČ DPH SK2020999111")
     assert d["marks"]["liters"] == "ok" and "unit_other" not in [w["code"] for w in d["warnings"]]
+
+
+@pytest.mark.parametrize("printed,page,expected", [("41", "x 41,02 l", False), ("1", "x 1,683", False), ("659", "x 1.659", False), ("234,56", "x 1.234,56", False),
+                                                     ("41,23", "x 41,23 l", True), ("41", "Diesel 41 l", True)])
+def test_a_bare_number_without_a_kind_is_also_a_whole_number(printed, page, expected):
+    assert R.evidence(printed, page) is expected

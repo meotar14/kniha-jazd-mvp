@@ -138,6 +138,8 @@ def evidence(printed, ocr_text, kind=None) -> bool:
     passes. Arithmetic catches most mixed values; the human check does the rest."""
     if not isinstance(printed, str) or not printed.strip() or not isinstance(ocr_text, str):
         return False
+    if kind is None and re.fullmatch(r"[\d.,' \u2019]+", norm_page(printed)):
+        kind = "number"                    # a bare number is always compared as a WHOLE number (`41` is not inside `41,02`)
     if kind == "number":
         return bool(number_spans(printed, norm_page(ocr_text), 1))
     needle = norm_ws(norm_page(printed))
