@@ -612,3 +612,10 @@ def test_layout_rules_for_the_narrow_widths():
     assert re.search(r"th\.txt, td\.txt \{[^}]*overflow-wrap:\s*break-word", css) and "overflow-wrap: anywhere; }" not in re.search(r"th\.txt, td\.txt \{[^}]*\}", css).group(0)
     assert re.search(r"\.fuel-est \{[^}]*flex-wrap:\s*nowrap", css)
     assert re.search(r"@media \(max-width: 700px\) \{[^@]*\.actions-col \{ position: static; box-shadow: none; \}", css)
+
+
+# ---------------------------------------------------------------- Y11: the description of the full Excel export
+
+def test_full_excel_export_description_says_it_is_the_whole_vehicle_year():
+    # the file has 12 month sheets of the vehicle's year plus a sheet Tankovania (README of the backend stream, X1)
+    assert re.search(r'downloadMonthPlanFullXlsx\(\)">Plán s tankovaniami \(Excel\)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania\.</p>', HTML)
