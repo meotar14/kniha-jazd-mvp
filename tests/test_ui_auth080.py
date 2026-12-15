@@ -58,6 +58,7 @@ def test_401_in_a_loader_is_an_error_without_a_status_line_and_503_is_a_normal_e
       nextStatus = 401; nextBody = { detail: "Treba sa prihlásiť." };
       let e401 = null; try { await callApi("/trips"); } catch (e) { e401 = e; showError(e); }
       const afterFirst = { prompts: promptCount, announced: announced.length, status: e401.status };
+      auth.prompting = false;                       // the card was closed again: a 503 must not open it
       nextStatus = 503; nextBody = { detail: "Server je dočasne nedostupný, skús to znova." };
       let e503 = null; try { await callApi("/trips"); } catch (e) { e503 = e; showError(e); }
       console.log(JSON.stringify({ afterFirst, prompts: promptCount, announced, msg: e503.message, status: e503.status }));
@@ -440,7 +441,7 @@ function showError(e) { announced.push([String(e), true]); }
 
 
 DIALOG_STUBS = DOM + """
-for (const id of ["u_name", "u_display", "u_role", "u_password", "u_submit", "user_result", "user_result_name", "user_result_pw", "user_form", "user_fields_new", "user_for", "user_for_name", "modal_user_title", "u_note"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+for (const id of ["u_name", "u_display", "u_role", "u_password", "u_submit", "user_result", "user_result_name", "user_result_pw", "user_form", "user_fields_new", "user_for", "user_for_name", "modal_user_title", "u_note", "user_result_done"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
 const calls = []; let usersLoaded = 0, reply = {}; let activeModalId = "modal_user";
 async function callApi(path, method, body) { calls.push([method, path, body]); if (reply.fail) throw new Error("Chyba 409: Meno už existuje."); return {}; }
 async function loadUsers() { usersLoaded += 1; }
@@ -460,11 +461,12 @@ def test_add_user_dialog_checks_the_input_then_creates_and_shows_the_password_on
       const none = calls.length;
       u_password.value = "Abcdefghjkmnpqrs";
       await submitUserDialog({ preventDefault() {} });
-      console.log(JSON.stringify({ msgs, none, calls, loaded: usersLoaded, result: user_result.cls.has("is-hidden"), pw: user_result_pw.textContent, form: user_form.cls.has("is-hidden") }));
+      console.log(JSON.stringify({ msgs, none, calls, loaded: usersLoaded, result: user_result.cls.has("is-hidden"), pw: user_result_pw.textContent, form: user_form.cls.has("is-hidden"), focus: focusLog.slice() }));
     """)
     assert out["msgs"][0].startswith("Meno: 3 až 32 znakov") and out["msgs"][1] == "Heslo musí mať aspoň 15 znakov." and out["none"] == 0
     assert out["calls"] == [["POST", "/users", {"name": "anna.n", "display_name": None, "role": "user", "password": "Abcdefghjkmnpqrs"}]]
     assert out["loaded"] == 1 and out["result"] is False and out["pw"] == "Abcdefghjkmnpqrs" and out["form"] is True
+    assert out["focus"][-1] == "user_result_done"   # the focus stays in the dialog (Escape then wipes the password)
 
 
 @needs_node
@@ -631,3 +633,82 @@ def test_holiday_table_wrapper_has_a_fixed_height_with_its_own_scrollbar_and_a_s
     assert len(re.findall(r"max-height:\s*\d+px", style)) == len(re.findall(r"max-height:\s*\d+px", re.sub(r"\.card-holidays \.table-wrap\s*\{[^}]*\}", "", style))) + 1
     assert not re.search(r"\.card-holidays\s*\{[^}]*(?<!-)height", style)
     assert '<div class="table-wrap"><table id="holidays_table"></table></div>' in HTML
+
+
+# ---------------------------------------------------------------- P9: gap sweep (entering the app, inert page, escaping, Escape in the card)
+
+ENTER_STUBS = """
+const log = []; let booted = 0;
+const document = { body: { setAttribute() {} }, querySelectorAll: () => [] };
+const location = { reload() { log.push("reload"); } };
+function applySession(s) { log.push("apply:" + s.name); } function renderAccount(s) { log.push("account:" + s.name); }
+function showLoginCard(o) { log.push("card:" + JSON.stringify(o)); } function hideLoginCard() { log.push("hide"); }
+async function bootstrap() { booted += 1; log.push("bootstrap"); }
+async function loadUsers() { log.push("users"); } function showError(e) { log.push("error:" + e); }
+"""
+
+
+@needs_node
+def test_entering_the_app_loads_the_page_once_asks_a_forced_change_first_and_reloads_for_another_person():
+    out = run_node(ENTER_STUBS, ["auth", "enterApp"], """
+      const runs = {};
+      await enterApp({ name: "anna", role: "user", must_change_password: true });
+      runs.forced = log.splice(0);                                   // nothing loads before the password is changed (the server answers 403)
+      await enterApp({ name: "anna", role: "user", must_change_password: false });
+      runs.user = log.splice(0);
+      await enterApp({ name: "anna", role: "user", must_change_password: false });   // a re-login after an expiry: the page stays as it is
+      runs.relogin = log.splice(0);
+      await enterApp({ name: "boss", role: "admin", must_change_password: false });  // another person on the same page: a clean start
+      runs.other = log.splice(0);
+      auth.session = null; auth.booted = false;
+      await enterApp({ name: "boss", role: "admin", must_change_password: false });
+      runs.admin = log.splice(0);
+      console.log(JSON.stringify({ runs, booted, appShown: auth.appShown }));
+    """)
+    r = out["runs"]
+    assert r["forced"] == ["apply:anna", 'card:{"mustChange":true}'] and out["booted"] == 2 and out["appShown"] is True
+    assert r["user"] == ["apply:anna", "account:anna", "hide", "bootstrap"] and r["relogin"] == ["apply:anna", "account:anna", "hide"] and r["other"] == ["reload"]
+    assert r["admin"] == ["apply:boss", "account:boss", "hide", "bootstrap", "users"]
+
+
+@needs_node
+def test_login_card_makes_the_page_below_inert_and_gives_it_back():
+    stubs = """
+const els = [{ inert: false, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }, { inert: false, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }];
+const document = { querySelectorAll: sel => (sel.includes(".topnav") ? els : []) };
+"""
+    out = run_node(stubs, ["setAppInert"], """
+      setAppInert(true); const on = els.map(e => [e.inert, e.attrs["aria-hidden"]]);
+      setAppInert(false); const off = els.map(e => [e.inert, e.attrs["aria-hidden"] || null]);
+      console.log(JSON.stringify({ on, off }));
+    """)
+    assert out == {"on": [[True, "true"], [True, "true"]], "off": [[False, None], [False, None]]}
+    assert re.search(r'querySelectorAll\("\.skip, \.topnav, #main"\)', extract_function(SCRIPT, "setAppInert"))   # skip link, header and the whole page body
+
+
+def test_escape_and_keys_in_the_login_card_do_not_reach_the_dialog_handler_of_the_page():
+    assert re.search(r'login_view\.addEventListener\("keydown", event => event\.stopPropagation\(\)\)', SCRIPT)
+    assert 'document.getElementById("modal_user").addEventListener("keydown"' in SCRIPT and 'document.getElementById("modal_confirm").addEventListener("keydown"' in SCRIPT
+
+
+def test_the_new_script_code_never_writes_innerHTML_and_every_interpolated_value_of_the_html_builders_is_escaped_or_numeric():
+    section = SCRIPT[SCRIPT.index("// ===== Sign-in (0.8.0) ====="):SCRIPT.rindex("startPage();")]
+    assert "innerHTML" not in section and "insertAdjacent" not in section and "document.write" not in section and "outerHTML" not in section
+    # the two builders that make markup (the users table): each `${...}` is esc(...), Number(...), a fixed button text or a piece built by the same functions
+    allowed = re.compile(r"^(esc\(.*\)|Number\(.*\)|id|guard|shown|head|emergency|rows|userRowActions\(user, own\)|"
+                         r'user\.is_active \? "(Vypnúť|Zapnúť)" : "(Vypnúť|Zapnúť)"|user\.role === "admin" \? guard : ""|'
+                         r'user\.role === "admin" \? "Urobiť používateľom" : "Urobiť správcom")$')
+    for name in ("userRowActions", "usersTableHtml"):
+        code = extract_function(SCRIPT, name)
+        expressions = re.findall(r"\$\{((?:[^{}]|\{[^{}]*\})*)\}", code)
+        assert expressions, name
+        for expression in expressions:
+            assert allowed.match(expression.strip()), (name, expression)
+
+
+def test_user_text_is_only_ever_written_with_textContent_in_the_chip_dialogs_and_the_account_card():
+    for name, needles in {"applySession": ["user_chip_name.textContent", "user_chip_avatar.textContent"], "renderAccount": ["account_info.textContent"],
+                          "showUserResult": ["user_result_name.textContent", "user_result_pw.textContent"], "openUserDialog": ["user_for_name.textContent"],
+                          "askConfirm": ["confirm_title.textContent", "confirm_text.textContent"]}.items():
+        code = extract_function(SCRIPT, name)
+        assert all(n in code for n in needles), name

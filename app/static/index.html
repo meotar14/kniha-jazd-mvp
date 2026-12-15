@@ -384,6 +384,7 @@
       body:not([data-role="admin"]) #holidays_table .actions-col,
       body:not([data-role="admin"]) #vehicles_table:has(td > input[data-entity]) tr > :first-child,
       body:not([data-role="admin"]) #drivers_table:has(td > input[data-entity]) tr > :first-child { display: none !important; }
+      #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
       .users-actions { flex-wrap: wrap; min-width: 250px; }
       .users-actions .btn-small { min-height: 34px; padding: 4px 10px; }
       .user-pw { display: block; margin: 8px 0 12px; padding: 14px 16px; border: 1px dashed var(--ink); border-radius: 12px; background: var(--panel); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
@@ -899,7 +900,7 @@
             <p>Účet <strong id="user_result_name"></strong> je pripravený. Heslo sa zobrazí len teraz:</p>
             <output class="user-pw" id="user_result_pw"></output>
             <p class="muted">Zapíš si ho alebo ho odovzdaj hneď. Po zatvorení okna sa už nedá zobraziť; pri prvom prihlásení si ho používateľ zmení.</p>
-            <div class="modal-actions"><button type="button" class="btn-primary" onclick="closeUserDialog()">Hotovo</button></div>
+            <div class="modal-actions"><button type="button" id="user_result_done" class="btn-primary" onclick="closeUserDialog()">Hotovo</button></div>
           </div>
         </div>
       </div>
@@ -4031,6 +4032,7 @@
         user_result_pw.textContent = password;
         user_form.classList.add("is-hidden");
         user_result.classList.remove("is-hidden");
+        user_result_done.focus();   // the focus stays inside the dialog, so Escape closes it through closeUserDialog and the password is wiped
       }
 
       async function submitUserDialog(event) {
