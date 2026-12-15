@@ -319,12 +319,13 @@ def assets(filename: str) -> FileResponse:
     safe_name = Path(filename).name
     for directory in (UPLOADS_DIR, BRANDING_DIR):
         asset_path = directory / safe_name
-        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out: 404, never 500)
-        if safe_name in ("", ".", "..") or not asset_path.is_file():
-            continue
+        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out, a name too
+        # long for the file system, a NUL byte: 404, never 500)
         try:
+            if safe_name in ("", ".", "..") or not asset_path.is_file():
+                continue
             asset_path.resolve().relative_to(directory.resolve())
-        except ValueError:
+        except (OSError, ValueError):
             continue
         # nosniff for everything; an SVG opened directly in the browser may carry a script, "sandbox" gives it no origin
         # (no session, no cookies); inside an <img> a script never runs anyway
