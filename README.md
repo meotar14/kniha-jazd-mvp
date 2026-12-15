@@ -97,3 +97,18 @@ V UI vyplníš:
 
 - Detailný prehľad funkcionalít, exportov a väzieb na tankovanie: [`docs/FUNKCIONALITY.md`](docs/FUNKCIONALITY.md)
 - Používateľská príručka: [`docs/UZIVATELSKA_PRIRUCKA.md`](docs/UZIVATELSKA_PRIRUCKA.md)
+
+## Prihlásenie
+
+Aplikácia má jedno prihlasovacie meno a jedno heslo pre všetkých, nastavuje sa v prostredí stacku (`.env`, v Portainere v premenných stacku):
+
+- `APP_USERNAME` – meno, nesmie byť prázdne ani obsahovať dvojbodku.
+- `APP_PASSWORD` – heslo, aspoň 10 znakov. Použi dlhé náhodné heslo, ktoré nepoužívaš nikde inde.
+
+Ak niektorá premenná chýba alebo nespĺňa pravidlá, aplikácia sa nespustí a v logu napíše, ktorú. Vypnúť prihlásenie sa nedá.
+
+Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
+
+Bez prihlásenia ostávajú otvorené len `/health` a `/meta` (kontrola dostupnosti a verzie). Skripty musia posielať údaje, napríklad `curl -u meno:heslo http://localhost:8014/trips`.
+
+Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) by bola samostatná vrstva navyše a nie je súčasťou tejto zmeny. Aplikácia ostáva jeden spoločný účet bez histórie zmien podľa osôb.
