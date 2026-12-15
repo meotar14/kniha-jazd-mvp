@@ -246,14 +246,14 @@ def test_cross_site_get_is_not_blocked():
 @pytest.mark.parametrize(
     "origin,host,public,blocked",
     [
-        ("https://knihajazd.lan", "knihajazd.lan", "https://knihajazd.lan", False),
-        ("http://knihajazd.lan", "knihajazd.lan", "https://knihajazd.lan", True),  # http and https of one name differ
-        ("https://knihajazd.lan:8443", "knihajazd.lan", "https://knihajazd.lan", True),
-        ("http://192.168.1.5:8014", "192.168.1.5:8014", "https://knihajazd.lan", False),  # other host: host-based rule
-        ("http://192.168.1.5:8014", "192.168.1.5:9", "https://knihajazd.lan", True),
-        ("HTTPS://KnihaJazd.LAN", "KNIHAJAZD.lan", "https://knihajazd.lan", False),
+        ("https://kniha.example", "kniha.example", "https://kniha.example", False),
+        ("http://kniha.example", "kniha.example", "https://kniha.example", True),  # http and https of one name differ
+        ("https://kniha.example:8443", "kniha.example", "https://kniha.example", True),
+        ("http://192.0.2.5:8014", "192.0.2.5:8014", "https://kniha.example", False),  # other host: host-based rule
+        ("http://192.0.2.5:8014", "192.0.2.5:9", "https://kniha.example", True),
+        ("HTTPS://Kniha.Example", "KNIHA.example", "https://kniha.example", False),
         ("http://testserver", "testserver", "", False),
-        ("null", "knihajazd.lan", "https://knihajazd.lan", True),
+        ("null", "kniha.example", "https://kniha.example", True),
     ],
 )
 def test_origin_fallback_host_based_and_full_origin_for_the_public_host(origin, host, public, blocked):
@@ -262,8 +262,8 @@ def test_origin_fallback_host_based_and_full_origin_for_the_public_host(origin, 
 
 
 def test_sec_fetch_site_still_decides_alone_even_with_a_public_origin():
-    scope = {"method": "POST", "headers": [(b"sec-fetch-site", b"same-origin"), (b"origin", b"http://elsewhere"), (b"host", b"knihajazd.lan")]}
-    assert auth.BasicAuthMiddleware._is_cross_site(scope, public_origin="https://knihajazd.lan") is False
+    scope = {"method": "POST", "headers": [(b"sec-fetch-site", b"same-origin"), (b"origin", b"http://elsewhere"), (b"host", b"kniha.example")]}
+    assert auth.BasicAuthMiddleware._is_cross_site(scope, public_origin="https://kniha.example") is False
 
 
 # ---- global budget for failed Basic -----------------------------------------------------------------------------
@@ -353,14 +353,14 @@ def test_secure_when_the_app_sees_https():
 
 
 def test_secure_with_https_public_origin_only_for_its_host():
-    assert "Secure" in auth.build_session_cookie("T", _scope("knihajazd.lan"), public_origin="https://knihajazd.lan")
-    assert "Secure" in auth.build_session_cookie("T", _scope("KnihaJazd.LAN"), public_origin="https://knihajazd.lan")
-    assert "Secure" not in auth.build_session_cookie("T", _scope("192.168.1.5:8014"), public_origin="https://knihajazd.lan")
-    assert "Secure" not in auth.build_session_cookie("T", _scope("knihajazd.lan"), public_origin="http://knihajazd.lan")
+    assert "Secure" in auth.build_session_cookie("T", _scope("kniha.example"), public_origin="https://kniha.example")
+    assert "Secure" in auth.build_session_cookie("T", _scope("Kniha.Example"), public_origin="https://kniha.example")
+    assert "Secure" not in auth.build_session_cookie("T", _scope("192.0.2.5:8014"), public_origin="https://kniha.example")
+    assert "Secure" not in auth.build_session_cookie("T", _scope("kniha.example"), public_origin="http://kniha.example")
 
 
 def test_delete_cookie_has_identical_attributes_and_max_age_zero():
-    for scope, origin in ((_scope(), ""), (_scope("knihajazd.lan"), "https://knihajazd.lan")):
+    for scope, origin in ((_scope(), ""), (_scope("kniha.example"), "https://kniha.example")):
         make, kill = auth.build_session_cookie("T", scope, public_origin=origin), auth.build_delete_cookie(scope, public_origin=origin)
         attrs = lambda c: {p.strip().split("=")[0] for p in c.split(";")[1:]} - {"Max-Age", "Expires"}
         assert attrs(make) == attrs(kill) and "Max-Age=0" in kill and kill.startswith("kj_session=;")

@@ -75,7 +75,7 @@ class Settings:
     app_password: str = field(default=os.getenv("APP_PASSWORD", ""), repr=False)
     app_username_file: str = os.getenv("APP_USERNAME_FILE", "")
     app_password_file: str = field(default=os.getenv("APP_PASSWORD_FILE", ""), repr=False)
-    # Optional, e.g. https://knihajazd.lan : cookie Secure flag and full-origin comparison for that host.
+    # Optional, e.g. https://kniha.example : cookie Secure flag and full-origin comparison for that host.
     app_public_origin: str = os.getenv("APP_PUBLIC_ORIGIN", "")
 
     def __post_init__(self) -> None:

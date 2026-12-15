@@ -531,13 +531,13 @@ def test_credentials_in_the_address_are_named_before_any_request_is_made():
     out = run_node("""
 const calls = [], shown = [];
 async function fetch(path) { calls.push(path); return { status: 200 }; }
-const document = { baseURI: "http://user:pass@192.168.1.5/ui" };
+const document = { baseURI: "http://user:pass@192.0.2.5/ui" };
 function initTheme() {}
 function showStartError(text) { shown.push(text); }
 """, ["urlCredentialsProblem", "startPage"], """
       await startPage();
       const withCredentials = { calls: calls.slice(), shown: shown.slice() };
-      document.baseURI = "http://192.168.1.5/ui";
+      document.baseURI = "http://192.0.2.5/ui";
       console.log(JSON.stringify({ withCredentials, plain: urlCredentialsProblem(), noBase: (document.baseURI = "not a url", urlCredentialsProblem()) }));
     """)
     assert out == {"withCredentials": {"calls": [], "shown": [CRED_TEXT]}, "plain": "", "noBase": ""}, out

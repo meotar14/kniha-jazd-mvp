@@ -90,8 +90,8 @@ def test_repr_never_shows_the_password_or_file_content(tmp_path):
 
 @pytest.mark.parametrize(
     "value,origin",
-    [("https://knihajazd.lan", "https://knihajazd.lan"), ("HTTPS://KnihaJazd.LAN/", "https://knihajazd.lan"),
-     ("http://192.168.1.5:8014", "http://192.168.1.5:8014"), ("https://kniha.example:8443", "https://kniha.example:8443"),
+    [("https://kniha.example", "https://kniha.example"), ("HTTPS://Kniha.Example/", "https://kniha.example"),
+     ("http://192.0.2.5:8014", "http://192.0.2.5:8014"), ("https://kniha.example:8443", "https://kniha.example:8443"),
      ("", ""), ("   ", "")],
 )
 def test_public_origin_valid_and_normalised(value, origin):
@@ -101,8 +101,8 @@ def test_public_origin_valid_and_normalised(value, origin):
 
 @pytest.mark.parametrize(
     "value",
-    ["knihajazd.lan", "ftp://knihajazd.lan", "https://", "https://knihajazd.lan/app", "https://knihajazd.lan?x=1",
-     "https://knihajazd.lan#f", "https://user:pw@knihajazd.lan", "https://knihajazd.lan:abc", "javascript:alert(1)"],
+    ["kniha.example", "ftp://kniha.example", "https://", "https://kniha.example/app", "https://kniha.example?x=1",
+     "https://kniha.example#f", "https://user:pw@kniha.example", "https://kniha.example:abc", "javascript:alert(1)"],
 )
 def test_public_origin_must_be_an_origin_only(value):
     with pytest.raises(ConfigError, match="APP_PUBLIC_ORIGIN"):
@@ -110,8 +110,8 @@ def test_public_origin_must_be_an_origin_only(value):
 
 
 def test_public_origin_parts():
-    s = Settings(app_username="anna", app_password=GOOD_PW, app_public_origin="https://knihajazd.lan:8443")
-    assert (s.public_origin_scheme, s.public_origin_host) == ("https", "knihajazd.lan:8443")
+    s = Settings(app_username="anna", app_password=GOOD_PW, app_public_origin="https://kniha.example:8443")
+    assert (s.public_origin_scheme, s.public_origin_host) == ("https", "kniha.example:8443")
     s = Settings(app_username="anna", app_password=GOOD_PW)
     assert (s.public_origin_scheme, s.public_origin_host) == ("", "")
 
