@@ -152,10 +152,10 @@ def test_health_and_meta_are_open(anon):
 
 
 def test_head_on_exempt_paths_passes_the_gate(anon):
-    # HEAD is exempt from the login; the app itself has no HEAD handler for them (405), which is not a login answer
+    # HEAD is exempt from the login; the app has no HEAD handler for them, so its own answer is 405 (not a login answer)
     for path in ("/health", "/meta"):
         r = anon.head(path)
-        assert r.status_code != 401 and "www-authenticate" not in r.headers
+        assert r.status_code == 405 and "www-authenticate" not in r.headers, path
 
 
 @pytest.mark.parametrize(
@@ -274,12 +274,34 @@ def test_failure_waits_before_answering(monkeypatch):
 
 
 def test_default_failure_delay_is_one_second():
-    import importlib
+    # the autouse fixture sets the constant to 0 for the other tests; read the real value from a fresh import
+    code = "import app.auth as a; print(a.AUTH_FAILURE_DELAY_SECONDS)"
+    import os
 
+    env = {k: v for k, v in os.environ.items()}
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "1.0"
+
+
+def test_failed_http_request_awaits_the_delay_once_and_success_and_exempt_do_not(anon, monkeypatch):
     import app.auth
 
-    src = Path(app.auth.__file__).read_text(encoding="utf-8")
-    assert "AUTH_FAILURE_DELAY_SECONDS = 1.0" in src
+    calls = []
+
+    async def recorder(seconds):
+        calls.append(seconds)
+
+    monkeypatch.setattr(app.auth.asyncio, "sleep", recorder)
+    monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 1.0)
+    assert anon.get("/trips").status_code == 401
+    assert calls == [1.0]
+    assert anon.get("/trips", headers=basic_header(TEST_USERNAME, TEST_PASSWORD + "x")).status_code == 401
+    assert calls == [1.0, 1.0]
+    assert anon.get("/trips", headers=GOOD).status_code == 200
+    assert anon.get("/health").status_code == 200 and anon.get("/meta").status_code == 200
+    assert anon.head("/health").status_code == 405
+    assert calls == [1.0, 1.0]
 
 
 def test_websocket_without_credentials_is_closed():
