@@ -322,3 +322,46 @@ def test_open_and_close_both_wipe_the_password_fields():
     """)
     assert out["afterOpen"]["shown"] == "" and out["afterOpen"]["input"] == "Vygenerovane-Heslo-1"   # the field holds the freshly generated suggestion, never an old password
     assert out["afterClose"] == {"shown": "", "input": ""}
+
+
+# ---------------------------------------------------------------- 8: a failed refuel refresh after the restore is said, and the table is cleared
+
+IMPORT_STUBS = """
+const log = [];
+const els = { backup_replace: { checked: false }, backup_import_file: { files: [{}] } };
+const document = { activeElement: null, getElementById: id => els[id] || null };
+const backup_replace = els.backup_replace;
+let refuelFails = null;
+function getSelectedBackupSections() { return ["settings", "drivers"]; }
+function confirm() { return true; }
+class FormData { append() {} }
+async function apiFetch() { return { ok: true, status: 200, text: async () => JSON.stringify({ imported: true }) }; }
+async function readApiPayload(res) { return JSON.parse(await res.text()); }
+function apiFailure() { return new Error("x"); }
+function show() { log.push("show"); } function showError(e) { log.push("error:" + (e && e.message || e)); }
+const loaders = ["loadSettings", "loadVehicles", "loadDrivers", "loadCustomers", "loadMonthPlans", "loadVehicleConsumptionSummary", "loadHolidays", "loadTripsFiltered"];
+for (const n of loaders) globalThis[n] = async () => {};
+async function loadRefuelsByMonth() { if (refuelFails) throw new Error(refuelFails); log.push("refuels-ok"); }
+function clearRefuelsView() { log.push("refuels-cleared"); }
+"""
+
+
+@needs_node
+def test_restore_with_a_failed_refuel_refresh_clears_the_table_and_says_so():
+    out = run_node(IMPORT_STUBS, ["restoreModeInfo", "importBackupJson"], """
+      refuelFails = "Chyba 500: Server vrátil chybu, skús to znova.";
+      await importBackupJson();
+      console.log(JSON.stringify({ log }));
+    """)
+    assert "refuels-cleared" in out["log"]
+    errors = [e for e in out["log"] if e.startswith("error:")]
+    assert len(errors) == 1 and "tankovania" in errors[0] and "Server vrátil chybu" in errors[0], out
+
+
+@needs_node
+def test_restore_with_a_good_refuel_refresh_stays_quiet():
+    out = run_node(IMPORT_STUBS, ["restoreModeInfo", "importBackupJson"], """
+      await importBackupJson();
+      console.log(JSON.stringify({ log }));
+    """)
+    assert out["log"] == ["show", "refuels-ok"], out

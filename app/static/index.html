@@ -2794,7 +2794,11 @@
           show(payload);
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
-          await loadRefuelsByMonth().catch(() => {});
+          try { await loadRefuelsByMonth(); }
+          catch (e) {   // the restore worked, only this list could not be refreshed: an old table must not pass for the new state
+            clearRefuelsView();
+            showError(`Záloha sa obnovila, ale tankovania sa nepodarilo znova načítať (${(e && e.message) || e}). Obnov stránku alebo načítaj tankovania znova.`);
+          }
         } catch (e) { showError(e); }
       }
 
