@@ -30,8 +30,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      APP_USERNAME: ${APP_USERNAME:?Nastav APP_USERNAME (prihlasovacie meno)}
-      APP_PASSWORD: ${APP_PASSWORD:?Nastav APP_PASSWORD (heslo, aspoň 10 znakov)}
+      # Núdzový účet: buď APP_USERNAME/APP_PASSWORD, alebo súbory APP_USERNAME_FILE/APP_PASSWORD_FILE (cesta v kontajneri,
+      # súbor treba pripojiť, napr. cez volumes). Compose sa preto nezastaví pri prázdnej hodnote; ak nie je platný ani
+      # jeden zdroj, aplikácia sa nespustí a napíše prečo.
+      APP_USERNAME: ${APP_USERNAME:-}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      APP_USERNAME_FILE: ${APP_USERNAME_FILE:-}
+      APP_PASSWORD_FILE: ${APP_PASSWORD_FILE:-}
+      APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:-}
+      APP_HASH_CONCURRENCY: ${APP_HASH_CONCURRENCY:-}
     ports:
       - "${APP_PORT}:8000"
     healthcheck:

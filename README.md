@@ -12,7 +12,7 @@ Potrebuješ Docker s Compose. V adresári s týmto repozitárom:
 cp .env.example .env
 ```
 
-Potom `.env` otvor a uprav, ešte pred prvým spustením: `POSTGRES_DATA_PATH` (adresár na hostiteľovi), `POSTGRES_PASSWORD`, `APP_USERNAME` a `APP_PASSWORD` (heslo aspoň 10 znakov). So vzorovými hodnotami z `.env.example` sa aplikácia nespustí a kontajner sa bude dokola reštartovať. Pravidlá prihlásenia sú v časti Prihlásenie na konci tohto súboru.
+Potom `.env` otvor a uprav, ešte pred prvým spustením: `POSTGRES_DATA_PATH` (adresár na hostiteľovi), `POSTGRES_PASSWORD`, `APP_USERNAME` a `APP_PASSWORD` (núdzový účet, heslo aspoň 10 znakov, odporúča sa 15 a viac). So vzorovými hodnotami z `.env.example` sa aplikácia nespustí a kontajner sa bude dokola reštartovať. Pravidlá prihlásenia sú v časti Prihlásenie na konci tohto súboru, postup po prechode z 0.7.0 v časti Prechod z 0.7.0.
 
 ```bash
 mkdir -p /path/to/appdata/kniha-jazd/postgres
@@ -23,11 +23,11 @@ Prvý príkaz vytvorí adresár, ktorý máš v `POSTGRES_DATA_PATH`: cestu v pr
 
 Po spustení:
 
-- webové rozhranie: `http://localhost:8014/ui` (prehliadač sa opýta na meno a heslo z `APP_USERNAME` a `APP_PASSWORD`)
+- webové rozhranie: `http://localhost:8014/ui` (aj `/ui/`; adresa `/` presmeruje na `/ui`). Stránka ukáže vlastné prihlasovacie okno, nie okno prehliadača. Prvý raz sa prihlás núdzovým účtom z `APP_USERNAME` a `APP_PASSWORD`, ďalších používateľov založ v `Nastaveniach`.
 - dokumentácia API (Swagger): `http://localhost:8014/docs`
 - kontrola stavu: `http://localhost:8014/health`
 
-Adresa `/meta` vráti verziu aplikácie a kontaktné e-maily.
+Adresa `/meta` vráti verziu aplikácie a kontaktné e-maily. `/health` a `/meta` odpovedajú aj na `HEAD`.
 
 ## 2. Nastavenie (`.env`)
 
@@ -41,19 +41,24 @@ Súbor `.env.example` má tieto kľúče:
 | `POSTGRES_HOST` | server databázy, pri tomto Compose súbore `db` | aplikácia |
 | `POSTGRES_PORT` | port databázy, `5432` | aplikácia |
 | `POSTGRES_DATA_PATH` | adresár na hostiteľovi, kde PostgreSQL drží dáta | len `docker-compose.yml` |
-| `APP_USERNAME` | prihlasovacie meno, bez dvojbodky; povinné, bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
-| `APP_PASSWORD` | prihlasovacie heslo, aspoň 10 znakov; povinné, bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
+| `APP_USERNAME` | meno núdzového účtu, bez dvojbodky; povinné (alebo cez `APP_USERNAME_FILE`), bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
+| `APP_PASSWORD` | heslo núdzového účtu, aspoň 10 znakov (odporúča sa 15 a viac); povinné (alebo cez `APP_PASSWORD_FILE`), bez neho sa aplikácia nespustí | aplikácia |
+| `APP_USERNAME_FILE`, `APP_PASSWORD_FILE` | voliteľné: cesta k súboru v kontajneri (Docker secrets), obsah súboru je meno, resp. heslo | aplikácia |
+| `APP_PUBLIC_ORIGIN` | voliteľné: adresa, pod ktorou používatelia otvárajú aplikáciu cez HTTPS, napríklad `https://kniha.example.com` (len pôvod, bez cesty) | aplikácia |
+| `APP_HASH_CONCURRENCY` | voliteľné: koľko hesiel sa smie hashovať naraz, 1 až 16, predvolene 2 (jedno hashovanie potrebuje asi 64 MiB pamäte) | aplikácia |
 | `APP_PORT` | port na hostiteľovi, na ktorom je aplikácia (vnútri kontajnera 8000) | len `docker-compose.yml` |
 
-Aplikácia číta kľúče `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `APP_USERNAME` a `APP_PASSWORD` (`app/config.py`). Ak chýbajú kľúče databázy, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
+Aplikácia číta kľúče `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `APP_USERNAME`, `APP_PASSWORD`, `APP_USERNAME_FILE`, `APP_PASSWORD_FILE`, `APP_PUBLIC_ORIGIN` a `APP_HASH_CONCURRENCY` (`app/config.py`). Ak chýbajú kľúče databázy, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
 
-Pri štarte si aplikácia sama vytvorí tabuľky a doplní chýbajúce stĺpce. Samostatné migrácie nie sú.
+Pri štarte si aplikácia sama vytvorí tabuľky (aj `users` a `sessions`) a doplní chýbajúce stĺpce. Samostatné migrácie nie sú.
 
 ## 3. Bezpečnosť a prevádzka
 
-- Aplikácia má jedno spoločné prihlasovacie meno a heslo (`APP_USERNAME`, `APP_PASSWORD`, pozri časť Prihlásenie nižšie). Beží na obyčajnom HTTP, preto ju nevystavuj do internetu bez reverzného proxy s certifikátom alebo bez obmedzenia prístupu na sieti.
+- Prihlásenie má núdzový účet z prostredia (`APP_USERNAME`, `APP_PASSWORD`) a používateľov založených vo webe, pozri časť Prihlásenie nižšie. Aplikácia beží na obyčajnom HTTP, preto ju nevystavuj do internetu bez reverzného proxy s certifikátom alebo bez obmedzenia prístupu na sieti. Cez obyčajné HTTP putuje heslo pri prihlásení aj cookie relácie bez šifrovania.
+- Aplikácia musí bežať ako JEDEN proces uvicornu (Dockerfile to tak robí, bez `--workers`): počítadlo zlých pokusov, čakanie pri mene a fronta hashovania sú v pamäti procesu.
 - Heslo v `POSTGRES_PASSWORD` zmeň z hodnoty v `.env.example`.
-- Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor.
+- Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor. Logo smie mať najviac 2 MB; väčšie server odmietne s textom `Logo je príliš veľké (najviac 2 MB).` Nové logo zmaže staršie súbory loga s inou príponou. Logo si prehliadač vyžiada znova pri každom načítaní stránky (`Cache-Control: no-cache`, server neodpovedá 304); pri bežnom logu (najviac 2 MB) je to lacné.
+- Aplikácia sama neobmedzuje veľkosť nahrávaných dát (logo, import zálohy, import CSV): limit loga 2 MB sa kontroluje až po prijatí nahraného súboru. Ak aplikáciu vystavíš mimo dôveryhodnej siete, nastav limit veľkosti požiadavky na reverznom proxy, napríklad `client_max_body_size 20m;` v nginxe. Aj najväčšia záloha bežnej inštalácie sa do toho vojde.
 - Databáza je v adresári `POSTGRES_DATA_PATH`. Zálohuj ju aj JSON zálohou z aplikácie.
 
 ## 4. Image a značky na GHCR
@@ -67,12 +72,13 @@ Image je `ghcr.io/meotar14/kniha-jazd-mvp`. Pri publikovaní sa nahrá so značk
 - Generuje chýbajúce jazdy do cieľového nájazdu plánu. Uprednostňuje pracovné dni, vynecháva sviatky a dni s ručnými jazdami, zohľadňuje dátumy tankovaní. Voliteľne vyčlení podiel súkromných km (rozhranie ponúka 10 %).
 - Ráta report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
 - Ukazuje pri ručných jazdách informatívny odhad paliva. Nie je to účtovný údaj, neukladá sa a nie je v exportoch.
-- Exportuje jazdy do CSV a Excelu (`Jazdy plánu (Excel)` je šablóna knihy jázd s hárkami `MM_<rok>`, `Export filtrovaných jázd (Excel)` je jednoduchý zošit s jedným hárkom `Kniha jázd`), plán s tankovaniami (`Plán s tankovaniami (Excel)`, šablóna s hárkom `Tankovania`) a report do CSV (`Report (CSV)`).
-- Importuje zákazníkov z CSV (najviac 2 MB a 1000 dátových riadkov, kódovanie UTF-8).
-- Zálohuje a obnovuje údaje po sekciách do JSON.
+- Exportuje jazdy do CSV a Excelu (`Jazdy plánu (Excel)` je šablóna knihy jázd s hárkami `MM_<rok>`, každý mesačný hárok má nastavenú tlač (A4 na šírku, jedna strana na šírku, riadky 5 až 6 sa opakujú), `Export filtrovaných jázd (Excel)` je jednoduchý zošit s jedným hárkom `Kniha jázd`; vo vlastnostiach súborov Excelu je ako autor aj posledný editor len `Kniha jázd`, mená autorov šablóny sa v exportoch nenesú), plán s tankovaniami (`Plán s tankovaniami (Excel)`, šablóna s hárkom `Tankovania`) a report do CSV (`Report (CSV)`).
+- Importuje zákazníkov z CSV (najviac 2 MB a 1000 dátových riadkov, kódovanie UTF-8; názov najviac 128 a adresa najviac 256 znakov, duplicity v súbore sa hlásia ako chyby riadku).
+- Zálohuje a obnovuje údaje po sekciách do JSON. Používatelia a relácie v zálohe nie sú.
+- Prihlasuje núdzový účet a používateľov z webu v rolách Správca a Používateľ.
 - Má štátne sviatky Slovenska a vlastné dni voľna.
 
-Čo aplikácia nerobí: nemá používateľské účty (je jedno spoločné prihlásenie, pozri časť Prihlásenie), nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy“ v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
+Čo aplikácia nerobí: nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy“ v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
 
 ## 6. Online odhad vzdialenosti
 
@@ -97,7 +103,9 @@ Pravidlá importu:
 - Úplná obnova je len pri `replace_existing=true` a všetkých ôsmich sekciách. Zmaže všetky údaje a nahrá ich zo súboru. Súbor musí mať sedem hlavných sekcií (všetky okrem `holidays`), inak vráti 400 a nič nezmení. Bez `holidays` v súbore ostanú uložené sviatky. Ak je `settings` v súbore prázdne (`null` alebo `{}`), nastavenia ostanú ako sú. Ak kľúč `settings` v súbore celkom chýba, úplná obnova vráti 400 a nič nezmení.
 - Inak ide o čiastočný import. Sekcie, ktoré súbor nemá, sa preskočia a ostatné tabuľky sa nemažú. Záznamy sa párujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, vozidla a mesiaca plánu a dátumu sviatku. Záznamy, ku ktorým sa nenájde nadradený záznam, sa preskočia. Odpoveď ukazuje, čo sa použilo a čo sa preskočilo.
 - Pri `replace_existing=true` a len niektorých sekciách sa uložené jazdy (ak je vybraná sekcia `trips`) a tankovania (ak je vybraná sekcia `refuels`) tých plánov, ku ktorým súbor obsahuje jazdy, resp. tankovania, najprv zmažú a nahradia údajmi zo súboru. Pri `false` sa údaje len dopĺňajú a aktualizujú.
-- Pozor na predvolené nastavenie v stránke: v `Nastaveniach` má časť `Záloha a obnova` pod nadpisom `Import` všetky sekcie zaškrtnuté a voľbu `Úplná obnova vybraných sekcií` zapnutú. Ak vyberieš súbor úplnej zálohy a stlačíš `Importovať vybrané sekcie` bez zmeny, nahradia sa všetky aktuálne údaje údajmi zo súboru (stránka sa predtým spýta, či pokračovať). Neúplný súbor server odmietne a nič nezmení. Ak chceš údaje len doplniť, `Úplná obnova vybraných sekcií` vypni (v API `replace_existing=false`).
+- V stránke (`Nastavenia`, `Záloha a obnova`, `Import`) je voľba `Nahradiť existujúce jazdy a tankovania` na začiatku vypnutá a sekcie sú zaškrtnuté všetky. Riadok pod voľbou vždy hovorí, čo sa pri aktuálnom výbere stane: bez voľby sa vybrané sekcie zlúčia bez mazania, s voľbou a niektorými sekciami sa nahradia jazdy a tankovania z plánov v súbore a ostatné sekcie sa zlúčia, s voľbou a všetkými ôsmimi sekciami ide o úplnú obnovu (červený riadok). Rovnaký text je v otázke pred spustením. Úplná obnova vyžaduje úplnú zálohu, neúplný súbor server odmietne a nič nezmení. Pozor: v API je `replace_existing` predvolene `true`.
+- Používatelia a relácie (tabuľky `users` a `sessions`) nie sú sekciou zálohy. Obnova ich nikdy nemení ani nemaže, ani pri úplnej obnove.
+- Číslo zapísané ako reťazec JSON alebo ako logická hodnota, ktoré sa nedá prečítať alebo nie je konečné, server odmietne s 400 pred akýmkoľvek zápisom a pomenuje sekciu, riadok a pole. Holé tokeny JSON NaN, Infinity, -Infinity a 1e999 odmietnu celý súbor bez udania miesta (`Súbor zálohy obsahuje neplatné číslo (NaN alebo nekonečno). Nič sa nezmenilo.`). Každá vybraná sekcia v súbore musí byť zoznam záznamov (prázdny zoznam `[]` je platný) a `meta.sections` zoznam, inak 400 s názvom sekcie a nič sa nezmení. Export s takým záznamom sa nevytvorí (409) a pomenuje prvý chybný záznam. Iná chyba importu dá všeobecný text `Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.`, podrobnosti sú len v logu servera Ak databáza neodpovedá, server odpovie 503 `Databáza neodpovedá, skús to znova. Nič sa nezmenilo.`
 - Import beží v jednej transakcii: pri chybe sa nič nezmení.
 
 ## 8. Testy
@@ -108,23 +116,60 @@ Testy bežia lokálne, na vymyslených dátach, v pamäti (SQLite), bez servera 
 python -m pytest
 ```
 
-Závislosti sú v `requirements-dev.txt`. Podrobnosti sú v `tests/README.md`.
+Závislosti sú v `requirements-dev.txt`. Podrobnosti sú v `tests/README.md`. Celú sadu spustíš príkazom `pytest` (časť skúša stránku v Node, treba `node`; test s LibreOffice sa preskočí, ak `soffice` nie je).
 
 ## Prihlásenie
 
-Aplikácia má jedno prihlasovacie meno a jedno heslo pre všetkých, nastavuje sa v prostredí stacku (`.env`, v Portainere v premenných stacku):
+Stránka má vlastné prihlasovacie okno (nie okno prehliadača). Prihlásiť sa dá dvoma spôsobmi:
 
-- `APP_USERNAME` – meno, nesmie byť prázdne ani obsahovať dvojbodku.
-- `APP_PASSWORD` – heslo, aspoň 10 znakov. Použi dlhé náhodné heslo, ktoré nepoužívaš nikde inde.
+- **Núdzový účet** z prostredia stacku (`.env`, v Portainere premenné stacku). Je to stály záložný kľúč a vždy je Správca. Nikde sa neukladá do databázy a v `Nastaveniach` je len zobrazený.
+  - `APP_USERNAME` a `APP_PASSWORD`, alebo `APP_USERNAME_FILE` a `APP_PASSWORD_FILE` (cesta k súboru v kontajneri; obsah súboru je hodnota, koncový nový riadok sa odreže). Ak sú nastavené obe možnosti, vyhrá obyčajná premenná (prázdna sa počíta ako nenastavená). Súbor sa musí dať prečítať a nesmie byť prázdny, inak sa aplikácia nespustí.
+  - Meno nesmie byť prázdne ani obsahovať dvojbodku. Heslo má mať aspoň 10 znakov, inak sa aplikácia nespustí. Heslo s 10 až 14 znakmi sa prijme, ale pri štarte sa do logu zapíše upozornenie: meno núdzového účtu sa dá zistiť (je v zozname používateľov v `Nastaveniach`), takže jeho jedinou ochranou je heslo. Použi 15 a viac znakov, náhodne.
+  - Núdzový účet sa nikdy nezamkne. Zlé pokusy majú spoločný rozpočet (1 za sekundu, najviac 30 za minútu): nad rozpočet server odpovie 429 s hlavičkou `Retry-After`, správne heslo prejde vždy.
+  - Mení sa len v prostredí stacku a stack sa potom nasadí znova. Pri každom štarte sa relácie núdzového účtu zrušia.
+  - V hesle používaj písmená, číslice a znaky `-_.`. Znak `$` si vykladá Compose (pre doslovný `$` napíš `$$`) a v súbore `.env` sa pokazí `#`, úvodzovky aj medzery na okrajoch.
+- **Používatelia z webu.** Správca ich zakladá v `Nastaveniach`, v karte `Používatelia`: meno (3 až 32 znakov, písmená bez diakritiky, číslice, `.`, `_`, `-`, jedinečné bez ohľadu na veľkosť písmen, nie meno núdzového účtu), rola a heslo (aspoň 15 znakov, najviac 1024 bajtov). Heslo, ktoré nastavil správca, je dočasné: používateľ si pri prvom prihlásení musí zvoliť vlastné (do tej doby server odpovedá 403 `Najprv si zmeň heslo.` na všetko okrem `/auth/*`). Vlastné heslo si používateľ mení v `Môj účet` (`POST /auth/password`; zmena ukončí jeho ostatné relácie). Správca môže používateľa vypnúť, nastaviť mu nové heslo (ukončí jeho relácie), zrušiť mu čakanie, zmazať ho a zmeniť rolu. Seba nesmie vypnúť, zmazať ani zmeniť na Používateľa a vlastné heslo mení v `Môj účet`.
+  - Po 10 zlých heslách pre jedno meno sa toto meno na 60 sekúnd zamkne (aj pre správne heslo). Čakanie je v pamäti procesu a správca ho môže zrušiť (`Odomknúť`). Stránka počas čakania formulár neblokuje: odpočítavanie je len informácia a každé odoslanie ide na server, ktorý odpovie hneď. Zlé prihlásenie sa pred odpoveďou 401 zdrží asi o sekundu a odpovie rovnako pre neznáme meno, vypnutého používateľa aj zlé heslo. Keď je fronta hashovania plná (2 bežia, 4 čakajú), odpoveď je 429 `Server je zaneprázdnený, skús to za chvíľu.`
 
-Najprv nastav `APP_USERNAME` a `APP_PASSWORD` v stacku (premenné stacku v Portainere alebo `.env`) a až potom stack znovu nasaď. S novým obrazom a bez týchto premenných sa aplikácia nespustí a kontajner sa bude dokola reštartovať, kým ich nenastavíš.
+Roly: **Správca** (`admin`) môže všetko. **Používateľ** (`user`) vedie knihu jázd (jazdy, plány, tankovania, zákazníci, exporty, generovanie) a číta zoznamy. Len pre Správcu sú tieto cesty (rovnaký zoznam je v `tests/test_roles.py`):
 
-V hesle používaj písmená, číslice a znaky `-_.`. Znak `$` si vykladá Compose (pre doslovný `$` napíš `$$`) a v súbore `.env` sa pokazí `#`, úvodzovky aj medzery na okrajoch.
+- `GET /users`, `POST /users`, `PUT /users/{id}`, `PUT /users/{id}/password`, `POST /users/{id}/unlock`, `DELETE /users/{id}`,
+- `GET /backup/export`, `POST /backup/import`,
+- `PUT /settings`, `POST /settings/logo`,
+- `POST /vehicles`, `PUT /vehicles/{id}`, `DELETE /vehicles/{id}`, `POST /vehicles/bulk-delete`,
+- `POST /drivers`, `PUT /drivers/{id}`, `DELETE /drivers/{id}`, `POST /drivers/bulk-delete`,
+- `POST /holidays`, `DELETE /holidays/{id}`.
 
-Ak niektorá premenná chýba alebo nespĺňa pravidlá, aplikácia sa nespustí a v logu napíše, ktorú. Vypnúť prihlásenie sa nedá.
+Používateľ dostane na ne 403 `Na túto akciu treba oprávnenie správcu.` Rola sa číta z databázy pri každej požiadavke, takže zmena roly, vypnutie aj zmazanie platia hneď.
 
-Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Na iPhone alebo iPade sa prihlasovacie okno nemusí zobraziť vo webovej aplikácii pridanej na plochu (neoverené); otvor stránku v bežnej karte Safari. Meno a heslo nepíš do adresy (`http://meno:heslo@adresa:8014/ui`): stránka sa vtedy načíta, ale prehliadač odmietne volania servera, ktoré stránka robí na pozadí (napríklad načítanie zoznamov a ukladanie). Zadaj ich do prihlasovacieho okna prehliadača. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
+### Relácie a cookie
 
-Bez prihlásenia ostávajú otvorené len `/health` a `/meta` (kontrola dostupnosti a verzie). Skripty musia posielať údaje, napríklad `curl -u meno:heslo http://localhost:8014/trips`.
+Po prihlásení (`POST /auth/login`) server nastaví cookie `kj_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`, platnosť 30 dní). V databáze (tabuľka `sessions`) je len SHA-256 hodnoty cookie. Relácia vyprší po 7 dňoch nečinnosti alebo po 30 dňoch od prihlásenia; stránka vtedy ukáže prihlasovacie okno s textom `Platnosť prihlásenia vypršala.` Odhlásenie (`POST /auth/logout`, v stránke `Odhlásiť` v ponuke používateľa) reláciu zmaže a vždy odpovie 204, aj keď databáza nie je dostupná: stránka vtedy zabudne cookie, ale skopírovaný token ostane platný až do vypršania relácie. Odpovede s osobnými údajmi (`/auth/*`, `/users`, `/settings`, záloha, exporty CSV a Excel) majú `Cache-Control: no-store`, prehliadač ich neukladá do pamäte. Všetkých odhlásiš tak, že zmažeš riadky z tabuľky `sessions` (relácie núdzového účtu zruší aj reštart aplikácie).
 
-Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) je samostatná vrstva navyše a aplikácia ho sama neposkytuje. Každý zápis (okrem `GET`, `HEAD` a `OPTIONS`) aplikácia kontroluje vždy, aj na obyčajnom HTTP. Ak prehliadač pošle `Sec-Fetch-Site`, rozhoduje samotná hodnota: `same-origin` alebo `none` prejde, každá iná sa odmietne so stavom 403, aj keď sa `Origin` rovná `Host`. Ak `Sec-Fetch-Site` chýba (napríklad Chromium na adrese v domácej sieti bez HTTPS), musí sa časť hlavičky `Origin` za schémou (`http://`), ak ju prehliadač pošle, rovnať hlavičke `Host`, inak príde 403. Požiadavka bez oboch hlavičiek (`curl`, skripty) prejde. V aplikácii je jeden spoločný účet, bez histórie zmien podľa osôb.
+Príznak `Secure` sa na cookie pridá, keď požiadavka prišla cez HTTPS, alebo keď je nastavené `APP_PUBLIC_ORIGIN` s `https://` a hlavička `Host` sa rovná tomuto pôvodu (pre reverzný proxy, ktorý schéme nepovie). Cez obyčajné HTTP cookie `Secure` nemá a ide nešifrovane. `APP_PUBLIC_ORIGIN` slúži aj na porovnanie `Origin` pri zápisoch (celý pôvod vrátane schémy).
+
+### Otvorené cesty a HTTP Basic
+
+Každá odpoveď okrem obalu stránky (`/ui`), súborov `/assets`, `/health`, `/meta` a `/` nesie `Cache-Control: no-store`, aj chyby 401, 403, 404 a 422 (výnimka je neočakávaná chyba servera 500, tá nemá žiadnu hlavičku o ukladaní), takže ich neukladá ani spoločná vyrovnávacia pamäť, ani prehliadač pri návrate späť. Každé číselné pole v požiadavke musí byť konečné číslo: NaN, Infinity a 1e999 server odmietne s 422 `Zadaj konečné číslo.`
+
+Bez prihlásenia sú otvorené len: `GET` a `HEAD` na `/health` a `/meta` (bez parametrov v adrese), na `/ui`, `/ui/` a `/` (`/` presmeruje na `/ui`), a `POST /auth/login`, `POST /auth/logout`, `GET /auth/session`. Všetko ostatné vrátane `/docs`, exportov a zálohy odpovie 401 `Treba sa prihlásiť.`; ak nebolo poslané nič, bez čakania.
+
+HTTP Basic prijíma server už len pre núdzový účet, mlčky (bez hlavičky `WWW-Authenticate`, takže prehliadač nikdy neukáže vlastné okno). Hodí sa pre skripty: `curl -u meno:heslo http://localhost:8014/trips`. Platná cookie má prednosť. Heslo sa pri Basic posiela len zakódované (base64) a cez HTTP ho prečíta ten, kto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) je samostatná vrstva navyše.
+
+Každý zápis (okrem `GET`, `HEAD` a `OPTIONS`) aplikácia kontroluje vždy, aj na obyčajnom HTTP. Ak prehliadač pošle `Sec-Fetch-Site`, rozhoduje samotná hodnota: `same-origin` alebo `none` prejde, každá iná sa odmietne so stavom 403 `Požiadavka z inej stránky sa nepovolila.` Ak `Sec-Fetch-Site` chýba, musí sa časť hlavičky `Origin` za schémou, ak ju prehliadač pošle, rovnať hlavičke `Host`, inak príde 403. Požiadavka bez oboch hlavičiek (`curl`, skripty) prejde. Táto kontrola ide pred kontrolou údajov. Aplikácia nezaznamenáva zmeny podľa osôb; do logu kontajnera sa píšu len riadky o prihlásení, zakladaní a zmenách používateľov (bez hesiel).
+
+## Prechod z 0.7.0
+
+- Čo sa mení: pribudne prihlasovacie okno stránky, používatelia a roly vo webe, relácie v databáze. Pri prvom štarte sa vytvoria tabuľky `users` a `sessions`, údaje knihy jázd sa nemenia.
+- Čo nastaviť: nič povinné. Doterajšie `APP_USERNAME` a `APP_PASSWORD` ostávajú ako núdzový účet. Voliteľne `APP_PUBLIC_ORIGIN` (ak sa aplikácia otvára cez HTTPS pred reverzným proxy).
+- `docker-compose.yml` z tohto repozitára už odovzdáva nové premenné ako `${PREMENNÁ:-}` a nehlási chybu pri prázdnom `APP_USERNAME`, ak je zadaný súbor. Ak máš VLASTNÝ súbor Compose (napríklad stack v Portaineri), pridaj do prostredia služby `api` riadky `APP_USERNAME_FILE`, `APP_PASSWORD_FILE`, `APP_PUBLIC_ORIGIN` a `APP_HASH_CONCURRENCY` (každý v tvare `NÁZOV: ${NÁZOV:-}`), ak ich chceš používať. Bez nich zostane všetko pri starom.
+- Prehliadač, ktorý si zapamätal staré prihlasovacie okno, posiela uložené Basic údaje ďalej. Pre núdzový účet to funguje; aby sa objavilo prihlasovacie okno stránky, zavri prehliadač a otvor stránku znova.
+- Návrat: ak je potrebný, nasaď image so značkou `v0.7.0`. Tabuľky `users` a `sessions` ostanú v databáze nevyužité a 0.7.0 ich nepoužíva.
+
+## Ďalšie zmeny 0.8.0 viditeľné pre prevádzku a API
+
+- Rok ako parameter (`GET /holidays`, `GET /month-plans`, `GET /trips`, `GET /trips.csv`, `GET /trips.xlsx`) musí byť od 1970 do 2100, inak 422. Štátne sviatky sa mimo toho rozsahu nedopĺňajú.
+- Pri zápise aj úprave auta a vodiča sa ŠPZ a číslo preukazu porovnávajú bez ohľadu na veľkosť písmen a medzery na okrajoch (409 ako doteraz); uložená hodnota sa očistí od medzier na okrajoch, hodnota len z medzier je 422.
+- Import zákazníkov z CSV: názov najviac 128 a adresa najviac 256 znakov, duplicita riadku v súbore je chyba riadku. Odpoveď má okrem doterajších kľúčov `errors_total` (počet záznamov o problémoch) a `problem_rows` (počet riadkov s problémom); `errors` ukazuje prvých 100 záznamov.
+- Excel: každý mesačný hárok knihy jázd (aj bez plánu) má oblasť tlače, A4 na šírku, jednu stranu na šírku, opakované riadky 5 až 6; hárok `Tankovania` má šírky stĺpcov, A4 na šírku a opakovaný prvý riadok. Opravené sú texty šablóny (`ŠPZ:`, `Mesiac:`, `Súhrn:`, `Prejdené km:`), vzorec `G40` a dlhé texty sa v bunkách zmenšujú (`shrink_to_fit`). Prázdny názov firmy nechá bunku `J2` prázdnu. Výsledok na konkrétnej tlačiarni ani v Exceli nezaručujeme.
+- Stiahnutie exportov ide v stránke cez prihlásenú reláciu a uloží sa ako súbor, nie do novej karty.

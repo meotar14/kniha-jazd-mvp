@@ -73,7 +73,7 @@ def test_initial_context_prefers_stored_then_latest_plan_then_this_month():
 
 SYNC_STUBS = """
 function mkEl(v = "") { return { value: v, checked: false, hidden: false, innerHTML: "", textContent: "", options: [] }; }
-const today_line = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
+const today_line = mkEl(); const ctx_prev = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }), ctx_next = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
 const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl();
 let vehiclesCache = [{ id: 1, plate_number: "AA111AA", model: "M1" }, { id: 2, plate_number: "BB222BB", model: "M2" }, { id: 3, plate_number: "CC333CC", model: "M3" }];
 let driversCache = [{ id: 1 }];
@@ -493,7 +493,9 @@ def test_mobile_stacks_the_summary_above_the_list_and_dialogs_trap_focus():
     assert html.index('class="summary-col"') < html.index('class="month-main"')
     script = inline_script()
     assert 'event.key === "Escape"' in script and 'event.key !== "Tab"' in script and "back.focus()" in script
-    assert html.count('role="dialog" aria-modal="true"') == 4   # edit dialog + trip + refuel + plan
+    # 0.8.0: the user dialog (add user / new password) is the fifth dialog; the question dialog is an alertdialog and not counted here (reason: new dialog, nothing weakened)
+    assert html.count('role="dialog" aria-modal="true"') == 5   # edit dialog + trip + refuel + plan + user
+    assert html.count('role="alertdialog" aria-modal="true"') == 1
 
 
 # ---- G8: presentation only ----
@@ -583,6 +585,8 @@ EXPORT_STUBS = """
 const x_mid = { value: "" };
 const opened = [], shown = [];
 const window = { open(url, target) { opened.push(url); } };
+// 0.8.0: the downloads call openDownload (session check, then the file); here it records the url it was given, so the assertions below are unchanged
+function openDownload(url) { opened.push(url); }
 function show(m) { shown.push(m); }
 function showError(e) { show(typeof e === "string" ? e : e.message); }
 """

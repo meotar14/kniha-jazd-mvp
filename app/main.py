@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -12,18 +13,29 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import ValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, joinedload
 
-from . import fuel, generator, models, schemas
-from .auth import BasicAuthMiddleware
-from .db import Base, engine, get_db
+from . import fuel, generator, models, schemas, sessions
+from .auth import BasicAuthMiddleware, NoStoreMiddleware
+from .auth import require_admin
+from .auth_routes import router as auth_router
+from .users import router as users_router, warn_emergency_name_collision
+from .config import log_startup_warnings
+from .db import Base, SessionLocal, engine, get_db
 from .backup import (
     BACKUP_SECTIONS,
     FULL_RESTORE_OPTIONAL_SECTIONS,
     _build_backup_payload,
+    BackupNumberError,
+    check_backup_meta_sections,
+    check_backup_structure,
+    find_non_finite_in_export,
+    normalize_backup_numbers,
     _full_restore_backup,
     _merge_backup_sections,
     _normalize_backup_sections,
@@ -33,8 +45,10 @@ from .backup import (
 from .exports import (
     MONTH_NAMES_SK,
     _fill_template_month_sheet,
+    format_refuels_sheet,
     stamp_unfilled_month_headers,
     _load_template_workbook,
+    neutralize_workbook_properties,
     _resolve_template_sheet,
     build_export_rows_for_mixed_trips,
     build_export_rows_for_month_plan,
@@ -46,6 +60,9 @@ from .version import APP_CONTACTS, APP_VERSION
 
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 app.add_middleware(BasicAuthMiddleware)  # login for the whole app (see app/auth.py)
+app.add_middleware(NoStoreMiddleware)  # outermost: also the 401/403/503 answers of the login carry no-store
+app.include_router(auth_router)
+app.include_router(users_router)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 
 
@@ -103,6 +120,8 @@ def _translate_known_validation_error(error: dict) -> str:
         return "Zadaj celé číslo."
     if kind in ("float_parsing", "float_type"):
         return "Zadaj číslo."
+    if kind == "finite_number":
+        return "Zadaj konečné číslo."
     if kind in ("bool_parsing", "bool_type"):
         return "Zadaj áno alebo nie."
     if kind in ("date_parsing", "date_type", "date_from_datetime_parsing"):
@@ -123,7 +142,9 @@ def _translate_known_validation_error(error: dict) -> str:
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc: RequestValidationError) -> JSONResponse:
     """The FastAPI default response ({"detail": [ {type, loc, msg, input, ctx}, ... ]}, status 422) with `msg` in Slovak."""
-    errors = [{**error, "msg": _translate_validation_error(error)} for error in exc.errors()]
+    # Only type, loc and msg: `input` and `ctx` would echo what was submitted (a rejected password, for example).
+    # The page reads loc and msg only.
+    errors = [{"type": error["type"], "loc": error["loc"], "msg": _translate_validation_error(error)} for error in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
@@ -168,21 +189,33 @@ def run_lightweight_migrations() -> None:
 def on_startup() -> None:
     Base.metadata.create_all(bind=engine)
     run_lightweight_migrations()
+    app.state.session_factory = SessionLocal  # set at start, never at import: a missing factory must fail loudly
+    sessions.startup_cleanup(SessionLocal)
+    log_startup_warnings()
+    warn_emergency_name_collision(SessionLocal)
 
 
+@app.head("/health", include_in_schema=False)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.head("/meta", include_in_schema=False)
 @app.get("/meta")
 def meta() -> dict:
     return {"version": APP_VERSION, "contacts": APP_CONTACTS}
 
 
-@app.get("/ui", include_in_schema=False)
+@app.api_route("/ui", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/ui/", methods=["GET", "HEAD"], include_in_schema=False)
 def ui() -> FileResponse:
     return FileResponse(STATIC_INDEX, headers={"Cache-Control": "no-cache"})
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse("/ui", status_code=302)
 
 
 @app.get("/settings")
@@ -190,7 +223,7 @@ def get_settings(db: Session = Depends(get_db)) -> dict:
     return serialize_settings(ensure_settings_row(db))
 
 
-@app.put("/settings")
+@app.put("/settings", dependencies=[Depends(require_admin)])
 def update_settings(payload: schemas.AppSettingsUpdate, db: Session = Depends(get_db)) -> dict:
     row = ensure_settings_row(db)
     row.company_name = payload.company_name.strip()
@@ -202,8 +235,12 @@ def update_settings(payload: schemas.AppSettingsUpdate, db: Session = Depends(ge
     return serialize_settings(row)
 
 
+HOLIDAY_YEAR_MIN = 1970
+HOLIDAY_YEAR_MAX = 2100
+
+
 @app.get("/holidays")
-def list_holidays(year: int | None = None, db: Session = Depends(get_db)) -> list[dict]:
+def list_holidays(year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX), db: Session = Depends(get_db)) -> list[dict]:
     target_year = year or datetime.utcnow().year
     ensure_holidays_for_year(db, target_year)
     query = db.query(models.Holiday)
@@ -216,7 +253,7 @@ def list_holidays(year: int | None = None, db: Session = Depends(get_db)) -> lis
     return [serialize_holiday(row) for row in rows]
 
 
-@app.post("/holidays")
+@app.post("/holidays", dependencies=[Depends(require_admin)])
 def create_holiday(payload: schemas.HolidayCreate, db: Session = Depends(get_db)) -> dict:
     existing = db.query(models.Holiday).filter(models.Holiday.holiday_date == payload.holiday_date).first()
     if existing:
@@ -231,7 +268,7 @@ def create_holiday(payload: schemas.HolidayCreate, db: Session = Depends(get_db)
     return serialize_holiday(row)
 
 
-@app.delete("/holidays/{holiday_id}")
+@app.delete("/holidays/{holiday_id}", dependencies=[Depends(require_admin)])
 def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     row = db.get(models.Holiday, holiday_id)
     if not row:
@@ -241,18 +278,27 @@ def delete_holiday(holiday_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": holiday_id}
 
 
-@app.post("/settings/logo")
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+STATIC_ROOT = Path(__file__).parent / "static"
+UPLOADS_DIR = STATIC_ROOT / "uploads"
+BRANDING_DIR = STATIC_ROOT / "branding"
+_SVG_ASSET_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+
+
+@app.post("/settings/logo", dependencies=[Depends(require_admin)])
 def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
     allowed = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(status_code=400, detail="Nepodporovaný formát loga. Povolené sú PNG, JPG, JPEG, WEBP a SVG.")
 
-    content = file.file.read()
+    content = file.file.read(LOGO_MAX_BYTES + 1)  # never more than the limit (plus one byte to see that it is over)
+    if len(content) > LOGO_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Logo je príliš veľké (najviac 2 MB).")
     if not content:
         raise HTTPException(status_code=400, detail="Súbor s logom je prázdny")
 
-    uploads_dir = Path(__file__).parent / "static" / "uploads"
+    uploads_dir = UPLOADS_DIR
     uploads_dir.mkdir(parents=True, exist_ok=True)
     logo_path = uploads_dir / f"company_logo{suffix}"
     logo_path.write_bytes(content)
@@ -261,20 +307,37 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     row.company_logo_url = f"/assets/company_logo{suffix}"
     db.commit()
     db.refresh(row)
+    # the new logo is stored and saved: the older company_logo.* with another extension is no longer needed
+    for old in uploads_dir.glob("company_logo.*"):
+        try:
+            if old.name != logo_path.name and old.is_file():
+                old.unlink(missing_ok=True)
+        except OSError as exc:  # the new logo is saved: a leftover old file must never turn that into an error
+            logging.getLogger("kniha_jazd.logo").warning("could not remove the old logo file %s: %s", old.name, exc)
     return serialize_settings(row)
 
 
 @app.get("/assets/{filename}", include_in_schema=False)
 def assets(filename: str) -> FileResponse:
     safe_name = Path(filename).name
-    static_root = Path(__file__).parent / "static"
-    candidates = [
-        static_root / "uploads" / safe_name,
-        static_root / "branding" / safe_name,
-    ]
-    for asset_path in candidates:
-        if asset_path.exists():
-            return FileResponse(asset_path)
+    for directory in (UPLOADS_DIR, BRANDING_DIR):
+        asset_path = directory / safe_name
+        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out, a name too
+        # long for the file system, a NUL byte: 404, never 500)
+        try:
+            if safe_name in ("", ".", "..") or not asset_path.is_file():
+                continue
+            asset_path.resolve().relative_to(directory.resolve())
+        except (OSError, ValueError):
+            continue
+        # nosniff for everything; an SVG opened directly in the browser may carry a script, "sandbox" gives it no origin
+        # (no session, no cookies); inside an <img> a script never runs anyway
+        headers = {"X-Content-Type-Options": "nosniff"}
+        if asset_path.suffix.lower() == ".svg":
+            headers["Content-Security-Policy"] = _SVG_ASSET_CSP
+        if asset_path.name.startswith("company_logo."):
+            headers["Cache-Control"] = "no-cache"  # a replaced logo (same extension) must show up at once: revalidate (ETag)
+        return FileResponse(asset_path, headers=headers)
     raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
 
@@ -318,6 +381,8 @@ def get_slovak_public_holidays(year: int) -> list[tuple[date, str]]:
 
 
 def ensure_holidays_for_year(db: Session, year: int) -> None:
+    if not HOLIDAY_YEAR_MIN <= year <= HOLIDAY_YEAR_MAX:
+        return  # a silly year (0, 1, 99999) must never reach date() or write rows
     existing_dates = {
         row.holiday_date
         for row in db.query(models.Holiday).filter(
@@ -335,19 +400,29 @@ def ensure_holidays_for_year(db: Session, year: int) -> None:
         db.commit()
 
 
-@app.get("/backup/export")
+@app.get("/backup/export", dependencies=[Depends(require_admin)])
 def export_backup_json(sections: list[str] = Query(default=[]), db: Session = Depends(get_db)) -> Response:
     payload = _build_backup_payload(db, _normalize_backup_sections(sections))
     backup_name = f"kniha_jazd_backup_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+    try:
+        # allow_nan=False: NaN / Infinity are not JSON, a backup that carries them could not be read back by any other tool
+        content = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="Zálohu sa nepodarilo vytvoriť: záznam obsahuje neplatné číslo (NaN alebo nekonečno): "
+            + (find_non_finite_in_export(payload) or "neznámy záznam")
+            + ". Oprav ho a skús znova.",
+        ) from exc
     return Response(
-        content=json.dumps(payload, ensure_ascii=False, indent=2),
+        content=content,
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{backup_name}"'},
     )
 
 
 # The handler stays async; item 4 (blocking handlers) did not change that.
-@app.post("/backup/import")
+@app.post("/backup/import", dependencies=[Depends(require_admin)])
 async def import_backup_json(
     file: UploadFile = File(...),
     replace_existing: bool = Form(True),
@@ -356,14 +431,36 @@ async def import_backup_json(
 ) -> dict:
     if not file.filename.lower().endswith(".json"):
         raise HTTPException(status_code=400, detail="Podporované sú iba súbory zálohy vo formáte .json")
+    def _reject_non_finite(token: str):
+        raise ValueError(token)
+
+    def _finite_float(token: str) -> float:
+        value = float(token)
+        if value != value or value in (float("inf"), float("-inf")):  # 1e999 is written like a number but is Infinity
+            raise ValueError("Infinity")
+        return value
+
     try:
-        payload = json.loads((await file.read()).decode("utf-8"))
+        raw_backup = (await file.read()).decode("utf-8")
     except Exception as exc:
+        raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
+    try:
+        # parse_constant: Python's json would quietly accept NaN, Infinity and -Infinity, which are not JSON
+        payload = json.loads(raw_backup, parse_constant=_reject_non_finite, parse_float=_finite_float)
+    except ValueError as exc:
+        if exc.args and exc.args[0] in ("NaN", "Infinity", "-Infinity"):
+            raise HTTPException(status_code=400, detail="Súbor zálohy obsahuje neplatné číslo (NaN alebo nekonečno). Nič sa nezmenilo.") from exc
+        raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
+    except RecursionError as exc:
         raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
 
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Neplatný súbor zálohy: na najvyššej úrovni musí byť objekt JSON")
 
+    try:
+        check_backup_meta_sections(payload)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     meta = payload.get("meta")
     payload_sections = meta.get("sections") if isinstance(meta, dict) else None
     selected_sections = _normalize_backup_sections(sections or payload_sections)
@@ -379,12 +476,32 @@ async def import_backup_json(
                 detail=f"Úplné obnovenie vyžaduje kompletnú zálohu. Chýbajúce sekcie: {', '.join(missing)}. Nič sa nezmenilo.",
             )
 
+    try:  # structure first: a "" or {} section must never read as "no rows" and wipe a table
+        check_backup_structure(payload, selected_sections)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:  # numbers are checked and converted BEFORE anything is written (all or nothing)
+        normalize_backup_numbers(payload, selected_sections)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     try:
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:
-        db.rollback()
-        raise HTTPException(status_code=400, detail=f"Import zálohy zlyhal: {exc}") from exc
+        try:
+            db.rollback()
+        except Exception:  # a dead connection cannot even roll back; nothing was committed
+            pass
+        # only the type and the first line of the message reach the log: SQLAlchemy errors carry [parameters: ...] with row values (personal data)
+        backup_log = logging.getLogger("kniha_jazd.backup")
+        first_line = (str(exc).splitlines() or [""])[0][:300]
+        backup_log.warning("backup import failed: %s: %s", type(exc).__name__, first_line, exc_info=backup_log.isEnabledFor(logging.DEBUG))
+        if isinstance(exc, (OperationalError, InterfaceError, PoolTimeoutError, TimeoutError)):
+            # the database did not answer: a server problem, not a bad file
+            raise HTTPException(status_code=503, detail="Databáza neodpovedá, skús to znova. Nič sa nezmenilo.") from exc
+        raise HTTPException(status_code=400, detail="Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.") from exc
 
     return {
         "imported": True,
@@ -647,18 +764,26 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
+def _same_identifier(a: str | None, b: str | None) -> bool:
+    """Plates and licence numbers are the same when they differ only in case or surrounding spaces."""
+    return (a or "").strip().casefold() == (b or "").strip().casefold()
+
+
 def _plate_taken(db: Session, plate_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number)
-    if exclude_id is not None:
-        query = query.filter(models.Vehicle.id != exclude_id)
-    return query.first() is not None
+    # compared in Python (the fleet is small): SQL lower() is ASCII-only on SQLite and locale-bound on PostgreSQL
+    return any(
+        _same_identifier(plate, plate_number)
+        for vehicle_id, plate in db.query(models.Vehicle.id, models.Vehicle.plate_number).all()
+        if vehicle_id != exclude_id
+    )
 
 
 def _licence_taken(db: Session, license_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Driver.id).filter(models.Driver.license_number == license_number)
-    if exclude_id is not None:
-        query = query.filter(models.Driver.id != exclude_id)
-    return query.first() is not None
+    return any(
+        _same_identifier(licence, license_number)
+        for driver_id, licence in db.query(models.Driver.id, models.Driver.license_number).all()
+        if driver_id != exclude_id
+    )
 
 
 def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
@@ -670,7 +795,7 @@ def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
     )
 
 
-@app.post("/vehicles")
+@app.post("/vehicles", dependencies=[Depends(require_admin)])
 def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)) -> dict:
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
@@ -694,7 +819,7 @@ def create_vehicle(payload: schemas.VehicleCreate, db: Session = Depends(get_db)
     return {"id": vehicle.id, "plate_number": vehicle.plate_number}
 
 
-@app.put("/vehicles/{vehicle_id}")
+@app.put("/vehicles/{vehicle_id}", dependencies=[Depends(require_admin)])
 def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
@@ -702,7 +827,8 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
-    if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+    # only a changed plate is checked: legacy pairs that differ in case/spaces may exist and must stay editable
+    if not _same_identifier(vehicle.plate_number, payload.plate_number) and _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
@@ -747,7 +873,7 @@ def _delete_vehicle_rows(db: Session, vehicle: models.Vehicle) -> None:
     db.delete(vehicle)
 
 
-@app.delete("/vehicles/{vehicle_id}")
+@app.delete("/vehicles/{vehicle_id}", dependencies=[Depends(require_admin)])
 def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     vehicle = db.get(models.Vehicle, vehicle_id)
     if not vehicle:
@@ -762,7 +888,7 @@ def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": vehicle_id}
 
 
-@app.post("/drivers")
+@app.post("/drivers", dependencies=[Depends(require_admin)])
 def create_driver(payload: schemas.DriverCreate, db: Session = Depends(get_db)) -> dict:
     duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
     if _licence_taken(db, payload.license_number):
@@ -784,13 +910,13 @@ def list_drivers(db: Session = Depends(get_db)) -> list[dict]:
     return [serialize_driver(r) for r in rows]
 
 
-@app.put("/drivers/{driver_id}")
+@app.put("/drivers/{driver_id}", dependencies=[Depends(require_admin)])
 def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
         raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
-    if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+    if not _same_identifier(driver.license_number, payload.license_number) and _licence_taken(db, payload.license_number, exclude_id=driver_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)
@@ -805,7 +931,7 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     return serialize_driver(driver)
 
 
-@app.delete("/drivers/{driver_id}")
+@app.delete("/drivers/{driver_id}", dependencies=[Depends(require_admin)])
 def delete_driver(driver_id: int, db: Session = Depends(get_db)) -> dict:
     driver = db.get(models.Driver, driver_id)
     if not driver:
@@ -967,6 +1093,10 @@ def import_customers_csv(
     failed = 0
     errors: list[dict] = []
 
+    seen_keys: set[tuple[str, str]] = set()
+    name_limit = models.Customer.__table__.c.name.type.length
+    address_limit = models.Customer.__table__.c.address.type.length
+
     for row_idx, row in enumerate(data_rows, start=2):
         name = (row.get(name_key) or "").strip()
         address = (row.get(addr_key) or "").strip()
@@ -974,14 +1104,39 @@ def import_customers_csv(
             failed += 1
             errors.append({"row": row_idx, "reason": "chýba názov alebo adresa"})
             continue
+        if len(name) > name_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"názov je dlhší ako {name_limit} znakov"})
+            continue
+        if len(address) > address_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"adresa je dlhšia ako {address_limit} znakov"})
+            continue
+        # The session does not autoflush, so a row added earlier in this file is invisible to the query below: remember it.
+        key = (name, address)
+        if key in seen_keys:
+            failed += 1
+            errors.append({"row": row_idx, "reason": "duplicita v súbore"})
+            continue
         distance_value = (row.get(dist_key) or "").strip() if dist_key else ""
         distance_km: float | None = None
         if distance_value:
             try:
                 distance_km = float(distance_value.replace(",", "."))
             except ValueError:
-                distance_km = None
+                # a supplied but unreadable distance is a failed row like the other bad numbers: never replaced by an estimate
+                failed += 1
                 errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}"})
+                continue
+            if distance_km is not None:
+                # the SAME rule as POST /customers (CustomerCreate.distance_from_base_km): a number that is not valid
+                # is a failed row, never silently replaced by an estimate and never stored
+                try:
+                    schemas.DISTANCE_KM_ADAPTER.validate_python(distance_km)
+                except ValidationError as exc:
+                    failed += 1
+                    errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}. {_translate_validation_error(exc.errors()[0])}"})
+                    continue
         if distance_km is None and settings_row.company_base_address:
             try:
                 estimate = distance_estimate(settings_row.company_base_address, address)
@@ -993,6 +1148,7 @@ def import_customers_csv(
             errors.append({"row": row_idx, "reason": "vzdialenosť chýba a automatický odhad zlyhal"})
             continue
 
+        seen_keys.add(key)
         existing = db.query(models.Customer).filter(models.Customer.name == name, models.Customer.address == address).first()
         if existing:
             existing.distance_from_base_km = distance_km
@@ -1007,6 +1163,9 @@ def import_customers_csv(
         "updated": updated,
         "failed": failed,
         "errors": errors[:100],
+        # the true totals: `errors` lists only the first 100 entries, and one row can give two entries
+        "errors_total": len(errors),
+        "problem_rows": len({entry["row"] for entry in errors}),
         "detected_columns": reader.fieldnames,
         "used_mapping": {"name": name_key, "address": addr_key, "distance": dist_key},
     }
@@ -1082,7 +1241,7 @@ def resolve_month_plan_end_odometer(end_odometer_km: int | None, start_odometer_
 
 @app.get("/month-plans")
 def list_month_plans(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1303,7 +1462,7 @@ def _fuel_estimates(db: Session, trips: list[models.Trip]) -> dict[int, dict]:
 @app.get("/trips")
 def list_all_trips(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1372,7 +1531,7 @@ def delete_trip(trip_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": trip_id}
 
 
-@app.post("/vehicles/bulk-delete")
+@app.post("/vehicles/bulk-delete", dependencies=[Depends(require_admin)])
 def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
     skipped: list[dict] = []
@@ -1391,7 +1550,7 @@ def bulk_delete_vehicles(payload: schemas.BulkDeleteRequest, db: Session = Depen
     return {"deleted": deleted, "skipped": skipped}
 
 
-@app.post("/drivers/bulk-delete")
+@app.post("/drivers/bulk-delete", dependencies=[Depends(require_admin)])
 def bulk_delete_drivers(payload: schemas.BulkDeleteRequest, db: Session = Depends(get_db)) -> dict:
     deleted = 0
     skipped: list[dict] = []
@@ -1635,6 +1794,7 @@ def export_trips_xlsx(
     stamp_unfilled_month_headers(workbook, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     stream = BytesIO()
+    neutralize_workbook_properties(workbook)
     workbook.save(stream)
     xlsx_content = stream.getvalue()
 
@@ -1689,7 +1849,7 @@ def query_filtered_trips_for_export(
 @app.get("/trips.csv")
 def export_filtered_trips_csv(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1722,7 +1882,7 @@ def export_filtered_trips_csv(
 @app.get("/trips.xlsx")
 def export_filtered_trips_xlsx(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1814,8 +1974,10 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
                 row.odometer_km,
             ]
         )
+    format_refuels_sheet(refuels_sheet)
 
     stream = BytesIO()
+    neutralize_workbook_properties(wb)
     wb.save(stream)
     filename = f"kniha_jazd_{target_month_plan.vehicle.plate_number}_{target_month_plan.year}_full_export.xlsx"
     return Response(

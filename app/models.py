@@ -120,3 +120,35 @@ class Holiday(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     holiday_date: Mapped[date] = mapped_column(Date, nullable=False)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
+class User(Base):
+    """A web user (the emergency account from the environment is NEVER stored here)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)  # casefolded name: uniqueness
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="user")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class AuthSession(Base):
+    """A cookie session. Only the SHA-256 of the token is stored. user_id NULL = emergency account (deleted at every
+    start). Role and is_active are read from `users` on every request, never stored here. No foreign key on
+    purpose: the code deletes the sessions of a user explicitly and does not rely on cascades."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

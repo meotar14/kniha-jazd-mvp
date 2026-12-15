@@ -54,9 +54,10 @@ def test_the_response_shape_is_the_fastapi_default_except_msg(client, seed):
     assert r.status_code == 422
     assert list(r.json()) == ["detail"]
     err = r.json()["detail"][0]
-    assert set(err) == {"type", "loc", "msg", "input", "ctx"}   # FastAPI 0.115 leaves `url` out of its default response
+    # 0.8.0 (B9): `input` and `ctx` are dropped on purpose, they echo what was submitted (a rejected password).
+    # The page reads only `loc` and `msg`. The check is as strict as before: the exact key set.
+    assert set(err) == {"type", "loc", "msg"}
     assert err["type"] == "string_too_short" and err["loc"] == ["body", "plate_number"]
-    assert err["input"] == "X" and err["ctx"] == {"min_length": 2}
     assert err["msg"] == "Hodnota musí mať aspoň 2 znaky."
 
 
@@ -161,7 +162,8 @@ def test_http_exceptions_of_the_app_are_unchanged(client, seed):
 
 # ---- the page ----
 
-PAGE_FUNCS = ["FIELD_LABELS_SK", "fieldLabelSk", "validationDetailText", "apiErrorText", "readApiPayload", "callApi"]
+# 0.8.0: callApi and uploadLogo send through apiFetch and build errors with apiFailure, so they are cut out with them (list only; no assertion changed).
+PAGE_FUNCS = ["FIELD_LABELS_SK", "fieldLabelSk", "validationDetailText", "apiErrorText", "readApiPayload", "apiFetch", "apiFailure", "callApi"]
 
 STUB_FETCH = """
 let reply;
@@ -283,8 +285,10 @@ def test_upload_with_a_non_json_error_body_gives_a_slovak_error_not_a_syntax_err
     assert out == [
         "Chyba 413: Server vrátil neočakávanú odpoveď.",
         "Chyba 502: Server vrátil neočakávanú odpoveď.",
-        "Chyba 400: Too big",
-        "Chyba 400: Súbor s logom je prázdny",
+        # 0.8.0 FIXES-PAGE (Y4): answers 400, 404 and 409 come without the "Chyba <status>:" prefix (the owner's K73 wish for plain Slovak sentences);
+        # only the two 400 lines changed, every other status keeps its prefix.
+        "Too big",
+        "Súbor s logom je prázdny",
         "Chyba 422: Súbor: hodnota je povinná.",
     ]
 

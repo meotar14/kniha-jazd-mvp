@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kniha jázd</title>
+    <link rel="icon" href="data:," />
     <style>
       :root {
         --bg: #fff8e1;
@@ -98,22 +99,26 @@
       .skip:focus { left: 8px; top: 8px; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .wrap { max-width: 1520px; margin: 0 auto; padding: 24px 32px 18px; }
-      .topnav { background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 45, 114, 0.05); }
-      .topnav-inner { max-width: 1520px; margin: 0 auto; padding: 14px 24px; min-height: 77px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+      .topnav { position: relative; z-index: 50; /* above the sticky status bar (.top-stack, 40): its dropdown menus (user menu) must not end up under a status line */ background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); box-shadow: 0 1px 6px rgba(0, 45, 114, 0.05); }
+      .topnav-inner { max-width: 1520px; margin: 0 auto; padding: 14px 24px; min-height: 77px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
       .brand-mark { width: 40px; height: 40px; border-radius: 10px; background: #002d72; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
       .brand-mark svg { width: 24px; height: 24px; }
       #company_logo { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: none; }
       h1 { margin: 0; font-size: 27px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
       .brand-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: baseline; }
+      .page-title:focus { outline: none; }   /* focused by the script after a login so the next Tab starts there */
       h2 { margin: 0 0 12px; font-size: var(--fs-h3); font-weight: 800; }
       .muted { color: var(--muted); font-size: var(--fs-label); margin: 0 0 14px; }
+      .restore-line { margin: 6px 0 10px; font-size: var(--fs-label); }
+      .restore-line.is-danger { color: var(--danger); font-weight: 700; }
+      .warn-danger { color: var(--danger); font-weight: 700; font-size: var(--fs-label); margin: 0 0 10px; }
       .topnav .muted { color: var(--muted); margin: 2px 0 0; font-size: 13px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 auto 0 8px; }
-      .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 10px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 auto 0 4px; }
+      .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 8px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
       .tab-btn:hover { background: var(--panel); }
       .tab-btn.active { border-bottom-color: var(--ring); }
-      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
+      .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
       .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
       .ctl:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
       .ctl select, .ctl input { min-height: 0; height: 44px; margin: 0; border: 0; background: transparent; padding: 0 22px 0 0; font-size: 17px; font-weight: 700; color: var(--ink); appearance: none; -webkit-appearance: none; border-radius: 6px; width: auto; }
@@ -124,6 +129,8 @@
       .ctl input { width: 60px; flex: 0 0 auto; padding-right: 0; -moz-appearance: textfield; appearance: textfield; }
       .ctl input::-webkit-inner-spin-button, .ctl input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .topnav .ctx-top #ctx_vehicle { max-width: min(340px, 100%); }
+      .topnav .ctx-top .ctl-vehicle { max-width: 270px; min-width: 0; }   /* a long vehicle name is cut with an ellipsis so the header keeps one row on a wide screen */
+      .topnav .ctx-top .ctl-vehicle select { min-width: 0; width: 100%; text-overflow: ellipsis; }
       .ctx-top label { position: absolute; left: -9999px; }
       .ctx-step { display: flex; gap: 2px; }
       .ctl .ctx-step button { width: 32px; min-height: 0; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 8px; background: transparent; font-size: 20px; line-height: 1; }
@@ -159,7 +166,7 @@
       button:hover { background: var(--panel); }
       button.btn-primary, .btn-primary, #t_save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       button.btn-primary:hover, #t_save:hover { background: var(--accent-2); border-color: var(--accent-2); }
-      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
       :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
       #main:focus { outline: none; }
       .btn-small { width: auto; min-height: 36px; margin: 0; padding: 6px 12px; font-size: 14px; }
@@ -174,14 +181,17 @@
       .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; background: var(--panel); min-height: 60px; max-width: 100%; margin-top: 12px; }
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
-      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
+      th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: break-word; }   /* a word breaks only when it is wider than the cell */
       .card-wide { grid-column: 1 / -1; }
       /* Nastavenia: three normal cards in two columns would leave an empty cell beside the third one (2 columns from 760 px, 3 from 1116 px). */
       @media (min-width: 760px) and (max-width: 1115px) { .card-holidays { grid-column: 1 / -1; } }
+      /* the list of holidays does not grow with their number: a fixed height with its own scrollbar at the side, the header stays in view */
+      .card-holidays .table-wrap { max-height: 340px; overflow-y: auto; }
+      .card-holidays th { position: sticky; top: 0; z-index: 3; }
       h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
       .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
       .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
-      td.txt:has(.fuel-est) { min-width: 180px; max-width: 190px; }
+      td.txt:has(.fuel-est) { min-width: 230px; max-width: 250px; }
       .table-wrap:has(> table:empty) { display: none; }
       table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
@@ -237,7 +247,7 @@
       .menu { position: relative; }
       .menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); padding: 10px 16px; font-weight: 700; font-size: 16px; background: var(--card); }
       .menu summary::-webkit-details-marker { display: none; }
-      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 250px; max-width: min(340px, calc(100vw - 32px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: min(250px, calc(100vw - 16px)); max-width: min(340px, calc(100vw - 16px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
       .menu-items button { margin: 0 0 4px; justify-content: flex-start; text-align: left; border: 0; }
       .card[style*="grid-column"] > button { width: auto; margin-right: 10px; }
       .group-menu { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -254,7 +264,7 @@
       .rec .what { min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
       .rec .what small { display: block; color: var(--muted); font-size: var(--fs-small); }
       .rec .chips { display: contents; }
-      .fuel-est { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+      .fuel-est { display: inline-flex; flex-wrap: nowrap; align-items: baseline; gap: 2px 8px; }
       .fuel-est .fuel-label { font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
       .fuel-est .fuel-amount { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
       .fuel-est.fuel-none { font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -278,6 +288,9 @@
       .list-strip a { color: var(--ink); font-weight: 500; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
       .empty-box { padding: 24px; text-align: center; color: var(--muted); }
       .top-stack { position: sticky; top: 0; z-index: 40; }
+      .boot-banner { display: none; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--danger); background: var(--card); color: var(--danger); font-weight: 700; }
+      .boot-banner.show { display: flex; }
+      .boot-banner p { margin: 0; flex: 1 1 auto; }
       .action-bar { display: none; align-items: center; gap: 8px; margin: 0 0 12px; background: var(--card); border-radius: 10px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
       .action-bar.show { display: flex; }
       .action-bar.error { border-color: var(--danger); }
@@ -297,14 +310,19 @@
         .btn-small { min-height: 44px; padding: 10px 14px; }
         .modal-head button { min-height: 44px; padding: 10px 14px; }
       }
-      @media (max-width: 700px) {
-        .row { grid-template-columns: minmax(0, 1fr); }
+      /* the month list is stacked wherever the month layout is one column (see .month-layout), not only on a phone */
+      @media (max-width: 1180px) {
         .rec { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "icon date num" "icon what what" "icon chips chips"; row-gap: 6px; padding: 12px 8px; }
         .rec > svg { grid-area: icon; }
         .rec .date { grid-area: date; font-size: 15px; color: var(--muted); }
         .rec .what { grid-area: what; font-size: 17px; }
         .rec .chips { grid-area: chips; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .rec .num { grid-area: num; }
+      }
+      @media (max-width: 700px) {
+        .row { grid-template-columns: minmax(0, 1fr); }
+        /* the pinned "Akcie" column would cover half of a phone-wide table: it scrolls with the rest */
+        .actions-col { position: static; box-shadow: none; }
         .topnav-inner { padding: 10px 16px; gap: 10px 12px; }
         .wrap { padding: 16px 16px 12px; }
         .brand { flex: 1 1 100%; }
@@ -324,7 +342,7 @@
         .list-strip { font-size: 17px; }
         .group-row { font-size: 18px; }
       }
-      .stepper { display: flex; align-items: center; gap: 0; margin: 0 0 24px; }
+      .stepper { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 0; margin: 0 0 24px; }
       .stepper button { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 12px; padding: 6px 4px; font-size: 20px; font-weight: 400; flex: 0 0 auto; }
       .stepper button + button::before { content: ""; display: block; width: clamp(16px, 8vw, 150px); height: 1px; background: var(--btn-line); margin-right: 14px; }
       .stepper button:not(:first-child) { flex: 1 1 auto; justify-content: center; }
@@ -341,6 +359,8 @@
       .summary .period { margin: 4px 0 16px; font-size: 19px; color: var(--ink); }
       .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 16px; }
       .kv dt { color: var(--ink); margin: 0; }
+      .kv dd { min-width: 0; overflow-wrap: anywhere; }
+      .kv dt { flex: 0 1 auto; min-width: 7.5em; overflow-wrap: normal; }   /* the label keeps a readable width; only the value (a long address) gives way */   /* a long unbroken word (a base address) wraps instead of widening the page */
       .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 18px; }
       .kv.sub { padding-left: 14px; font-size: 16px; color: var(--muted); }
       .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 500; font-size: 17px; }
@@ -369,6 +389,102 @@
       .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       .sub-section { display: none; }
       .sub-section.active { display: block; }
+
+      /* hidden for every role but admin (the server refuses anyway); the stylesheet does it because author rules of buttons and rows beat the hidden attribute */
+      .is-hidden { display: none !important; }
+      body:not([data-role="admin"]) .admin-only,
+      body:not([data-role="admin"]) #sel_count_vehicles,
+      body:not([data-role="admin"]) #sel_count_drivers,
+      body:not([data-role="admin"]) #vehicles_table .actions-col,
+      body:not([data-role="admin"]) #drivers_table .actions-col,
+      body:not([data-role="admin"]) #holidays_table .actions-col { display: none !important; }   /* no :has() anywhere in these rules: a browser that cannot parse it would drop the whole rule and show the admin controls */
+      #holidays_table td.actions-col { position: static; box-shadow: none; }
+      #holidays_table th.actions-col { position: sticky; top: 0; right: auto; box-shadow: none; }   /* the header cell stays at the top like the other headers, only the cells below are not sticky */   /* a sticky Akcie column covered the end of the names in the narrow card */
+      #holidays_table td:nth-child(3) { white-space: normal; min-width: 150px; }   /* only the name wraps; ID, date and the button stay on one line */
+      #holidays_table td:not(:nth-child(3)), #holidays_table th { white-space: nowrap; }
+      #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
+      .users-actions { flex-wrap: wrap; min-width: 250px; }
+      /* on a phone every user is a small block (a wide table would hide the buttons behind a sideways scroll) */
+      @media (max-width: 700px) {
+        #users_table thead { display: none; }
+        #users_table, #users_table tbody, #users_table tr, #users_table td { display: block; width: 100%; }
+        #users_table tr { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+        #users_table td { border: 0; padding: 3px 9px; white-space: normal; }
+        #users_table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 600; }
+        #users_table .users-actions { min-width: 0; }
+      }
+      /* "Môj účet" takes a whole row (four cards in a three-column grid left an empty cell beside it); its fields sit side by side on a wide screen */
+      .card-account { grid-column: 1 / -1; }
+      .account-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; align-items: end; }
+      @media (max-width: 1115px) { .account-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 700px) { .account-form { grid-template-columns: minmax(0, 1fr); } }
+      .account-form .login-error, .account-form button { grid-column: 1 / -1; }
+      .account-form button { justify-self: start; width: auto; min-width: 220px; margin-bottom: 0; }
+      .users-actions .btn-small { min-height: 34px; padding: 4px 10px; }
+      .user-pw { display: block; margin: 8px 0 12px; padding: 14px 16px; border: 1px dashed var(--ink); border-radius: 12px; background: var(--panel); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
+      .confirm-card { width: min(440px, 100%); }
+      .confirm-card h2 { margin: 0 0 8px; }
+
+      /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
+      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 150px; }   /* any name: the chip never grows past this, so the header keeps one row at 1440 */
+      .chip-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
+      .chip-text { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; line-height: 1.15; }
+      .chip-name { font-size: 14px; font-weight: 800; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip-role { align-self: flex-start; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 0 6px; margin-top: 1px; white-space: nowrap; }   /* the role as a small badge */
+      .menu-items button.menu-logout { color: var(--danger); }
+      .menu-items button.menu-logout:hover { background: var(--panel); }
+      .user-menu .menu-items { min-width: 200px; }
+
+      /* ===== Sign-in card (0.8.0): full-screen, own look, the page's tokens in both themes ===== */
+      .login-view { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; padding: 20px; background: var(--bg); overflow: auto; }
+      .login-view.open { display: flex; }
+      .login-card { width: min(420px, 100%); margin: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 24px; padding: 30px 28px 20px; box-shadow: var(--shadow), 0 26px 60px -34px rgba(0, 45, 114, 0.4); }
+      .login-card.shake { animation: login-shake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+      @keyframes login-shake {
+        15% { transform: translateX(-8px); }
+        30% { transform: translateX(7px); }
+        45% { transform: translateX(-5px); }
+        60% { transform: translateX(3px); }
+        75% { transform: translateX(-1px); }
+      }
+      @media (prefers-reduced-motion: reduce) { .login-card.shake { animation: none; } .login-submit[aria-busy="true"]::before { animation: none; } .login-wait .ring-fg { transition: none; } }
+      .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+      .login-brand .brand-mark { width: 46px; height: 46px; border-radius: 14px; }
+      .login-brand .brand-mark svg { width: 28px; height: 28px; }
+      .login-brand strong { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+      .login-card h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+      .login-lead { margin: 0 0 16px; min-height: 0; color: var(--muted); font-size: var(--fs-label); }
+      .login-lead:empty { display: none; }
+      .login-lead.warn { color: var(--warn); background: var(--warn-bg); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+      .login-card label { margin-bottom: 6px; font-weight: 600; }
+      .login-card input { min-height: 52px; border-radius: 14px; margin-bottom: 14px; }
+      .login-card input[readonly] { background: var(--panel); color: var(--muted); }
+      .login-card input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+      .pw-box { position: relative; }
+      .pw-box input { padding-right: 58px; }
+      .pw-box .pw-toggle { position: absolute; right: 6px; top: 6px; width: 40px; min-height: 0; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; }
+      .pw-box .pw-toggle:hover { background: var(--panel); }
+      .login-hint { margin: -6px 0 12px; font-size: var(--fs-small); color: var(--warn); font-weight: 700; display: none; }
+      .login-hint.show { display: block; }
+      .login-error { margin: 0 0 12px; color: var(--danger); font-weight: 700; font-size: var(--fs-label); }
+      .login-error:empty { display: none; }
+      .login-submit { min-height: 52px; border-radius: 14px; font-size: 17px; margin-bottom: 6px; }
+      .login-secondary { background: transparent; }
+      .login-submit[aria-disabled="true"], .account-form button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+      .login-submit[aria-busy="true"]::before { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: login-spin 0.8s linear infinite; }
+      @keyframes login-spin { to { transform: rotate(360deg); } }
+      .login-wait { display: none; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+      .login-wait.show { display: flex; }
+      .login-wait .ring { position: relative; width: 64px; height: 64px; flex: 0 0 auto; }
+      .login-wait svg { width: 64px; height: 64px; transform: rotate(-90deg); }
+      .login-wait circle { fill: none; stroke-width: 5; }
+      .login-wait .ring-bg { stroke: var(--line); }
+      .login-wait .ring-fg { stroke: var(--ring); stroke-linecap: round; stroke-dasharray: 175.93; transition: stroke-dashoffset 1s linear; }
+      .login-wait .ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .login-wait p { margin: 0; font-weight: 600; }
+      .login-pane { display: none; }
+      .login-card[data-mode="login"] .pane-login, .login-card[data-mode="change"] .pane-change, .login-card[data-mode="error"] .pane-error { display: block; }
+      .login-foot { margin: 14px 0 0; text-align: center; font-size: var(--fs-small); color: var(--muted); }
     </style>
   </head>
   <body>
@@ -399,12 +515,23 @@
           </div>
           <span id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></span>
           <button id="theme_toggle" onclick="toggleTheme()" aria-label="Prepnúť tmavý režim" title="Prepnúť tmavý režim">◐</button>
+          <details class="menu user-menu" id="user_menu">
+            <summary id="user_chip" aria-label="Účet" title="Účet"><span class="chip-avatar" id="user_chip_avatar" aria-hidden="true"></span><span class="chip-text"><span class="chip-name" id="user_chip_name"></span><span class="chip-role" id="user_chip_role"></span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="menu-items">
+              <button type="button" id="user_menu_account" onclick="openMyAccount()">Môj účet</button>
+              <button type="button" id="user_menu_logout" class="menu-logout" onclick="signOut()">Odhlásiť</button>
+            </div>
+          </details>
         </div>
       </div>
     </header>
     <div class="wrap" id="main" tabindex="-1">
       <div class="top-stack">
         <div id="save_notice" class="notice" role="status">Uložené.</div>
+        <div class="boot-banner" id="boot_banner" role="alert">
+          <p id="boot_banner_text"></p>
+          <button type="button" class="btn-small" onclick="retryBoot()">Skúsiť znova</button>
+        </div>
         <div class="action-bar" id="action_bar">
           <p id="action_status" class="action-status" role="status"></p>
           <button type="button" id="action_dismiss" class="btn-small" aria-label="Zavrieť správu" title="Zavrieť správu" onclick="clearStatus()">×</button>
@@ -414,7 +541,7 @@
       <section id="tab-mesiac" class="tab-panel active">
         <div class="page-head">
           <div>
-            <h2 class="page-title">Mesačná kniha jázd</h2>
+            <h2 class="page-title" tabindex="-1">Mesačná kniha jázd</h2>
             <p class="page-sub">Spravuj jazdy, tankovania a kilometre za vybraný mesiac.</p>
           </div>
           <p class="today" id="today_line"></p>
@@ -448,10 +575,10 @@
               <details class="menu" id="export_menu">
                 <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Export<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div class="menu-items">
-                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv(event)">Jazdy plánu (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx(event)">Jazdy plánu (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx(event)">Plán s tankovaniami (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadReportCsv(event)">Report (CSV)</button>
                 </div>
               </details>
             </div>
@@ -491,7 +618,7 @@
               <input id="plan_filter_year" type="number" placeholder="Rok" />
               <input id="plan_filter_month" type="number" placeholder="Mesiac (1–12)" />
               <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
-              <button onclick="loadMonthPlans()">Filtrovať</button>
+              <button onclick="safely(loadMonthPlans)">Filtrovať</button>
             </div>
             <p class="sel-count-line"><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></p>
             <div class="table-wrap"><table id="plans_table"></table></div>
@@ -517,10 +644,10 @@
             <h3 style="margin:0 0 6px;">Export</h3>
             <p class="muted">Exporty patria k plánu, ktorý je vybraný hore (vozidlo, mesiac, prípadne vodič).</p>
             <div class="export-grid">
-              <div><button type="button" onclick="downloadTripsCsv()">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
-              <div><button type="button" onclick="downloadTripsXlsx()">Jazdy plánu (Excel)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom.</p></div>
-              <div><button type="button" onclick="downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button><p class="muted">Mesačný plán, jazdy aj tankovania.</p></div>
-              <div><button type="button" onclick="downloadReportCsv()">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
+              <div><button type="button" onclick="downloadTripsCsv(event)">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadTripsXlsx(event)">Jazdy plánu (Excel)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom.</p></div>
+              <div><button type="button" onclick="downloadMonthPlanFullXlsx(event)">Plán s tankovaniami (Excel)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania.</p></div>
+              <div><button type="button" onclick="downloadReportCsv(event)">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
               <div><button type="button" onclick="openTab('jazdy')">Export podľa filtrov…</button><p class="muted">Jazdy podľa filtrov (CSV, Excel) sú v karte Jazdy.</p></div>
             </div>
           </div>
@@ -553,9 +680,9 @@
                 <option value="generated">Len generované služobné</option>
                 <option value="private">Len súkromné</option>
               </select>
-              <button onclick="loadTripsFiltered()">Načítať jazdy</button>
-              <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd (CSV)</button>
-              <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd (Excel)</button>
+              <button onclick="safely(loadTripsFiltered)">Načítať jazdy</button>
+              <button onclick="downloadFilteredTripsCsv(event)">Export filtrovaných jázd (CSV)</button>
+              <button onclick="downloadFilteredTripsXlsx(event)">Export filtrovaných jázd (Excel)</button>
             </div>
             <details class="group-menu" id="jazdy_columns">
               <summary>Stĺpce</summary>
@@ -572,13 +699,10 @@
                 <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
                 <select id="list_mid_refuels"></select>
                 <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
-                <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
-              </div>
-              <div style="padding: 0 14px 14px;">
-                <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span></p>
-                <p class="sel-count-line"><span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
+                <button onclick="safely(loadRefuelsByMonth)">Načítať tankovania pre plán</button>
               </div>
             </details>
+            <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span> <span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
@@ -593,7 +717,7 @@
           <button data-evid="zakaznici" onclick="openEvidence('zakaznici')">Zákazníci</button>
         </div>
         <div id="evid-auta" class="sub-section active"><div class="grid">
-          <div class="card">
+          <div class="card admin-only">
             <h2>Nové auto</h2>
             <label>ŠPZ</label><input id="v_plate" />
             <label>Model</label><input id="v_model" />
@@ -605,18 +729,18 @@
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
-            <button onclick="loadVehicles()">Obnoviť</button>
-            <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
+            <button onclick="safely(loadVehicles)">Obnoviť</button>
+            <button class="admin-only" onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="vehicles_table"></table></div>
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Priemerná spotreba podľa auta</h2>
-            <button onclick="loadVehicleConsumptionSummary()">Načítať prehľad</button>
+            <button onclick="safely(loadVehicleConsumptionSummary)">Načítať prehľad</button>
             <div class="table-wrap"><table id="vehicles_consumption_table"></table></div>
           </div>
         </div></div>
         <div id="evid-vodici" class="sub-section"><div class="grid">
-          <div class="card">
+          <div class="card admin-only">
             <h2>Nový vodič</h2>
             <label>Meno</label><input id="d_name" />
             <label>Číslo vodičského preukazu</label><input id="d_lic" />
@@ -624,8 +748,8 @@
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
-            <button onclick="loadDrivers()">Obnoviť</button>
-            <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
+            <button onclick="safely(loadDrivers)">Obnoviť</button>
+            <button class="admin-only" onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="drivers_table"></table></div>
           </div>
         </div></div>
@@ -657,7 +781,7 @@
                 <option value="desc">Zostupne</option>
               </select>
             </div>
-            <button onclick="loadCustomers()">Obnoviť</button>
+            <button onclick="safely(loadCustomers)">Obnoviť</button>
             <button onclick="bulkDeleteCustomers()">Zmazať vybrané</button>
             <button onclick="bulkSetCustomersGeneration(true)">Označiť vybrané pre generovanie</button>
             <button onclick="bulkSetCustomersGeneration(false)">Vyradiť vybrané z generovania</button><span class="sel-count" id="sel_count_customers" aria-live="polite">Vybrané: 0</span>
@@ -671,17 +795,20 @@
           <div class="card">
             <h2>Firemné nastavenia</h2>
             <p id="settings_release_info" class="muted">Informácie o verzii sa načítavajú.</p>
+            <div class="admin-only" id="settings_controls">
             <label>Názov spoločnosti</label><input id="s_company_name" />
             <label>IČO</label><input id="s_company_ico" />
             <label>Adresa sídla / základne</label><input id="s_company_base" />
             <label>URL loga spoločnosti</label><input id="s_company_logo" />
             <button onclick="saveSettings()">Uložiť nastavenia</button>
+            <label for="s_logo_file">Súbor s logom</label>
             <div class="file-pick">
               <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Vybrať súbor: logo" aria-describedby="s_logo_file_name" />
               <label class="file-btn" for="s_logo_file">Vybrať súbor</label>
               <span class="file-name" id="s_logo_file_name">Nevybraný súbor</span>
             </div>
             <button onclick="uploadLogo()">Nahrať logo zo súboru</button>
+            </div>
           </div>
           <div class="card">
             <h2>Import zákazníkov</h2>
@@ -705,16 +832,44 @@
             <h2>Dni pracovného voľna</h2>
             <div class="toolbar">
               <input id="holiday_year" type="number" placeholder="Rok" />
-              <button onclick="loadHolidays()">Načítať sviatky</button>
+              <button onclick="safely(loadHolidays)">Načítať sviatky</button>
             </div>
-            <div class="row">
+            <div class="row admin-only">
               <div><label>Dátum</label><input id="holiday_date" type="date" /></div>
               <div><label>Názov</label><input id="holiday_name" /></div>
             </div>
-            <button onclick="createHoliday()">Pridať deň voľna</button>
+            <button class="admin-only" onclick="createHoliday()">Pridať deň voľna</button>
             <div class="table-wrap"><table id="holidays_table"></table></div>
           </div>
-          <div class="card card-wide">
+          <div class="card card-account" id="account_card">
+            <h2 id="account_title" tabindex="-1">Môj účet</h2>
+            <p class="muted" id="account_info"></p>
+            <p class="muted is-hidden" id="account_emergency_note">Núdzový účet sa mení v nastaveniach servera (Portainer), nie tu. Zostáva ako záložný kľúč.</p>
+            <form id="account_form" class="account-form" novalidate onsubmit="submitAccountPassword(event)">
+              <div><label for="account_name">Meno</label>
+              <input id="account_name" name="username" type="text" autocomplete="username" readonly /></div>
+              <div><label for="account_current">Súčasné heslo</label>
+              <input id="account_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" /></div>
+              <div><label for="account_new">Nové heslo (aspoň 15 znakov)</label>
+              <input id="account_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" /></div>
+              <div><label for="account_repeat">Nové heslo znova</label>
+              <input id="account_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" /></div>
+              <p class="login-error" id="account_error" role="alert"></p>
+              <button id="account_submit" type="submit" class="btn-primary">Zmeniť heslo</button>
+            </form>
+          </div>
+          <div class="card card-wide admin-only" id="users_card">
+            <div class="list-head">
+              <h2>Používatelia</h2>
+              <div class="list-actions">
+                <button type="button" onclick="loadUsers().catch(showError)">Obnoviť</button>
+                <button type="button" id="users_add" class="btn-primary" onclick="openUserDialog('create')">Pridať používateľa</button>
+              </div>
+            </div>
+            <p class="muted">Správca môže všetko, používateľ vedie knihu jázd (jazdy, plány, tankovania, zákazníci). Účty sa spravujú tu; núdzový účet z nastavení servera zostáva ako záložný kľúč.</p>
+            <div class="table-wrap"><table id="users_table"></table></div>
+          </div>
+          <div class="card card-wide admin-only">
             <h2>Záloha a obnova</h2>
             <p class="muted">Vyber, ktoré sekcie chceš exportovať alebo obnoviť.</p>
             <h3 class="sub-h">Export</h3>
@@ -728,8 +883,9 @@
               <label><input type="checkbox" value="refuels" checked style="width:auto;" /> Tankovania</label>
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
-            <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
+            <button onclick="downloadBackupJson(event)">Exportovať vybrané sekcie (JSON)</button>
             <h3 class="sub-h">Import</h3>
+            <label for="backup_import_file">Súbor zálohy (JSON)</label>
             <div class="file-pick">
               <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Vybrať súbor: záloha" aria-describedby="backup_import_file_name" />
               <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
@@ -745,13 +901,60 @@
               <label><input type="checkbox" value="refuels" checked style="width:auto;" /> Tankovania</label>
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
-            <label><input id="backup_replace" type="checkbox" style="width:auto;" checked /> Úplná obnova vybraných sekcií</label>
-            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
+            <label><input id="backup_replace" type="checkbox" style="width:auto;" /> Nahradiť existujúce jazdy a tankovania</label>
+            <p class="restore-line" id="backup_restore_line" role="status" aria-live="polite">Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.</p>
+            <p class="muted" id="backup_restore_hint">Pri všetkých sekciách zapnuté znamená úplnú obnovu: databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri menšom výbere sekcií sa nahradia iba jazdy a tankovania plánov, ktoré sú v súbore; všetky ostatné vybrané sekcie sa zlúčia a aktualizujú bez mazania.</p>
+            <p class="warn-danger" role="note">Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
           </div>
         </div>
       </section>
 
+      <div class="modal" id="modal_user" role="dialog" aria-modal="true" aria-labelledby="modal_user_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_user_title">Pridať používateľa</h2>
+            <button type="button" class="btn-small" onclick="closeUserDialog()">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_user_msg" role="status"></p>
+          <form id="user_form" novalidate onsubmit="submitUserDialog(event)">
+            <div id="user_fields_new">
+              <label for="u_name">Prihlasovacie meno (3 až 32 znakov bez diakritiky)</label>
+              <input id="u_name" name="new-user-name" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" />
+              <label for="u_display">Zobrazované meno (nepovinné)</label>
+              <input id="u_display" name="new-user-display" type="text" autocomplete="off" maxlength="80" />
+              <label for="u_role">Rola</label>
+              <select id="u_role"><option value="user">Používateľ</option><option value="admin">Správca</option></select>
+            </div>
+            <p class="muted is-hidden" id="user_for">Nové heslo pre: <strong id="user_for_name"></strong></p>
+            <label for="u_password">Heslo (aspoň 15 znakov)</label>
+            <input id="u_password" name="new-user-password" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
+            <button type="button" class="btn-small" id="u_generate" onclick="fillGeneratedPassword()">Vygenerovať nové heslo</button>
+            <p class="muted" id="u_note">Heslo uvidíš len teraz, potom ho už nikde nenájdeš. Odovzdaj ho používateľovi; pri prvom prihlásení si ho zmení.</p>
+            <div class="modal-actions">
+              <button type="button" onclick="closeUserDialog()">Zrušiť</button>
+              <button type="submit" id="u_submit" class="btn-primary">Vytvoriť</button>
+            </div>
+          </form>
+          <div class="is-hidden" id="user_result">
+            <p>Účet <strong id="user_result_name"></strong> je pripravený. Heslo sa zobrazí len teraz:</p>
+            <output class="user-pw" id="user_result_pw"></output>
+            <p class="muted">Zapíš si ho alebo ho odovzdaj hneď. Po zatvorení okna sa už nedá zobraziť; pri prvom prihlásení si ho používateľ zmení.</p>
+            <div class="modal-actions"><button type="button" id="user_result_done" class="btn-primary" onclick="closeUserDialog()">Hotovo</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal" id="modal_confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm_title" aria-describedby="confirm_text">
+        <div class="modal-card confirm-card">
+          <h2 id="confirm_title"></h2>
+          <p id="confirm_text"></p>
+          <p class="modal-msg" id="modal_confirm_msg" role="status"></p>
+          <div class="modal-actions">
+            <button type="button" id="confirm_cancel" onclick="answerConfirm(false)">Zrušiť</button>
+            <button type="button" id="confirm_ok" class="btn-danger" onclick="answerConfirm(true)">Zmazať</button>
+          </div>
+        </div>
+      </div>
       <div class="modal" id="modal_trip" role="dialog" aria-modal="true" aria-labelledby="modal_trip_title">
         <div class="modal-card">
           <div class="modal-head">
@@ -835,6 +1038,59 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="login-view" id="login_view">
+      <section class="login-card" id="login_card" data-mode="login" aria-labelledby="login_title">
+        <div class="login-brand">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4v-4z"/><path d="M8 13.5h.01M16 13.5h.01"/></svg></span>
+          <strong>Kniha jázd</strong>
+        </div>
+        <p class="login-lead" id="login_lead" role="status"></p>
+        <div class="login-pane pane-login">
+          <h2 id="login_title">Prihlásenie</h2>
+          <form id="login_form" novalidate onsubmit="submitLogin(event)">
+            <label for="login_name">Meno</label>
+            <input id="login_name" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" maxlength="64" />
+            <label for="login_password">Heslo</label>
+            <div class="pw-box">
+              <input id="login_password" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
+              <button id="login_toggle" class="pw-toggle" type="button" aria-pressed="false" aria-label="Zobraziť heslo" title="Zobraziť heslo" onclick="togglePasswordView('login_password', 'login_toggle')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+            <p class="login-hint" id="login_caps" role="status">Caps Lock je zapnutý.</p>
+            <p class="login-error" id="login_error" role="alert"></p>
+            <div class="login-wait" id="login_wait" role="timer" aria-live="off" aria-label="Zostávajúci čas zámku">
+              <span class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="28"/><circle class="ring-fg" id="login_wait_ring" cx="32" cy="32" r="28"/></svg><span class="ring-num" id="login_wait_num">0</span></span>
+              <p id="login_wait_hint"></p>
+            </div>
+            <button id="login_submit" class="btn-primary login-submit" type="submit">Prihlásiť sa</button>
+          </form>
+        </div>
+        <div class="login-pane pane-change">
+          <h2 id="change_title">Zmena hesla</h2>
+          <form id="change_form" novalidate onsubmit="submitForcedChange(event)">
+            <label for="change_name">Meno</label>
+            <input id="change_name" name="username" type="text" autocomplete="username" readonly />
+            <label for="change_current">Súčasné heslo</label>
+            <input id="change_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" />
+            <p class="login-hint" id="change_caps" role="status">Caps Lock je zapnutý.</p>
+            <label for="change_new">Nové heslo (aspoň 15 znakov)</label>
+            <input id="change_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+            <label for="change_repeat">Nové heslo znova</label>
+            <input id="change_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+            <p class="login-error" id="change_error" role="alert"></p>
+            <button id="change_submit" class="btn-primary login-submit" type="submit">Zmeniť heslo</button>
+            <button id="change_signout" class="login-submit login-secondary" type="button" onclick="signOut()">Odhlásiť sa</button>
+          </form>
+        </div>
+        <div class="login-pane pane-error">
+          <h2 id="error_title">Server je nedostupný</h2>
+          <p class="login-error" id="start_error_text" role="alert"></p>
+          <button id="start_error_retry" class="btn-primary login-submit" type="button" onclick="startPage()">Skúsiť znova</button>
+        </div>
+        <p class="login-foot" id="login_version">Kniha jázd</p>
+        <p class="sr-only" id="login_announce" role="status"></p>
+      </section>
     </div>
 
     <script>
@@ -1305,6 +1561,25 @@
         export_menu.removeAttribute("open");
         if (refocus) export_menu.querySelector("summary").focus();
       }
+      // The dropdown is anchored to the right edge of its button; on a narrow screen that can push its left edge out of the page. How far to move it so that it sits inside the
+      // viewport with an 8 px margin (0 when it fits): only moved when needed, so at wide screens nothing changes.
+      function menuShift(left, right, viewport) {
+        if (left < 8) return Math.round(8 - left);
+        if (right > viewport - 8) return Math.round(viewport - 8 - right);
+        return 0;
+      }
+      function placeMenuItems(details) {
+        const items = details.querySelector(".menu-items");
+        if (!items) return;
+        items.style.transform = "";
+        if (!details.open) return;
+        const rect = items.getBoundingClientRect();
+        const shift = menuShift(rect.left, rect.right, document.documentElement.clientWidth);
+        if (shift) items.style.transform = `translateX(${shift}px)`;
+      }
+      document.addEventListener("toggle", event => { if (event.target && event.target.classList && event.target.classList.contains("menu")) placeMenuItems(event.target); }, true);
+      window.addEventListener("resize", () => document.querySelectorAll("details.menu[open]").forEach(placeMenuItems));
+
       // the export disclosure closes on Esc and on a click outside of it
       document.addEventListener("keydown", event => {
         if (event.key === "Escape" && export_menu.open && !activeModalId) closeExportMenu(true);
@@ -1327,6 +1602,18 @@
         const back = modalOpener && modalOpener.isConnected ? modalOpener : document.getElementById("main");
         if (back && typeof back.focus === "function") back.focus();
         modalOpener = null;
+      }
+
+      // A click on a disabled button (the second click of a double click) drops the focus on the page behind the dialog (#main).
+      // When a save is done and the dialog is still open, the focus goes back to its button; a field of the dialog that has it keeps it,
+      // and the login card (a 401 during the save) is left alone.
+      function keepFocusInDialog(modalId, fallback) {
+        if (activeModalId !== modalId) return;
+        if (typeof auth !== "undefined" && auth.prompting) return;
+        const dialog = document.getElementById(modalId);
+        const active = document.activeElement;
+        if (!dialog || (active && dialog.contains(active))) return;
+        if (fallback && fallback.isConnected !== false && typeof fallback.focus === "function") fallback.focus();
       }
 
       function openModalById(id, focusId = null) {
@@ -1358,6 +1645,14 @@
         const items = modalFocusable(activeModalId);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
+        // focus outside the open dialog (it fell to the page behind it): Tab brings it back in instead of going on behind the dialog
+        const dialog = document.getElementById(activeModalId);
+        const active = document.activeElement;
+        if (dialog && typeof dialog.contains === "function" && !(active && dialog.contains(active))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
@@ -1392,23 +1687,24 @@
       }
 
       // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
-      function announce(text, isError = false) {
+      function announce(text, isError = false, sticky = false) {
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
         target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
         target.textContent = text;
-        if (target === action_status && typeof trackStatus === "function") trackStatus(isError);
+        if (target === action_status && typeof trackStatus === "function") trackStatus(isError, setTimeout, clearTimeout, sticky);
         target.classList.toggle("error", Boolean(isError));
       }
 
       // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.
       const STATUS_RESULT_MS = 6000;
       let statusTimer = null;
-      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout) {
+      // `sticky`: a result that must be read (rows the import skipped) stays until it is dismissed, like an error.
+      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout, sticky = false) {
         action_bar.classList.add("show");
         action_bar.classList.toggle("error", Boolean(isError));
         clearT(statusTimer);
-        statusTimer = isError ? null : setT(clearStatus, STATUS_RESULT_MS);
+        statusTimer = isError || sticky ? null : setT(clearStatus, STATUS_RESULT_MS);
       }
 
       function clearStatus() {
@@ -1422,7 +1718,11 @@
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
       // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
       function showError(problem, where) {
-        const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        if (problem && (problem.status === 401 || problem.mustChange || problem.roleChanged)) return;   // the login card is the message (no "Chyba 401" line behind it)
+        let text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        // the browsers' own English texts for a request that got no answer, and the default text of a server failure
+        if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed)$/i.test(text.trim())) text = "Spojenie so serverom zlyhalo.";
+        else if (/^Internal Server Error$/i.test(text.trim())) text = "Server vrátil chybu, skús to znova.";
         out.textContent = text;
         announce(text, true);
         if (typeof where === "string") showFieldErrors(where, problem);
@@ -1485,6 +1785,33 @@
       function showFieldErrors(formKey, error) {
         const fields = Object.prototype.hasOwnProperty.call(FIELD_INPUTS, formKey) ? FIELD_INPUTS[formKey] : null;
         const detail = error && typeof error === "object" ? error.detail : null;
+        // a client-side check names its own input
+        if (error && typeof error === "object" && typeof error.field === "string" && !Array.isArray(detail)) {
+          clearFieldMarks();
+          const input = markFieldError(error.field, String(error.message));
+          if (input) input.focus();
+          return;
+        }
+        // 400, 404 and 409 answers of the server are one sentence; when it names a field the form has, the mark goes there,
+        // otherwise it stays on the form's message line (the caller said it already). First rule that fits and has an input wins.
+        if (fields && !Array.isArray(detail) && error && [400, 404, 409].includes(error.status) && typeof error.message === "string") {
+          const rules = [
+            [/ŠPZ/, "plate_number"], [/čísl\w* preukazu/, "license_number"], [/Hlavný vodič/, "default_driver_id"],
+            [/dátum tankovania/, "refuel_date"], [/litre|kapacit/, "liters"],
+            [/Konečný stav tachometra/, "end_odometer_km"], [/Začiatočný stav tachometra|začiatočný stav/, "start_odometer_km"],
+            [/Dátum do/, "trip_end_date"], [/Dátum jazdy/, "trip_date"], [/^Plán pre vozidlo/, "month"],
+            [/^Zákazník/, "customer_id"], [/^Vozidlo sa nenašlo/, "vehicle_id"], [/^Vodič sa nenašiel/, "driver_id"], [/^Mesačný plán sa nenašiel/, "month_plan_id"],
+          ];
+          for (const [pattern, field] of rules) {
+            if (!pattern.test(error.message) || !Object.prototype.hasOwnProperty.call(fields, field)) continue;
+            if (!document.getElementById(fields[field])) continue;
+            clearFieldMarks();
+            const input = markFieldError(fields[field], error.message);
+            if (input) input.focus();
+            return;
+          }
+          return;
+        }
         if (!fields || !Array.isArray(detail)) return;
         clearFieldMarks();
         let first = null;
@@ -1568,6 +1895,12 @@
       function contextStateHtml(state, hasVehicles, hasDrivers) {
         const box = (text, buttonLabel, handler) =>
           `<div class="state-box"><p>${esc(text)}</p><button type="button" class="btn-primary" onclick="${handler}">${esc(buttonLabel)}</button></div>`;
+        // a plain user cannot add cars or drivers (the forms are the administrator's): he is told whom to ask, with no button to a hidden form
+        const plainUser = typeof auth !== "undefined" && Boolean(auth.session) && auth.session.role !== "admin";
+        // the first load failed: the lists are empty because they did not arrive, not because nothing is entered
+        if (typeof bootstrap === "function" && bootstrap.failed) return `<div class="state-box"><p>Údaje sa nepodarilo načítať, preto ich tu nevidno. Skús to znova (tlačidlo hore).</p></div>`;
+        if (!hasVehicles && plainUser) return `<div class="state-box"><p>Zatiaľ nie je zadané žiadne auto. Požiadaj správcu, aby ho pridal.</p></div>`;
+        if (state === "missing" && !hasDrivers && hasVehicles && plainUser) return `<div class="state-box"><p>Pre mesačný plán treba aspoň jedného vodiča. Požiadaj správcu, aby ho pridal.</p></div>`;
         if (!hasVehicles) return box("Zatiaľ nie je zadané žiadne auto. Najprv pridaj auto v Evidencii.", "Pridať auto", "goToEvidence('auta')");
         if (state === "missing" && !hasDrivers) return box("Pre mesačný plán treba aspoň jedného vodiča. Najprv ho pridaj v Evidencii.", "Pridať vodiča", "goToEvidence('vodici')");
         if (state === "missing") return box("Pre toto vozidlo a mesiac ešte nie je mesačný plán.", "Vytvoriť plán", "startNewPlanFromContext()");
@@ -1591,8 +1924,14 @@
         guideUserChanged = true;
         readContextControls();
         guideCtx.planId = null;
-        syncGuideContext();
+        const typed = ctx_year.value;
+        syncGuideContext();   // puts the last valid year back into the field
+        if (typed !== "" && !yearInRange(Number(typed))) announce("Rok musí byť 2000 až 2100.", true);
       }
+
+      function setAriaDisabled(el, on) { if (on) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled"); }
+
+      function yearInRange(year) { return Number.isInteger(year) && year >= 2000 && year <= 2100; }
 
       function onContextPlanChange() {
         guideUserChanged = true;
@@ -1605,6 +1944,7 @@
         readContextControls();
         if (guideCtx.year === null || guideCtx.month === null) return;
         const next = shiftPeriod(guideCtx.year, guideCtx.month, delta);
+        if (!yearInRange(next.year)) return;   // January 2000 back and December 2100 forward are the ends (the arrows are disabled there)
         guideCtx.year = next.year;
         guideCtx.month = next.month;
         guideCtx.planId = null;
@@ -1671,6 +2011,9 @@
           ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
           ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
           ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
+          // aria-disabled, not disabled: a disabled arrow would drop the keyboard focus at the end of the range (shiftContextMonth refuses the step)
+          setAriaDisabled(ctx_prev, guideCtx.year === 2000 && guideCtx.month === 1);
+          setAriaDisabled(ctx_next, guideCtx.year === 2100 && guideCtx.month === 12);
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
@@ -1714,12 +2057,40 @@
         if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
         m_year.value = String(guideCtx.year !== null ? guideCtx.year : defaultYear());
         m_month.value = String(guideCtx.month !== null ? guideCtx.month : defaultMonth());
+        // the month asked for is the context month; applyFreePlanMonth moves it to the first free one when that month has a plan already
+        if (typeof applyFreePlanMonth === "function") applyFreePlanMonth.state = { wanted: { year: Number(m_year.value), month: Number(m_month.value) }, suggested: { year: m_year.value, month: m_month.value } };
         monthPlanStartTouched = false;
         monthPlanBaseTouched = false;
         m_start.value = "";
         m_base.value = "";
         m_end.value = "";
         handleMonthPlanVehicleChange();
+      }
+
+      // The first month of a vehicle without a plan, counted from (year, month): that month when it is free, otherwise the month after the
+      // latest plan of the vehicle. null when nothing is free any more (the server accepts the years 2020 to 2100).
+      function firstFreePlanMonth(plans, vehicleId, year, month) {
+        const index = (y, m) => y * 12 + (m - 1);
+        const taken = (plans || []).filter(p => Number(p.vehicle_id) === Number(vehicleId)).map(p => index(Number(p.year), Number(p.month)));
+        if (!taken.includes(index(year, month))) return { year, month };
+        const next = Math.max(...taken) + 1;
+        const nextYear = Math.floor(next / 12);
+        return nextYear > 2100 ? null : { year: nextYear, month: (next % 12) + 1 };
+      }
+
+      // The "Nový plán" form suggests a month the chosen vehicle has no plan for (saving the context month again would end in a 409).
+      // It runs when the form opens and when the vehicle in it changes; a year or month the user typed is left alone.
+      function applyFreePlanMonth() {
+        const state = applyFreePlanMonth.state;
+        if (!state || !state.wanted || !state.suggested) return;
+        if (m_year.value !== state.suggested.year || m_month.value !== state.suggested.month) return;
+        const vehicleId = Number(m_vid.value);
+        if (!vehicleId || typeof allPlansCache === "undefined") return;
+        const free = firstFreePlanMonth(allPlansCache, vehicleId, state.wanted.year, state.wanted.month);
+        if (!free) { announce("Pre toto auto už nie je voľný mesiac (plány sú možné do roku 2100).", true); return; }
+        m_year.value = String(free.year);
+        m_month.value = String(free.month);
+        state.suggested = { year: m_year.value, month: m_month.value };
       }
 
       function applyTheme(theme) {
@@ -1780,34 +2151,126 @@
         try { return JSON.parse(text); } catch (_) { return text; }
       }
 
-      // Error text of a failed call, one rule for callApi and the uploads: "Chyba <status>: <text>".
+      // Error text of a failed call, one rule for callApi and the uploads: "Chyba <status>: <text>"; the answers that tell the user what to fix
+      // (400, 404, 409) come without that prefix, they are sentences of their own.
       // string detail as is; non-empty list -> one Slovak sentence per error; empty list or object -> JSON;
       // a body that is not JSON: short plain text as is, anything else (HTML of a proxy) a Slovak sentence.
+      // The English default texts of a server or proxy failure ("Internal Server Error", "Bad Gateway") become one Slovak sentence.
       function apiErrorText(status, payload) {
+        const put = text => (status === 400 || status === 404 || status === 409 ? text : `Chyba ${status}: ${text}`);
+        const slovak = text => (status >= 500 && /^[A-Za-z][A-Za-z .-]*$/.test(String(text).trim()) ? "Server vrátil chybu, skús to znova." : text);
         if (payload && typeof payload === "object" && payload.detail) {
           const d = payload.detail;
-          const text = typeof d === "string" ? d : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
-          return `Chyba ${status}: ${text}`;
+          let text = typeof d === "string" ? slovak(d) : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
+          // the server names the missing backup sections by their keys: say them in Slovak
+          text = text.replace(/(Chýbajúce sekcie: )([a-z_, ]+?)(\.)/, (_, head, keys, dot) => head + backupSectionsSk(keys.split(",").map(k => k.trim())) + dot);
+          return put(text);
         }
         if (typeof payload === "string") {
           const t = payload.trim();
-          return `Chyba ${status}: ${t && t.length <= 120 && !t.startsWith("<") ? t : "Server vrátil neočakávanú odpoveď."}`;
+          return put(t && t.length <= 120 && !t.startsWith("<") ? slovak(t) : "Server vrátil neočakávanú odpoveď.");
         }
-        return `Chyba ${status}: ${JSON.stringify(payload)}`;
+        return put(JSON.stringify(payload));
+      }
+
+      // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
+      const auth = { lastButton: null, returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null, roleChecking: false, roleChanged: false };
+
+      // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
+      // Returns the Slovak sentence that says so, or "" when the address is fine.
+      function urlCredentialsProblem() {
+        try {
+          const u = new URL(document.baseURI);
+          return u.username || u.password ? "Adresa nesmie obsahovať meno a heslo. Otvor stránku bez nich." : "";
+        } catch (_) { return ""; }
+      }
+
+      // The ONE door for every request of the page (JSON calls, uploads): a 401 means the login is gone, so the login card appears
+      // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
+      // The login call itself and the session check do not come through here.
+      async function apiFetch(path, cfg) {
+        let res;
+        try { res = await fetch(path, cfg); }
+        catch (_) {   // the request did not get an answer at all (the browser's own text is English and differs per browser)
+          const error = new Error((typeof urlCredentialsProblem === "function" && urlCredentialsProblem()) || "Spojenie so serverom zlyhalo.");
+          error.network = true;
+          throw error;
+        }
+        if (res.status === 401 && typeof onAuthLost === "function") onAuthLost();
+        // a session that must change its password gets 403 on everything else: show the change step, not a generic error
+        if (res.status === 403 && typeof res.clone === "function" && typeof onMustChange === "function") {
+          const body = await readApiPayload(res.clone());
+          if (body && body.detail === "Najprv si zmeň heslo.") onMustChange();
+          else if (body && body.detail === "Na túto akciu treba oprávnenie správcu." && typeof onNotAdmin === "function") await onNotAdmin();
+        }
+        return res;
+      }
+
+      // The server answers 403 with "Na túto akciu treba oprávnenie správcu." when an admin-only call comes from a session that is no longer admin (the role was changed while the page stayed open).
+      async function onNotAdmin() {
+        if (!auth.session || auth.session.role !== "admin" || auth.roleChecking) return;   // a page that does not think it is admin has nothing to correct
+        auth.roleChecking = true;
+        try {
+          const res = await fetch("/auth/session");
+          if (res.status === 401) { onAuthLost(); return; }
+          if (res.status !== 200) return;
+          const fresh = await readApiPayload(res);
+          if (!fresh || typeof fresh !== "object" || !fresh.role || fresh.role === auth.session.role) return;
+          auth.session = fresh;
+          auth.roleChanged = true;
+          applySession(fresh);     // data-role, chip: the admin-only cards disappear by the page rules
+          renderAccount(fresh);
+          announce("Tvoja rola sa zmenila.");
+        } catch (_) { /* no answer: the 403 text of the call itself stays the message */ }
+        finally { auth.roleChecking = false; }
+      }
+
+      document.addEventListener("click", event => {
+        const button = event.target && event.target.closest ? event.target.closest("button") : null;
+        if (button && !login_view.contains(button)) { auth.lastButton = button; auth.lastButtonAt = Date.now(); }
+        if (button) auth.roleChanged = false;   // a new user action: its own admin-only 403 (if any) shows its normal line again
+      }, true);
+
+      function onMustChange() {
+        if (auth.prompting && auth.mode === "change") return;
+        auth.session = { ...(auth.session || {}), must_change_password: true };
+        showLoginCard({ mustChange: true });
+      }
+
+      function onAuthLost() {
+        if (auth.appShown) auth.lostWhileOpen = true;   // the page was in use: after the re-login the user is told that the last click did not happen
+        if (auth.prompting && auth.mode !== "change") return;   // the card is up already; only the forced-change pane must give way to the login (the session it belongs to is gone)
+        auth.prompting = true;
+        showLoginCard({ expired: auth.appShown });
+      }
+
+      // The error of a failed answer; `status` lets showError stay quiet about a 401 and `mustChange` about the forced-change 403 (the card says it).
+      function apiFailure(status, payload) {
+        const error = new Error(apiErrorText(status, payload));
+        error.status = status;
+        if (status === 403 && payload && payload.detail === "Najprv si zmeň heslo.") error.mustChange = true;
+        if (status === 403 && payload && payload.detail === "Na túto akciu treba oprávnenie správcu." && auth.roleChanged) error.roleChanged = true;   // the line "Tvoja rola sa zmenila." is the message
+        return error;
       }
 
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
         if (method !== "GET") clearFieldMarks();   // a new submit: the marks of the last one go away
-        const res = await fetch(path, cfg);
+        const res = await apiFetch(path, cfg);
         const payload = await readApiPayload(res);
         if (!res.ok) {
-          const error = new Error(apiErrorText(res.status, payload));
+          const error = apiFailure(res.status, payload);
           if (payload && typeof payload === "object" && Array.isArray(payload.detail)) error.detail = payload.detail;   // the field errors, for the marks
           throw error;
         }
         return payload;
+      }
+
+      // The backup sections by their Slovak names ("Nastavenia, Vodiči, Plány mesiacov"), never by the keys of the file.
+      function backupSectionsSk(keys) {
+        const names = { settings: "Nastavenia", drivers: "Vodiči", vehicles: "Autá", customers: "Zákazníci", month_plans: "Plány mesiacov", trips: "Jazdy", refuels: "Tankovania", holidays: "Sviatky" };
+        return keys.map(k => (Object.prototype.hasOwnProperty.call(names, k) ? names[k] : String(k))).join(", ");
       }
 
       function prettyLog(data) {
@@ -1815,9 +2278,9 @@
         if (!data || typeof data !== "object") return String(data);
         if (data.status) return `Stav služby: ${data.status}`;
         if (data.imported) {
-          const sections = Array.isArray(data.sections) ? data.sections.join(", ") : "všetky sekcie";
+          const sections = Array.isArray(data.sections) && data.sections.length ? backupSectionsSk(data.sections) : "všetky sekcie";
           const modeLabel = data.mode === "replace_all" ? "Úplná obnova" : data.mode === "replace_selected" ? "Obnova vybraných sekcií" : "Doplnenie/aktualizácia";
-          return `${modeLabel}: sekcie ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
+          return `${modeLabel}: ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
         }
         if (data.generated_trips !== undefined && data.generated_km !== undefined) {
           return `Generovanie hotové: ${data.generated_trips} ${tripsWord(data.generated_trips)}, ${formatNumberSk(data.generated_km, 1)}\u00a0služobných km.`
@@ -1832,8 +2295,13 @@
           // the reasons the server gives per row (row 1 is the header); an entry can belong to a row that was still imported
           const problems = Array.isArray(data.errors) ? data.errors.filter(e => e && e.reason) : [];
           if (!problems.length) return counts;
-          const shown = problems.slice(0, 5).map(e => (e.row ? `riadok ${e.row}: ` : "") + e.reason).join("; ");
-          const more = problems.length > 5 ? ` a ďalších ${problems.length - 5}.` : ".";
+          const first = problems.slice(0, 5);
+          const shown = first.map(e => (e.row ? `riadok ${e.row}: ` : "") + e.reason).join("; ");
+          // the server counts the ROWS with a problem (problem_rows; one row can have two reasons and only the first 100 entries are listed);
+          // an older server gives no such count: then the entries are counted
+          const shownRows = new Set(first.map((e, i) => (e.row ? `r${e.row}` : `e${i}`))).size;
+          const left = typeof data.problem_rows === "number" ? data.problem_rows - shownRows : problems.length - first.length;
+          const more = left > 0 ? ` a ďalších ${left}.` : ".";
           return `${counts} Riadky s problémom: ${shown}${more}`;
         }
         if (data.id && data.name) return `Uložené: ${data.name} (ID ${data.id}).`;
@@ -1843,7 +2311,9 @@
 
       function show(data) {
         out.textContent = prettyLog(data);
-        announce(plainMessage(data));
+        // an import that skipped rows says why; that stays on screen until it is dismissed (the technical log keeps it as well)
+        const withProblems = Boolean(data && typeof data === "object" && data.created !== undefined && data.failed !== undefined && Array.isArray(data.errors) && data.errors.length);
+        announce(plainMessage(data), false, withProblems);
         // the result of the generation is also said right at its button
         if (data && typeof data === "object" && data.generated_trips !== undefined && typeof generate_msg !== "undefined") generate_msg.textContent = plainMessage(data);
       }
@@ -1874,17 +2344,20 @@
         return m ? m[1] : "";
       }
 
-      function parseIntegerField(input, fieldLabel, { required = true } = {}) {
+      // `field` (id of the input) goes with the error, so the form can mark that input.
+      function parseIntegerField(input, fieldLabel, options = null) {
+        const { required = true, field = null } = options || {};
         const raw = typeof input === "string" ? input : String(input ?? "");
         const value = raw.trim();
+        const problem = text => { const e = new Error(text); if (field) e.field = field; return e; };
         if (!value) {
-          if (required) throw new Error(`${fieldLabel} je povinné pole.`);
+          if (required) throw problem(`${fieldLabel} je povinné pole.`);
           return null;
         }
         const normalized = value.replace(/\s+/g, "").replace(",", ".");
         const parsed = Number(normalized);
         if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
-          throw new Error(`${fieldLabel} musí byť celé číslo.`);
+          throw problem(`${fieldLabel} musí byť celé číslo.`);
         }
         return parsed;
       }
@@ -1953,14 +2426,19 @@
         if (!rows || rows.length === 0) {
           return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Žiadne údaje.</td></tr></tbody>";
         }
-        const selectHead = entityKey ? "<th>Výber</th>" : "";
+        // the header box ticks every shown row of this list; it starts ticked when every shown row already is
+        const allSelected = entityKey && rows.every(r => selectedIds[entityKey].has(r.id));
+        const adminSel = entityKey === "vehicles" || entityKey === "drivers" ? " admin-only" : "";   // only the admin deletes cars and drivers: the column carries the class (no :has() rule)
+        const selectHead = entityKey
+          ? `<th class='sel-col${adminSel}'><label class='sel-all'><input type='checkbox' style='width:auto;' data-select-all='${entityKey}' aria-label='Vybrať všetky zobrazené riadky' ${allSelected ? "checked" : ""} onclick='toggleAllSelection(\"${entityKey}\", this.checked)' /> Výber</label></th>`
+          : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
         const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
         const thead = `<thead><tr>${selectHead}${columns.map(c => `<th${txtCols.includes(c) ? " class='txt'" : ""}>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
-            ? `<td><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
+            ? `<td${adminSel ? " class='admin-only'" : ""}><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
             : "";
           const cells = columns.map(c => {
             if (txtCols.includes(c)) {
@@ -2025,6 +2503,15 @@
 
       // "Vybrané: N" next to the bulk buttons; called by every function that changes a selection (the text is only written when it changes).
       function updateSelectionCount(entityKey) {
+        // the select-all box in the header follows the ticks of the rows (all, some, none)
+        const table = typeof tableIdByEntity !== "undefined" ? document.getElementById(tableIdByEntity[entityKey]) : null;
+        const head = table && typeof table.querySelector === "function" ? table.querySelector("input[data-select-all]") : null;
+        if (head) {
+          const boxes = Array.from(table.querySelectorAll(`input[type='checkbox'][data-entity='${entityKey}']`));
+          const ticked = boxes.filter(box => box.checked).length;
+          head.checked = boxes.length > 0 && ticked === boxes.length;
+          head.indeterminate = ticked > 0 && ticked < boxes.length;
+        }
         const element = document.getElementById(`sel_count_${entityKey}`);
         if (!element || !selectedIds[entityKey]) return;
         const text = `${element.getAttribute("data-label") || "Vybrané"}: ${selectedIds[entityKey].size}`;
@@ -2059,6 +2546,19 @@
           applyChecked(id, checked);
         }
         if (rowIndex !== null) lastSelectedRowIndex[entityKey] = rowIndex;
+        updateSelectionCount(entityKey);
+      }
+
+      // The box in the "Výber" header: ticks or clears every row shown in this list (rows that are not shown stay as they are).
+      function toggleAllSelection(entityKey, checked) {
+        if (!selectedIds[entityKey]) return;
+        const table = document.getElementById(tableIdByEntity[entityKey]);
+        Array.from(table.querySelectorAll(`input[type='checkbox'][data-entity='${entityKey}']`)).forEach(box => {
+          box.checked = checked;
+          const id = Number(box.getAttribute("data-id"));
+          if (checked) selectedIds[entityKey].add(id); else selectedIds[entityKey].delete(id);
+        });
+        lastSelectedRowIndex[entityKey] = null;
         updateSelectionCount(entityKey);
       }
 
@@ -2165,7 +2665,12 @@
       }
 
       function handleMonthPlanVehicleChange() {
+        if (typeof applyFreePlanMonth === "function") applyFreePlanMonth();
         applyDefaultDriverForSelectedVehicle();
+        // what the page prefilled for the vehicle before is not this vehicle's: clear it first, then fill from this vehicle's own previous plan (if the page knows it);
+        // a value the user typed himself stays
+        if (!monthPlanStartTouched) m_start.value = "";
+        if (!monthPlanBaseTouched) m_base.value = "";
         applyPreviousMonthPlanStartOdometer();
         applyPreviousMonthPlanBaseAddress();
       }
@@ -2264,7 +2769,7 @@
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
         settings_release_info.textContent = `Verzia ${metaCache.version} | Kontakt: ${contacts}`;
-        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${metaCache.version} | ${contacts}`;
+        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${esc(metaCache.version)} | ${esc(contacts)}`;
       }
 
       async function loadMeta() {
@@ -2300,9 +2805,9 @@
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
-          const res = await fetch("/settings/logo", { method: "POST", body: form });
+          const res = await apiFetch("/settings/logo", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           settingsCache = payload;
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
@@ -2310,11 +2815,36 @@
         } catch (e) { showError(e); }
       }
 
-      function downloadBackupJson() {
+      function downloadBackupJson(ev) {
         const sections = getSelectedBackupSections("backup_sections_export");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
-        window.open(`/backup/export?${query}`, "_blank");
+        openDownload(`/backup/export?${query}`, ev);
+      }
+
+      // What the CURRENT choice will do (box + number of ticked sections): the line under the box and the confirm text come from here, so they cannot disagree.
+      function restoreModeInfo(replace, count) {
+        if (replace && count === 8) return {
+          mode: "full",
+          line: "Úplná obnova: celá databáza sa nahradí obsahom súboru.",
+          confirm: "Prebehne úplná obnova: celá databáza sa nahradí obsahom súboru, aktuálne dáta budú nahradené. Pokračovať?",
+        };
+        if (replace) return {
+          mode: "replace",
+          line: "Nahradia sa jazdy a tankovania z plánov v súbore, ostatné sekcie sa zlúčia.",
+          confirm: "Jazdy a tankovania plánov zo súboru sa nahradia, ostatné vybrané sekcie sa zlúčia. Nevybrané sekcie ostanú bez zmeny. Pokračovať?",
+        };
+        return {
+          mode: "merge",
+          line: "Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.",
+          confirm: "Prebehne doplnenie alebo aktualizácia vybraných sekcií bez mazania ostatných dát. Pokračovať?",
+        };
+      }
+
+      function updateRestoreLine() {
+        const info = restoreModeInfo(backup_replace.checked, getSelectedBackupSections("backup_sections_import").length);
+        backup_restore_line.textContent = info.line;
+        backup_restore_line.classList.toggle("is-danger", info.mode === "full");
       }
 
       async function importBackupJson() {
@@ -2322,25 +2852,24 @@
         if (!fileInput.files || !fileInput.files.length) { showError("Vyber JSON zálohu."); return; }
         const sections = getSelectedBackupSections("backup_sections_import");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na import."); return; }
-        const isFull = backup_replace.checked && sections.length === 8;
-        const message = isFull
-          ? "Prebehne úplná obnova všetkých sekcií zo zálohy. Aktuálne dáta budú nahradené. Pokračovať?"
-          : backup_replace.checked
-            ? "Prebehne obnova vybraných sekcií. Nevybrané sekcie ostanú bez zmeny. Pokračovať?"
-            : "Prebehne doplnenie alebo aktualizácia vybraných sekcií bez mazania ostatných dát. Pokračovať?";
+        const message = restoreModeInfo(backup_replace.checked, sections.length).confirm;
         if (!confirm(message)) return;
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
           form.append("replace_existing", backup_replace.checked ? "true" : "false");
           sections.forEach(section => form.append("sections", section));
-          const res = await fetch("/backup/import", { method: "POST", body: form });
+          const res = await apiFetch("/backup/import", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           show(payload);
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
-          await loadRefuelsByMonth().catch(() => {});
+          try { await loadRefuelsByMonth(); }
+          catch (e) {   // the restore worked, only this list could not be refreshed: an old table must not pass for the new state
+            clearRefuelsView();
+            showError(`Záloha sa obnovila, ale tankovania sa nepodarilo znova načítať (${(e && e.message) || e}). Obnov stránku alebo načítaj tankovania znova.`);
+          }
         } catch (e) { showError(e); }
       }
 
@@ -2387,7 +2916,7 @@
         return runGuarded("customerKm", c_calc, c_calc, "Počítam…", async () => {
           try {
             const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
-            if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
+            if (!baseAddress) { showError(typeof auth !== "undefined" && auth.session && auth.session.role !== "admin" ? "Adresu sídla/základne musí najprv vyplniť správca v Nastaveniach." : "Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
             if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
             const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
             const estimate = await callApi(`/distance-estimate?${q}`);
@@ -2406,9 +2935,9 @@
           if (import_name_col.value) form.append("name_column", import_name_col.value);
           if (import_addr_col.value) form.append("address_column", import_addr_col.value);
           if (import_dist_col.value) form.append("distance_column", import_dist_col.value);
-          const res = await fetch("/customers/import-csv", { method: "POST", body: form });
+          const res = await apiFetch("/customers/import-csv", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           show(payload);
           await loadCustomers();
         } catch (e) { showError(e); }
@@ -2478,6 +3007,13 @@
       document.addEventListener("change", event => { if (event.target && event.target.type === "file") showPickedFileName(event.target); });
 
       document.addEventListener("input", onFieldEdited);
+      document.addEventListener("change", event => {
+        const t = event.target;
+        if (t && (t.id === "backup_replace" || (t.closest && t.closest("#backup_sections_import")))) updateRestoreLine();
+      });
+      // Firefox keeps a ticked box over a reload and when coming back to the page: the line under the box must say what the box says
+      updateRestoreLine();
+      window.addEventListener("pageshow", updateRestoreLine);
       document.addEventListener("change", onFieldEdited);
 
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
@@ -2606,7 +3142,7 @@
       // Short Slovak text for a failed estimate. Saving never depends on it.
       function estimateFailureText(e) {
         const m = /^Chyba (\d+)/.exec(String(e && e.message ? e.message : ""));
-        if (m && m[1] === "404") return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
+        if ((e && e.status === 404) || (m && m[1] === "404")) return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
         return "Odhad vzdialenosti teraz nie je dostupný. Zadaj vzdialenosť ručne.";
       }
 
@@ -2683,6 +3219,12 @@
         syncSelectors();
       }
 
+      // A loader started by a click has nobody to catch its failure: this shows it (Slovak text from callApi) instead of an unhandled rejection.
+      // The loaders themselves still throw, because bootstrap, the dialogs and the backup import rely on that.
+      async function safely(loader) {
+        try { await loader(); } catch (e) { showError(e); }
+      }
+
       async function loadHolidays() {
         const year = holiday_year.value ? Number(holiday_year.value) : new Date().getFullYear();
         holidaysCache = await callApi(`/holidays?year=${encodeURIComponent(year)}`);
@@ -2750,23 +3292,33 @@
 
       // Shared by the bulk deletes: prune the selection to the rows shown now, then tell the real number in the confirm text.
       // Returns null when nothing is left to delete (the reason was shown), else { ids, confirmText }.
-      function prepareBulkDelete(entityKey, rows, none, noun) {
+      function prepareBulkDelete(entityKey, rows, none, noun, warning = "") {
         const hidden = pruneSelectionToRows(entityKey, rows);
         const ids = Array.from(selectedIds[entityKey]);
         if (!ids.length) { showError(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
-        return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}` };
+        return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}${warning ? " " + warning : ""}` };
       }
 
       // The text shown after a bulk delete. When the server skipped rows it says how many were deleted, how many were skipped and why
       // (reasons grouped, a repeated one with its count); otherwise the answer is handed on unchanged.
       function bulkDeleteMessage(result) {
         const skipped = result && Array.isArray(result.skipped) ? result.skipped : [];
-        if (!skipped.length || typeof result.deleted !== "number") return result;
+        if (!result || typeof result.deleted !== "number") return result;
+        if (!skipped.length) return `Zmazané: ${result.deleted}.`;
         const counts = new Map();
         skipped.forEach(s => counts.set(s.reason, (counts.get(s.reason) || 0) + 1));
         const reasons = Array.from(counts, ([reason, n]) => (n > 1 ? `${n}× ${reason}` : reason)).join(", ");
         return `Zmazané: ${result.deleted}. Preskočené: ${skipped.length} (${reasons}).`;
+      }
+
+      // After a bulk delete of plans the status says plainly that the trips and refuels of those plans went with them (the server deletes them together).
+      function bulkDeletePlansMessage(result) {
+        const text = bulkDeleteMessage(result);
+        if (!result || typeof result.deleted !== "number") return text;
+        const n = result.deleted;
+        const word = n === 1 ? "plán" : n >= 2 && n <= 4 ? "plány" : "plánov";
+        return String(text).replace(/^Zmazané: \d+\./, `Zmazané: ${n} ${word} (aj s jazdami a tankovaniami).`);
       }
 
       async function loadTripsFiltered() {
@@ -2871,8 +3423,8 @@
         try {
           monthPlanStartTouched = false;
           monthPlanBaseTouched = false;
-          const startOdometerKm = parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false });
-          const endOdometerKm = parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false });
+          const startOdometerKm = parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false, field: "m_start" });
+          const endOdometerKm = parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false, field: "m_end" });
           const result = await callApi("/month-plans", "POST", {
             vehicle_id: Number(m_vid.value),
             driver_id: Number(m_did.value),
@@ -2957,6 +3509,7 @@
           t_save.disabled = false;
           if (t_save.textContent === "Ukladám…") t_save.textContent = saveLabel;
           giveFocusBack(t_save, hadFocus);
+          if (typeof keepFocusInDialog === "function") keepFocusInDialog("modal_trip", t_save);
         }
       }
 
@@ -3155,8 +3708,8 @@
           <label class="inline-check"><input id="edit_plan_private" type="checkbox" style="width:auto;" ${row.private_km_enabled ? "checked" : ""} /> Zohľadniť 10&nbsp;% súkromných km mimo evidencie jázd</label>
         `, async () => {
           try {
-            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false });
-            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Konečný stav tachometra", { required: false });
+            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false, field: "edit_plan_start" });
+            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Konečný stav tachometra", { required: false, field: "edit_plan_end" });
             show(await callApi(`/month-plans/${id}`, "PUT", {
               vehicle_id: Number(document.getElementById("edit_plan_vehicle").value),
               driver_id: Number(document.getElementById("edit_plan_driver").value),
@@ -3177,15 +3730,18 @@
       }
 
       async function deletePlan(id) {
-        if (!confirm(`Zmazať mesačný plán #${id}? (zmaže aj jazdy a tankovania)`)) return;
-        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        if (!confirm("Zmazať tento plán? Zmažú sa aj všetky jeho jazdy a tankovania. Vrátiť sa to nedá.")) return;
+        // the line is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
+        const message = "Plán bol zmazaný (aj s jazdami a tankovaniami).";
+        try { await callApi(`/month-plans/${id}`, "DELETE"); show(message); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {
-        const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
+        const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány", "Zmažú sa aj všetky ich jazdy a tankovania. Vrátiť sa to nedá.");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(bulkDeleteMessage(await callApi("/month-plans/bulk-delete", "POST", { ids }))); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        // the message is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
+        try { const message = bulkDeletePlansMessage(await callApi("/month-plans/bulk-delete", "POST", { ids })); show(message); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function editTrip(id, givenRow = null) {
@@ -3257,7 +3813,7 @@
         if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(bulkDeleteMessage(await callApi("/trips/bulk-delete", "POST", { ids }))); clearSelection("trips"); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { const message = bulkDeleteMessage(await callApi("/trips/bulk-delete", "POST", { ids })); show(message); clearSelection("trips"); await loadTripsFiltered(); show(message); } catch (e) { showError(e); }
       }
 
       async function editRefuel(id, givenRow = null) {
@@ -3302,7 +3858,7 @@
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(bulkDeleteMessage(await callApi("/refuels/bulk-delete", "POST", { ids }))); clearSelection("refuels"); await loadRefuelsByMonth(); } catch (e) { showError(e); }
+        try { const message = bulkDeleteMessage(await callApi("/refuels/bulk-delete", "POST", { ids })); show(message); clearSelection("refuels"); await loadRefuelsByMonth(); show(message); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {
@@ -3337,36 +3893,90 @@
         } catch (e) { showError(e); }
       }
 
-      function downloadTripsCsv() {
-        const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        window.open(`/month-plans/${id}/trips.csv?mode=all`, "_blank");
+      // ONE door for the seven downloads (all answer with Content-Disposition: attachment). The file is fetched with apiFetch (a 401 opens the login card through the
+      // normal path and the typed work stays; any other failure is a Slovak line, never JSON in a new tab), read as a blob and saved through a hidden link.
+      // (A window.open after an awaited check can be blocked by iPhone/iPad Safari, the user activation is gone by then.)
+      let downloadRunning = false;
+
+      function downloadFileName(header, url) {
+        const h = String(header || "");
+        let m = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(h);
+        if (m) { try { return decodeURIComponent(m[1].trim()); } catch (_) { /* falls through to the plain name */ } }
+        m = /filename\s*=\s*"([^"]+)"/.exec(h) || /filename\s*=\s*([^;]+)/.exec(h);
+        if (m && m[1].trim()) return m[1].trim();
+        const path = String(url).split("?")[0].replace(/\/+$/, "");
+        const parts = path.split("/").filter(Boolean);
+        const last = parts[parts.length - 1] || "subor";
+        return last.includes(".") ? last : `${parts.length > 1 ? parts[parts.length - 2] + "-" : ""}${last}.json`;
       }
 
-      function downloadTripsXlsx() {
-        const id = Number(x_mid.value || 0);
-        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        window.open(`/month-plans/${id}/trips.xlsx?mode=all`, "_blank");
+      function downloadBusy(button, on) {
+        if (!button) return;
+        // aria-disabled, not disabled: a disabled button loses the focus, and after a login that was asked for by this download the card could not give it back (the guard downloadRunning already drops a second click)
+        if (on) { button.__label = button.textContent; button.setAttribute("aria-disabled", "true"); button.textContent = "Sťahujem…"; }
+        else { button.removeAttribute("aria-disabled"); if (button.__label !== undefined) button.textContent = button.__label; delete button.__label; }
       }
 
-      function downloadMonthPlanFullXlsx() {
+      // `ev` is the click event: the button that was clicked (also one inside the Export menu) shows the busy state; a click while a download runs says so in the status line
+      async function openDownload(url, ev) {
+        if (downloadRunning) { announce("Sťahujem…"); return; }
+        downloadRunning = true;
+        const button = ev && ev.currentTarget ? ev.currentTarget : null;
+        downloadBusy(button, true);
+        announce("Sťahujem…");
+        try {
+          const res = await apiFetch(url);
+          if (!res.ok) { showError(apiFailure(res.status, await readApiPayload(res))); return; }
+          const blob = await res.blob();
+          if (!blob || !blob.size) { showError("Súbor je prázdny, nestiahol sa. Skús to znova."); return; }
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = downloadFileName(res.headers && res.headers.get("Content-Disposition"), url);
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          const objectUrl = link.href;
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);   // iPhone/iPad Safari may still be reading the blob after the click: revoke late, not at once
+          announce("Sťahovanie sa spustilo.");   // the browser has been handed the file; whether it was saved is up to the browser
+        } catch (e) { showError(e); }
+        finally {
+          downloadRunning = false;
+          downloadBusy(button, false);
+          if (action_status.textContent === "Sťahujem…") announce("");   // a silent end (401 opens the login card) must not leave the busy line behind
+        }
+      }
+
+      function downloadTripsCsv(ev) {
+        const id = Number(x_mid.value || 0);
+        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
+        openDownload(`/month-plans/${id}/trips.csv?mode=all`, ev);
+      }
+
+      function downloadTripsXlsx(ev) {
+        const id = Number(x_mid.value || 0);
+        if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
+        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`, ev);
+      }
+
+      function downloadMonthPlanFullXlsx(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export."); return; }
-        window.open(`/month-plans/${id}/full-export.xlsx`, "_blank");
+        openDownload(`/month-plans/${id}/full-export.xlsx`, ev);
       }
 
-      function downloadFilteredTripsCsv() {
-        window.open(`/trips.csv?${buildTripsQuery()}`, "_blank");
+      function downloadFilteredTripsCsv(ev) {
+        openDownload(`/trips.csv?${buildTripsQuery()}`, ev);
       }
 
-      function downloadFilteredTripsXlsx() {
-        window.open(`/trips.xlsx?${buildTripsQuery()}`, "_blank");
+      function downloadFilteredTripsXlsx(ev) {
+        openDownload(`/trips.xlsx?${buildTripsQuery()}`, ev);
       }
 
-      function downloadReportCsv() {
+      function downloadReportCsv(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export reportu."); return; }
-        window.open(`/month-plans/${id}/report.csv`, "_blank");
+        openDownload(`/month-plans/${id}/report.csv`, ev);
       }
 
       async function deleteHoliday(id) {
@@ -3374,7 +3984,23 @@
         try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { showError(e); }
       }
 
+      // The failure of the first load is a banner of its own: the status line is cleared whenever the context moves, the banner stays
+      // until a load succeeds (it has a retry button).
+      function showBootError(error) {
+        boot_banner_text.textContent = `Údaje sa nepodarilo načítať. ${(error && error.message) || error}`;
+        boot_banner.classList.add("show");
+      }
+      function clearBootError() {
+        boot_banner.classList.remove("show");
+        boot_banner_text.textContent = "";
+      }
+      async function retryBoot() {
+        clearBootError();
+        await bootstrap();
+      }
+
       async function bootstrap() {
+        let bootProblem = null;
         try {
           initTheme();
           applyDefaultYears();
@@ -3384,17 +4010,552 @@
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
         } catch (e) {
+          bootProblem = e;
           showError(e);
         } finally {
           // the lists arrive in any order: choose the starting context once, when all of them are here (even if one loader failed);
           // nothing is stored before this point, so a half-loaded state is never taken for the user's own choice
+          bootstrap.failed = Boolean(bootProblem);
           if (!guideUserChanged) { guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null; }
           guideReady = true;
           syncGuideContext();
+          if (typeof showBootError === "function") { if (bootProblem) showBootError(bootProblem); else clearBootError(); }
         }
       }
 
-      bootstrap();
+      // ===== Sign-in (0.8.0) =====
+      const LOGIN_LIMITS = { timeoutMs: 15000 };   // the login request is given up after 15 s
+
+      // Page start: the cookie-only session answer decides what the user sees. 200 the app, 401 the login card, anything else a retryable error.
+      async function startPage() {
+        initTheme();
+        const addressProblem = typeof urlCredentialsProblem === "function" ? urlCredentialsProblem() : "";
+        if (addressProblem) { showStartError(addressProblem); return; }
+        let res = null;
+        try { res = await fetch("/auth/session"); } catch (_) { showStartError("Server neodpovedá. Skús to znova."); return; }
+        if (res.status === 200) { await enterApp(await readApiPayload(res)); return; }
+        if (res.status === 401) { showLoginCard({ expired: false }); return; }
+        const payload = await readApiPayload(res);
+        showStartError(payload && typeof payload.detail === "string" ? payload.detail : "Server je dočasne nedostupný, skús to znova.");
+      }
+
+      function showStartError(text) {
+        start_error_text.textContent = text;
+        showLoginCard({ mode: "error" });
+      }
+
+      // the card is named by the heading of the pane that is shown
+      function setLoginMode(mode) {
+        auth.mode = mode;
+        login_card.setAttribute("data-mode", mode);
+        login_card.setAttribute("aria-labelledby", mode === "change" ? "change_title" : mode === "error" ? "error_title" : "login_title");
+      }
+
+      // The login card covers the page; the page below becomes inert (no Tab into it) and keeps its state, so typed-in work survives a re-login.
+      function showLoginCard(opts) {
+        const o = opts || {};
+        auth.prompting = true;
+        stopLoginWait();
+        // remember who had the focus before the card (once: a second show for another mode must not replace it, and a focus already inside the card is not the one to give back); hideLoginCard gives it back
+        // (a button that was disabled while its request ran has lost the focus: the last button that was pressed outside the card stands in for it)
+        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected && Date.now() - (auth.lastButtonAt || 0) < 10000 ? auth.lastButton : null);
+        if (!auth.returnFocus && holder && !login_view.contains(holder)) auth.returnFocus = holder;
+        const mode = o.mode || (o.mustChange ? "change" : "login");
+        setLoginMode(mode);
+        login_lead.textContent = o.expired ? "Platnosť prihlásenia vypršala." : o.mustChange ? "Správca ti nastavil dočasné heslo. Zvoľ si vlastné, aby si mohol pokračovať." : "";
+        login_lead.classList.toggle("warn", Boolean(o.expired));
+        login_error.textContent = "";
+        change_error.textContent = "";
+        login_password.removeAttribute("aria-invalid");
+        if (!login_name.value && auth.session) login_name.value = auth.session.name || "";
+        if (o.mustChange) change_name.value = (auth.session && auth.session.name) || login_name.value;
+        login_view.classList.add("open");
+        setAppInert(true);
+        fillLoginVersion();
+        const first = mode === "change" ? change_current : mode === "error" ? start_error_retry : (login_name.value ? login_password : login_name);
+        first.focus();
+      }
+
+      function hideLoginCard() {
+        const wasOpen = login_view.classList.contains("open");
+        stopLoginWait();
+        login_view.classList.remove("open");
+        setAppInert(false);
+        auth.prompting = false;
+        login_password.value = "";
+        change_current.value = "";
+        change_new.value = "";
+        change_repeat.value = "";
+        const back = auth.returnFocus;
+        auth.returnFocus = null;
+        if (back && back.isConnected !== false && typeof back.focus === "function") back.focus();
+        else if (wasOpen) focusPageHeading();   // a login from the card with nothing to go back to: the next Tab starts at the top of the page content
+      }
+
+      function focusPageHeading() {
+        const heading = document.querySelector(".tab-panel.active .page-title") || document.querySelector(".page-title");
+        if (!heading) return;
+        heading.setAttribute("tabindex", "-1");
+        heading.focus();
+      }
+
+      function setAppInert(on) {
+        document.querySelectorAll(".skip, .topnav, #main").forEach(el => { el.inert = on; if (on) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden"); });
+      }
+
+      async function fillLoginVersion() {
+        try {
+          const meta = metaCache || await callApi("/meta");
+          login_version.textContent = `Kniha jázd | verzia ${meta.version}`;
+        } catch (_) { /* the footer line stays plain; nothing depends on it */ }
+      }
+
+      function setLoginBusy(on) {
+        auth.busy = on;
+        if (on) { login_submit.setAttribute("aria-busy", "true"); login_submit.setAttribute("aria-disabled", "true"); }
+        else { login_submit.removeAttribute("aria-busy"); login_submit.removeAttribute("aria-disabled"); }   // the countdown is information only: a finished request always leaves the button usable
+        login_submit.textContent = on ? "Overujem…" : "Prihlásiť sa";
+      }
+
+      // A refusal: the message under the fields; a wrong password also shakes the card, keeps the name and selects the password.
+      function loginProblem(text, wrongPassword) {
+        login_error.textContent = text;
+        if (wrongPassword) {
+          login_password.setAttribute("aria-invalid", "true");
+          login_card.classList.remove("shake");
+          void login_card.offsetWidth;   // restart the animation when it is the second wrong try in a row
+          login_card.classList.add("shake");
+        }
+        login_password.focus();
+        if (wrongPassword) login_password.select();
+      }
+
+      async function submitLogin(event, setT = setTimeout, clearT = clearTimeout) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy) return;   // a running lock countdown is information only: every submit is sent (the server refuses a locked name without hashing or extending the lock, and accepts the emergency password at any time)
+        const name = login_name.value.trim();
+        const password = login_password.value;
+        login_password.removeAttribute("aria-invalid");
+        if (!name || !password) {
+          login_error.textContent = "Zadaj meno a heslo.";
+          (name ? login_password : login_name).focus();
+          return;
+        }
+        login_error.textContent = "";
+        setLoginBusy(true);
+        const controller = new AbortController();
+        const timer = setT(() => controller.abort(), LOGIN_LIMITS.timeoutMs);
+        let res = null, payload = null, failure = null;
+        try {
+          res = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, password }), signal: controller.signal });
+          payload = await readApiPayload(res);
+        } catch (_) {
+          failure = controller.signal.aborted ? "Server neodpovedá. Skús to znova." : "Spojenie so serverom sa nepodarilo. Skús to znova.";
+        }
+        clearT(timer);
+        setLoginBusy(false);
+        if (failure) { loginProblem(failure, false); return; }
+        if (res.status === 200) {
+          // the cookie must really be stored before the card goes away (it is not when the page runs over plain http where the server issues Secure cookies): ask once
+          const check = await sessionAfterLogin();
+          if (check.session) { login_password.value = ""; await enterApp(check.session); return; }
+          loginProblem(check.problem, false);
+          return;
+        }
+        if (res.status === 429 && payload && payload.busy) { loginProblem(payload.detail || "Server je zaneprázdnený, skús to za chvíľu.", false); return; }   // the hash queue is full: a plain message, retry at once
+        if (res.status === 429) {
+          const header = res.headers && typeof res.headers.get === "function" ? Number(res.headers.get("Retry-After")) : 0;
+          startLoginWait(Number(payload && payload.retry_after) || header || 60);
+          return;
+        }
+        stopLoginWait();   // an answer that is not a lock ends the countdown shown before
+        const detail = payload && typeof payload.detail === "string" ? payload.detail : "Prihlásenie sa nepodarilo.";
+        loginProblem(detail, res.status === 401);
+      }
+
+      // One GET /auth/session right after a successful login: { session } when the cookie works, otherwise { problem } for the card (no second try, no loop).
+      async function sessionAfterLogin() {
+        try {
+          const res = await fetch("/auth/session");
+          if (res.status === 200) return { session: await readApiPayload(res) };
+          if (res.status === 401) return { problem: "Prihlásenie sa nepodarilo uložiť. Otvor aplikáciu cez https://… alebo cez adresu servera s portom." };
+        } catch (_) { /* falls through */ }
+        return { problem: "Server neodpovedá. Skús to znova." };
+      }
+
+      // The lock after too many wrong passwords: a ring and digits with the server's seconds. The sentence is announced once, not every second.
+      function startLoginWait(seconds, setI = setInterval) {
+        stopLoginWait();
+        const total = Math.max(1, Math.round(seconds));
+        auth.wait = { total, until: Date.now() + total * 1000 };   // information only: the submit stays usable
+        login_wait.classList.add("show");
+        login_error.textContent = "";
+        login_announce.textContent = `Prihlásenie je dočasne zamknuté, skús o ${total} s.`;
+        tickLoginWait(auth.wait.until - total * 1000);
+        auth.waitTimer = setI(() => tickLoginWait(Date.now()), 1000);
+      }
+
+      function tickLoginWait(now) {
+        if (!auth.wait) return;
+        const left = Math.ceil((auth.wait.until - now) / 1000);
+        if (left <= 0) { stopLoginWait(); return; }
+        login_wait_num.textContent = String(left);
+        login_wait_hint.textContent = `Prihlásenie je dočasne zamknuté, skús o ${left} s.`;
+        login_wait_ring.style.strokeDashoffset = String(175.93 * (1 - left / auth.wait.total));
+      }
+
+      function stopLoginWait() {
+        if (auth.waitTimer) { clearInterval(auth.waitTimer); auth.waitTimer = null; }
+        auth.wait = null;
+        login_wait.classList.remove("show");
+        login_submit.removeAttribute("aria-disabled");
+      }
+
+      function togglePasswordView(inputId, buttonId) {
+        const input = document.getElementById(inputId), button = document.getElementById(buttonId);
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", show ? "true" : "false");
+        button.setAttribute("aria-label", show ? "Skryť heslo" : "Zobraziť heslo");
+        button.title = show ? "Skryť heslo" : "Zobraziť heslo";
+        input.focus();
+      }
+
+      function updateCapsHint(event, hint) {
+        hint.classList.toggle("show", Boolean(event.getModifierState && event.getModifierState("CapsLock")));
+      }
+      [["login_password", "login_caps"], ["change_current", "change_caps"]].forEach(([inputId, hintId]) => {
+        const input = document.getElementById(inputId), hint = document.getElementById(hintId);
+        ["keydown", "keyup"].forEach(type => input.addEventListener(type, event => updateCapsHint(event, hint)));
+        input.addEventListener("blur", () => hint.classList.remove("show"));
+      });
+      // Esc in the login card must not reach the dialog handler of the page below (it would close a dialog with typed-in work)
+      login_view.addEventListener("keydown", event => event.stopPropagation());
+
+      // The session is known: the page below gets its role, the card goes away, the page loads once.
+      async function enterApp(session) {
+        const previous = auth.session;
+        if (auth.booted && previous && (previous.name !== session.name || previous.role !== session.role)) { location.reload(); return; }   // another person, or the same name with another role: no data (users, caches) of the first session stays
+        auth.session = session;
+        applySession(session);
+        if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
+        renderAccount(session);
+        hideLoginCard();
+        auth.appShown = true;
+        if (auth.lostWhileOpen) {   // sticky: stays until the next action replaces or clears the status line
+          auth.lostWhileOpen = false;
+          announce("Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.", false, true);
+        }
+        if (!auth.booted) {
+          auth.booted = true;
+          await bootstrap();
+          if (session.role === "admin") await loadUsers().catch(showError);
+        }
+      }
+
+      function roleLabel(session) {
+        return session.emergency ? "núdzový účet" : session.role === "admin" ? "správca" : "používateľ";
+      }
+
+      function applySession(session) {
+        document.body.setAttribute("data-role", session.role === "admin" ? "admin" : "user");
+        const shown = session.display_name || session.name || "";
+        user_chip_name.textContent = shown;
+        user_chip_role.textContent = roleLabel(session);
+        user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
+        user_chip.title = `${shown} (${roleLabel(session)})`;   // the full name for the mouse
+        user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`);   // and for screen readers (the visible name may be cut)
+      }
+
+      function closeUserMenu(refocus = false) {
+        user_menu.removeAttribute("open");
+        if (refocus) user_menu.querySelector("summary").focus();
+      }
+      function userMenuKeydown(event) {
+        if (event.key === "Escape" && user_menu.open) closeUserMenu(true);
+      }
+      function userMenuOutside(event) {
+        if (user_menu.open && !user_menu.contains(event.target)) closeUserMenu();
+      }
+      document.addEventListener("keydown", userMenuKeydown);
+      document.addEventListener("click", userMenuOutside);
+
+      function openMyAccount() {
+        closeUserMenu();
+        openTab("nastavenia");
+        account_title.focus();
+        if (typeof account_title.scrollIntoView === "function") account_title.scrollIntoView({ block: "start" });
+      }
+
+      // Sign out: the server forgets the session and sends a deleting cookie; the page then reloads (only after a confirmed 204), so nothing of this user stays in memory.
+      async function signOut() {
+        let confirmed = false;
+        try { const res = await fetch("/auth/logout", { method: "POST" }); confirmed = res.status === 204; } catch (_) { /* not confirmed: said below */ }
+        if (!confirmed) {
+          const text = "Odhlásenie sa nepodarilo, skús to znova.";
+          if (auth.prompting) change_error.textContent = text; else showError(text);   // the page behind the login card is inert: the line of the card is the one that can be seen
+          return;
+        }   // the server answers 204 also without a session; anything else means the session may still be alive
+        location.reload();
+      }
+
+      // One request for both password forms (the forced step and "Môj účet"): null when it worked, otherwise the sentence to show.
+      async function changeOwnPassword(current, next, repeat) {
+        if (!current) return "Zadaj súčasné heslo.";
+        if (next.length < 15) return "Nové heslo musí mať aspoň 15 znakov.";
+        if (next !== repeat) return "Nové heslá sa nezhodujú.";
+        const res = await apiFetch("/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current_password: current, new_password: next }) });
+        if (res.status === 204) return null;
+        const payload = await readApiPayload(res);
+        if (res.status === 401) return { authLost: true };   // apiFetch has opened the login card: the callers touch nothing of their forms (see clearPasswordFields)
+        if (res.status === 429 && !(payload && payload.busy)) auth.retryAfter = Number(payload && payload.retry_after) || Number(res.headers && res.headers.get && res.headers.get("Retry-After")) || 0;   // the same per-name wait as the login
+        return payload && typeof payload.detail === "string" ? payload.detail : "Heslo sa nepodarilo zmeniť.";
+      }
+
+      // The session is gone while a password form was open: wipe every password field (the typed secrets must not wait behind the card) and leave the focus where the card put it.
+      function clearPasswordFields() {
+        for (const id of ["change_current", "change_new", "change_repeat", "account_current", "account_new", "account_repeat"]) {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        }
+      }
+
+      // After a 429 of the password change the button waits as long as the server says (the sentence under the form carries the seconds).
+      function lockAfterWait(button, setT = setTimeout) {
+        const seconds = auth.retryAfter;
+        auth.retryAfter = 0;
+        if (!(seconds > 0)) return;
+        button.setAttribute("aria-disabled", "true");
+        setT(() => button.removeAttribute("aria-disabled"), seconds * 1000);
+      }
+
+      async function submitForcedChange(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy || change_submit.getAttribute("aria-disabled") === "true") return;
+        auth.busy = true;
+        change_submit.setAttribute("aria-busy", "true");
+        change_submit.textContent = "Mením…";
+        change_error.textContent = "";
+        const problem = await changeOwnPassword(change_current.value, change_new.value, change_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
+        auth.busy = false;
+        change_submit.removeAttribute("aria-busy");
+        change_submit.textContent = "Zmeniť heslo";
+        if (problem && problem.authLost) { clearPasswordFields(); return; }
+        if (problem) { change_error.textContent = problem; lockAfterWait(change_submit); change_current.focus(); return; }
+        await enterApp({ ...auth.session, must_change_password: false });
+        announce("Heslo bolo zmenené.");
+      }
+
+      // ===== Users and the own account (0.8.0) =====
+      const USER_PW = { alphabet: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", length: 16 };   // no look-alikes (zero, capital O, one, small L, capital I): readable when read aloud
+      let usersCache = [];
+      const userDialog = { mode: "create", id: null, busy: false, name: "", token: 0 };   // token: a request belongs to the dialog that sent it; close and every open invalidate it
+      let confirmResolve = null;
+
+      function randomBytes(count) {
+        const bytes = new Uint8Array(count);
+        crypto.getRandomValues(bytes);
+        return bytes;
+      }
+
+      // A password from the browser's secure random source. Bytes above the last full run of the alphabet are skipped, so no letter is likelier than another.
+      function generatePassword(length = USER_PW.length, rng = randomBytes) {
+        const size = USER_PW.alphabet.length;
+        const limit = Math.floor(256 / size) * size;
+        let result = "";
+        while (result.length < length) {
+          for (const byte of rng(length * 2)) {
+            if (byte < limit && result.length < length) result += USER_PW.alphabet[byte % size];
+          }
+        }
+        return result;
+      }
+
+      // The server sends its datetimes as naive UTC ("2026-12-15T18:24:58", no Z, no offset); new Date() would read such a string as LOCAL time.
+      // A string with a time but without an offset is UTC; a pure date (YYYY-MM-DD) and a string with an offset are left alone.
+      function parseServerTime(value) {
+        // Safari and Firefox are strict: "T" instead of the space (also before an offset) and at most 3 fraction digits (Python gives 6)
+        const text = String(value).trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:)/, "$1T").replace(/(\.\d{3})\d+/, "$1");
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return new Date(text + "Z");   // naive server time is UTC
+        return new Date(text);
+      }
+
+      function formatLoginTime(value) {
+        if (!value) return "nikdy";
+        const date = parseServerTime(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+      }
+
+      // The buttons of one row. Own row: no switching off, deleting or demoting yourself (the server refuses too).
+      function userRowActions(user, own) {
+        const id = Number(user.id);
+        const guard = own ? " disabled title='Sám seba nemôžeš vypnúť, zmazať ani zmeniť na bežného používateľa.'" : "";
+        return [
+          own ? `<button class='btn-small' disabled title='Svoje heslo meň v časti Môj účet.'>Nové heslo</button>` : `<button class='btn-small' onclick='userAction("reset", ${id})'>Nové heslo</button>`,
+          Number(user.locked_for_seconds) > 0 ? `<button class='btn-small' onclick='userAction("unlock", ${id})'>Odomknúť</button>` : "",
+          `<button class='btn-small'${guard} onclick='userAction("toggle", ${id})'>${user.is_active ? "Vypnúť" : "Zapnúť"}</button>`,
+          `<button class='btn-small'${user.role === "admin" ? guard : ""} onclick='userAction("role", ${id})'>${user.role === "admin" ? "Urobiť používateľom" : "Urobiť správcom"}</button>`,
+          `<button class='btn-small btn-danger'${guard} onclick='userAction("delete", ${id})'>Zmazať</button>`,
+        ].join("");
+      }
+
+      function usersTableHtml(data, session) {
+        const head = "<thead><tr><th>Meno</th><th>Rola</th><th>Stav</th><th>Posledné prihlásenie</th><th class='actions-col'>Akcie</th></tr></thead>";
+        const emergency = data.emergency && data.emergency.name
+          ? `<tr><td>${esc(data.emergency.name)}<br><small class='muted'>núdzový účet</small></td><td data-label='Rola'>správca</td><td data-label='Stav'>Núdzový účet</td><td data-label='Posledné prihlásenie'>–</td><td class='actions-col'><span class='muted' style='margin:0;white-space:normal;'>Spravuje sa v nastaveniach servera (Portainer). Zostáva ako záložný kľúč.</span></td></tr>`
+          : "";
+        const rows = (data.users || []).map(user => {
+          const own = Boolean(session && !session.emergency && session.name === user.name);
+          const state = [user.is_active ? "Aktívny" : "Vypnutý"];
+          if (Number(user.locked_for_seconds) > 0) state.push(`dočasne zamknutý (${Number(user.locked_for_seconds)} s)`);
+          if (user.must_change_password) state.push("musí zmeniť heslo");
+          const shown = user.display_name ? `<br><small class='muted'>${esc(user.display_name)}</small>` : "";
+          return `<tr><td>${esc(user.name)}${shown}</td><td data-label='Rola'>${esc(roleLabel({ role: user.role }))}</td><td data-label='Stav'>${esc(state.join(", "))}</td><td data-label='Posledné prihlásenie'>${esc(formatLoginTime(user.last_login_at))}</td><td class='actions-col'><div class='actions users-actions'>${userRowActions(user, own)}</div></td></tr>`;
+        }).join("");
+        return `${head}<tbody>${emergency}${rows}</tbody>`;
+      }
+
+      async function loadUsers() {
+        const data = await callApi("/users");
+        usersCache = data.users || [];
+        render("users_table", usersTableHtml(data, auth.session));
+      }
+
+      async function userAction(kind, id) {
+        let deletedUserFocus = false;
+        const user = usersCache.find(u => u.id === id);
+        if (!user) { announce("Používateľ sa už nenašiel, načítaj zoznam znova.", true); return; }
+        try {
+          if (kind === "reset") { openUserDialog("reset", user); return; }
+          if (kind === "delete") {
+            if (!(await askConfirm(`Zmazať používateľa ${user.name}?`, "Nebude sa môcť prihlásiť a zmazanie sa nedá vrátiť.", "Zmazať"))) return;
+            await callApi(`/users/${id}`, "DELETE");
+            announce(`Používateľ ${user.name} bol zmazaný.`);
+            deletedUserFocus = true;
+          } else if (kind === "toggle") {
+            await callApi(`/users/${id}`, "PUT", { is_active: !user.is_active });
+            announce(user.is_active ? `Používateľ ${user.name} je vypnutý.` : `Používateľ ${user.name} je zapnutý.`);
+          } else if (kind === "role") {
+            await callApi(`/users/${id}`, "PUT", { role: user.role === "admin" ? "user" : "admin" });
+            announce(`Rola používateľa ${user.name} je zmenená.`);
+          } else if (kind === "unlock") {
+            await callApi(`/users/${id}/unlock`, "POST");
+            announce(`Zámok používateľa ${user.name} je zrušený.`);
+          }
+          await loadUsers();
+          if (deletedUserFocus) users_add.focus();   // the row with the button that asked is gone: the next Tab starts at the card's first button
+        } catch (e) { showError(e); }
+      }
+
+      function fillGeneratedPassword() { u_password.value = generatePassword(); }
+
+      function openUserDialog(mode, user) {
+        userDialog.mode = mode;
+        userDialog.id = user ? user.id : null;
+        userDialog.name = user ? user.name : "";
+        userDialog.busy = false;
+        userDialog.token = (userDialog.token | 0) + 1;
+        u_password.value = "";
+        user_result_pw.textContent = "";
+        const reset = mode === "reset";
+        modal_user_title.textContent = reset ? "Nové heslo" : "Pridať používateľa";
+        u_submit.textContent = reset ? "Nastaviť heslo" : "Vytvoriť";
+        user_fields_new.classList.toggle("is-hidden", reset);
+        user_for.classList.toggle("is-hidden", !reset);
+        user_for_name.textContent = userDialog.name;
+        user_form.classList.remove("is-hidden");
+        user_result.classList.add("is-hidden");
+        u_name.value = ""; u_display.value = ""; u_role.value = "user";
+        fillGeneratedPassword();
+        openModalById("modal_user", reset ? "u_password" : "u_name");
+      }
+
+      function closeUserDialog() {
+        userDialog.token = (userDialog.token | 0) + 1;   // an answer still on its way belongs to a dialog that is gone
+        userDialog.busy = false;
+        u_password.value = "";
+        user_result_pw.textContent = "";
+        user_result.classList.add("is-hidden");
+        closeModalById("modal_user");
+      }
+
+      function showUserResult(name, password) {
+        user_result_name.textContent = name;
+        user_result_pw.textContent = password;
+        user_form.classList.add("is-hidden");
+        user_result.classList.remove("is-hidden");
+        user_result_done.focus();   // the focus stays inside the dialog, so Escape closes it through closeUserDialog and the password is wiped
+      }
+
+      async function submitUserDialog(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (userDialog.busy) return;
+        if (userDialog.inflight) { announce("Predchádzajúca požiadavka ešte beží, počkaj chvíľu.", true); return; }   // the dialog was closed and reopened while it was on its way
+        const reset = userDialog.mode === "reset";
+        const name = u_name.value.trim();
+        const password = u_password.value;
+        if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno môže obsahovať len písmená bez diakritiky, číslice, bodku, podčiarkovník a pomlčku (3 až 32 znakov).", true); u_name.focus(); return; }
+        if (password.length < 15) { announce("Heslo musí mať aspoň 15 znakov.", true); u_password.focus(); return; }
+        userDialog.busy = true;
+        userDialog.inflight = true;
+        const token = userDialog.token, targetName = reset ? userDialog.name : name;
+        try {
+          if (reset) await callApi(`/users/${userDialog.id}/password`, "PUT", { password });
+          else await callApi("/users", "POST", { name, display_name: u_display.value.trim() || null, role: u_role.value, password });
+          if (token === userDialog.token) showUserResult(targetName, password);
+          else announce(reset ? `Heslo používateľa ${targetName} sa zmenilo, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav ho znova.` : `Účet ${targetName} sa vytvoril, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav mu nové heslo.`);
+          await loadUsers();
+        } catch (e) { showError(e); }
+        userDialog.inflight = false;
+        if (token === userDialog.token) userDialog.busy = false;
+      }
+
+      // Escape closes the user dialog through closeUserDialog (so the password never stays in the page) and the question dialog with "no".
+      document.getElementById("modal_user").addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); closeUserDialog(); } });
+      document.getElementById("modal_confirm").addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); answerConfirm(false); } });
+
+      // The page's own question dialog (no browser box); the focus starts on the safe button.
+      function askConfirm(title, text, okLabel) {
+        return new Promise(resolve => {
+          confirm_title.textContent = title;
+          confirm_text.textContent = text;
+          confirm_ok.textContent = okLabel;
+          confirmResolve = resolve;
+          openModalById("modal_confirm", "confirm_cancel");
+        });
+      }
+
+      function answerConfirm(yes) {
+        const resolve = confirmResolve;
+        confirmResolve = null;
+        if (!resolve) return;
+        closeModalById("modal_confirm");
+        resolve(Boolean(yes));
+      }
+
+      function renderAccount(session) {
+        const emergency = Boolean(session.emergency);
+        account_info.textContent = `Prihlásený ako ${session.display_name || session.name} (${roleLabel(session)}).`;
+        account_name.value = session.name;
+        account_form.classList.toggle("is-hidden", emergency);
+        account_emergency_note.classList.toggle("is-hidden", !emergency);
+      }
+
+      async function submitAccountPassword(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy || account_submit.getAttribute("aria-disabled") === "true") return;
+        auth.busy = true;
+        account_error.textContent = "";
+        const problem = await changeOwnPassword(account_current.value, account_new.value, account_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
+        auth.busy = false;
+        if (problem && problem.authLost) { clearPasswordFields(); return; }
+        if (problem) { account_error.textContent = problem; lockAfterWait(account_submit); account_current.focus(); return; }
+        account_current.value = ""; account_new.value = ""; account_repeat.value = "";
+        announce("Heslo bolo zmenené. Ostatné prihlásenia sa ukončili.");
+      }
+
+      startPage();
     </script>
   </body>
 </html>

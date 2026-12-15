@@ -73,11 +73,11 @@ def test_xlsx_export_over_template_capacity_keeps_trips_summary_and_merges(clien
     # summary block directly under the last trip row
     s = SUMMARY_ROW + extra
     assert 6 + count < s
-    assert ws.cell(row=s, column=2).value == "Súhrn :"
+    assert ws.cell(row=s, column=2).value == "Súhrn:"
     assert ws.cell(row=s, column=9).value == 10.0 * count
     assert ws.cell(row=s + 1, column=2).value == "Počiatočný stav km:"
     assert ws.cell(row=s + 2, column=2).value == "Konečný stav km:"
-    assert ws.cell(row=s + 3, column=2).value == "Prejdené km :"
+    assert ws.cell(row=s + 3, column=2).value == "Prejdené km:"
     assert ws.cell(row=s + 1, column=4).value == 10000
     assert ws.cell(row=s + 2, column=4).value == 10000 + 10 * count
     assert ws.cell(row=s + 3, column=4).value == 10 * count
@@ -189,4 +189,4 @@ def test_every_month_sheet_of_a_2027_export_carries_the_exported_year_and_compan
         assert ws["J2"].value == "Test Company", (ws.title, ws["J2"].value)
     # the month cell and the filled months' other header cells are untouched
     assert [ws["J3"].value for ws in month_sheets][:3] == ["Január", "Február", "Marec"]
-    assert month_sheets[0]["A3"].value == "ŠPZ : TEST-001" and month_sheets[5]["A3"].value == "ŠPZ :"
+    assert month_sheets[0]["A3"].value == "ŠPZ: TEST-001" and month_sheets[5]["A3"].value == "ŠPZ:"

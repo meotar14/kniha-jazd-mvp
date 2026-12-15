@@ -29,7 +29,7 @@ let generateOptionsPlan = null;
 
 SYNC_STUBS = """
 function mkEl(v = "") { return { value: v, checked: false, hidden: false, innerHTML: "", textContent: "", options: [] }; }
-const today_line = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
+const today_line = mkEl(); const ctx_prev = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }), ctx_next = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
 const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl(), holiday_year = mkEl(), m_year = mkEl();
 let vehiclesCache = [], allPlansCache = [], driversCache = [{ id: 1 }];
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
@@ -242,10 +242,10 @@ def test_jazdy_groups_the_column_and_bulk_controls_without_losing_any():
     bulk = re.search(r'<details class="group-menu" id="jazdy_bulk">.*?</details>', tab, re.S).group(0)
     for part in ('id="trip_column_select"', "moveTripColumn(-1)", "moveTripColumn(1)", "toggleTripColumnVisibility()"):
         assert part in columns, part
-    for part in ("bulkDeleteTrips()", 'id="list_mid_refuels"', "bulkDeleteRefuels()", "loadRefuelsByMonth()"):
+    for part in ("bulkDeleteTrips()", 'id="list_mid_refuels"', "bulkDeleteRefuels()", "safely(loadRefuelsByMonth)"):   # 0.8.0 FIXES-PAGE (Y10): the loader buttons call safely(loadX); same button, same place
         assert part in bulk, part
     outside = tab.replace(columns, "").replace(bulk, "")
-    for part in ("loadTripsFiltered()", "downloadFilteredTripsCsv()", "downloadFilteredTripsXlsx()", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
+    for part in ("safely(loadTripsFiltered)", "downloadFilteredTripsCsv(event)", "downloadFilteredTripsXlsx(event)", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
         assert part in outside, part   # filters and the two exports stay visible
 
 
@@ -309,7 +309,7 @@ def test_the_export_menu_is_a_plain_disclosure_closed_by_esc_and_by_an_outside_c
     assert 'role="menu"' not in html and 'role="menuitem"' not in html
     assert 'event.key === "Escape" && export_menu.open && !activeModalId' in html
     assert "!export_menu.contains(event.target)" in html
-    assert "max-width: min(340px, calc(100vw - 32px))" in html
+    assert "max-width: min(340px, calc(100vw - 16px))" in html   # round 2 V4: 16 px instead of 32 px (the order of the owner: the menu may use the width down to an 8 px margin per side)
 
 
 def test_live_regions_are_not_doubled_and_the_counts_are_the_polite_summary():
