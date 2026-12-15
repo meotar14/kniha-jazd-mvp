@@ -394,6 +394,9 @@
       body:not([data-role="admin"]) #vehicles_table .actions-col,
       body:not([data-role="admin"]) #drivers_table .actions-col,
       body:not([data-role="admin"]) #holidays_table .actions-col { display: none !important; }   /* no :has() anywhere in these rules: a browser that cannot parse it would drop the whole rule and show the admin controls */
+      #holidays_table .actions-col { position: static; box-shadow: none; }   /* a sticky Akcie column covered the end of the names in the narrow card */
+      #holidays_table td:nth-child(3) { white-space: normal; min-width: 150px; }   /* only the name wraps; ID, date and the button stay on one line */
+      #holidays_table td:not(:nth-child(3)), #holidays_table th { white-space: nowrap; }
       #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
       .users-actions { flex-wrap: wrap; min-width: 250px; }
       /* on a phone every user is a small block (a wide table would hide the buttons behind a sideways scroll) */

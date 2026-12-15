@@ -235,3 +235,11 @@ def test_switching_the_vehicle_never_leaves_the_other_vehicles_odometer_or_addre
 def test_plan_detail_rows_wrap_long_words():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
     assert re.search(r"\.kv dt, \.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
+
+
+# ---------------------------------------------------------------- V8: holiday names are not covered by the Akcie column (checked in a real browser at 1440, 1100, 390)
+
+def test_holiday_actions_column_is_not_sticky_and_the_name_wraps():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"#holidays_table \.actions-col \{ position: static;", css)
+    assert re.search(r"#holidays_table td:nth-child\(3\) \{ white-space: normal; min-width: 150px;", css)
