@@ -180,7 +180,8 @@ def test_bulk_delete_of_plans_trips_and_refuels_shows_the_count_after_the_list_r
       await {fn}();
       console.log(JSON.stringify({{ line }}));
     """)
-    assert out == {"line": "Zmazané: 2."}, out
+    # round 2 V6: the plans' line also says that their trips and refuels went with them; trips and refuels keep the plain count
+    assert out == {"line": "Zmazané: 2 plány (aj s jazdami a tankovaniami)." if key == "plans" else "Zmazané: 2."}, out
 
 
 # ---------------------------------------------------------------- Y4: field errors for 400/404/409, English leftovers, client check of the odometer
@@ -619,4 +620,4 @@ def test_layout_rules_for_the_narrow_widths():
 
 def test_full_excel_export_description_says_it_is_the_whole_vehicle_year():
     # the file has 12 month sheets of the vehicle's year plus a sheet Tankovania (README of the backend stream, X1)
-    assert re.search(r'downloadMonthPlanFullXlsx\(\)">Plán s tankovaniami \(Excel\)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania\.</p>', HTML)
+    assert re.search(r'downloadMonthPlanFullXlsx\(event\)">Plán s tankovaniami \(Excel\)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania\.</p>', HTML)

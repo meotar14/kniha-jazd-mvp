@@ -83,11 +83,12 @@ class El {
   setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } removeAttribute(k) { delete this.attrs[k]; }
   focus() { focusLog.push(this.id); } select() { focusLog.push("select:" + this.id); }
   addEventListener() {} querySelector() { return null; }
+  contains(el) { return el === this || (this.kids || []).includes(el); }   // round 2 R4: showLoginCard asks whether the focus is inside the card
 }
 const focusLog = [];
 const dom = {};
 for (const id of %s) { dom[id] = new El(id); globalThis[id] = dom[id]; }
-const document = { getElementById: id => dom[id] || null, activeElement: null, querySelectorAll: () => [], body: new El("body"), documentElement: new El("html") };
+const document = { getElementById: id => dom[id] || null, activeElement: null, querySelectorAll: () => [], querySelector: () => null, body: new El("body"), documentElement: new El("html") };
 const sessionStorage = {};
 let metaCache = { version: "0.8.0" };
 async function callApi() { return metaCache; }
@@ -224,7 +225,7 @@ def test_wait_ring_counts_down_from_retry_after_and_unlocks():
       tickLoginWait(until + 10);
       console.log(JSON.stringify({ start, half, end: { shown: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled"), wait: auth.wait } }));
     """)
-    assert out["start"]["num"] == "60" and out["start"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 60 s." and out["start"]["shown"] and out["start"]["aria"] == "true"
+    assert out["start"]["num"] == "60" and out["start"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 60 s." and out["start"]["shown"] and out["start"]["aria"] is None   # round 2 V1b: the countdown is information only, the submit is not aria-disabled
     assert out["start"]["announce"] == "Prihlásenie je dočasne zamknuté, skús o 60 s."
     assert out["half"]["num"] == "30" and out["half"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 30 s." and out["half"]["announce"] == out["start"]["announce"]   # announced once
     assert out["half"]["ring"] != out["start"]["ring"]
@@ -232,7 +233,7 @@ def test_wait_ring_counts_down_from_retry_after_and_unlocks():
 
 
 @needs_node
-def test_a_submit_during_the_wait_is_ignored():
+def test_a_submit_during_the_wait_is_sent():   # round 2 V1b: used to be "ignored" (calls == 1); a lock must never hold back the correct password
     out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
       login_name.value = "anna"; login_password.value = "x";
       reply = { status: 429, body: { retry_after: 20 } };
@@ -240,7 +241,7 @@ def test_a_submit_during_the_wait_is_ignored():
       await submitLogin({ preventDefault() {} });
       console.log(JSON.stringify({ calls: fetchCalls.length }));
     """)
-    assert out["calls"] == 1
+    assert out["calls"] == 2
 
 
 def test_login_markup_has_labels_autocomplete_and_the_accessible_controls():
@@ -272,6 +273,7 @@ FORCED_STUBS = DOM + """
 let reply = null, sent = [], enterCalls = [];
 async function fetch(path, cfg) { sent.push({ path, body: JSON.parse(cfg.body) }); return { ok: reply.status < 400, status: reply.status, text: async () => JSON.stringify(reply.body || {}) }; }
 async function enterApp(s) { enterCalls.push(s); }
+const announced = []; function announce(t) { announced.push(t); }   // round 2 V11: the forced change says "Heslo bolo zmenené." after entering
 """
 
 
@@ -352,7 +354,7 @@ def test_sign_out_reloads_only_after_a_confirmed_success():
 const shown = []; function showError(m) { shown.push(m); }
 let logoutStatus = 204;
 async function fetch(path, cfg) { posted.push(path + " " + cfg.method); if (logoutFails) throw new Error("net"); return { status: logoutStatus, ok: logoutStatus < 400, text: async () => "" }; }
-""", ["signOut"], """
+""", ["auth", "signOut"], """
       const rows = {};
       await signOut(); rows.ok = { reloads: reloads.length, shown: shown.splice(0) };
       for (const st of [500, 403]) { logoutStatus = st; const before = reloads.length; await signOut(); rows[st] = { reloaded: reloads.length - before, shown: shown.splice(0) }; }
@@ -555,7 +557,9 @@ def test_account_and_users_cards_live_in_the_one_settings_grid_with_unique_ids_a
     ids = re.findall(r'\bid="([^"]+)"', HTML.split("<script>")[0])
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
     dialog = re.search(r'<div class="modal" id="modal_user" role="dialog" aria-modal="true".*?</form>', HTML, re.S).group(0)
-    assert re.search(r'<input[^>]*id="u_password"[^>]*autocomplete="off"[^>]*data-lpignore="true"', dialog)  # round 1 item 12: the generated password is not offered for saving (was new-password) and "len teraz" in dialog
+    assert re.search(r'<input[^>]*id="u_password"[^>]*autocomplete="off"[^>]*data-lpignore="true"', dialog)
+    # round 1 item 12: the generated password is not offered for saving (was new-password)
+    assert "len teraz" in dialog
     assert re.search(r'<input[^>]*id="u_name"[^>]*autocomplete="off"', dialog)
     assert 'id="modal_confirm" role="alertdialog" aria-modal="true"' in HTML   # a destructive question is an alertdialog; the native confirm() count of test_ui_guards stays 14
 

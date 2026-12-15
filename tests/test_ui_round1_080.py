@@ -63,12 +63,14 @@ const sel = { button: null };
 const anchor = { href: "", download: "", click() { events.push("click:" + this.download + ":" + this.href); }, remove() { events.push("anchor-removed"); }, style: {} };
 const document = { activeElement: null, body: { appendChild() {} }, createElement: tag => anchor, querySelector: s => sel.button };
 const URL = { createObjectURL: b => { events.push("url:" + b.size); return "blob:x"; }, revokeObjectURL: u => events.push("revoked") };
-let timers = []; const setTimeout = (fn, ms) => { timers.push(fn); return 1; };
+let timers = [], timerDelays = []; const setTimeout = (fn, ms) => { timers.push(fn); timerDelays.push(ms); return 1; };
 async function apiFetch(path) { events.push("fetch:" + path); if (gate) await gate; if (reply === "throw") throw Object.assign(new Error("Spojenie so serverom zlyhalo."), { network: true }); return reply; }
 function readApiPayload(res) { return res.text().then(t => { try { return JSON.parse(t); } catch (_) { return t; } }); }
 function apiErrorText(status, payload) { return `E${status}:` + (payload && payload.detail || payload); }
 function apiFailure(status, payload) { const e = new Error(apiErrorText(status, payload)); e.status = status; return e; }
 function showError(e) { shownErrors.push(e && e.message || String(e)); }
+const action_status = { textContent: "" }; const statuses = [];
+function announce(t) { action_status.textContent = t; statuses.push(t); }
 function mk(status, body, cd) { return { ok: status < 400, status, headers: { get: n => (n.toLowerCase() === "content-disposition" ? cd : null) }, blob: async () => ({ size: body.length }), text: async () => body }; }
 """
 DL_FUNCS = ["downloadFileName", "downloadBusy", "openDownload"]
@@ -98,9 +100,10 @@ def test_download_revokes_the_object_url_after_a_tick():
     out = run_node(DL_STUBS, DL_FUNCS, """
       reply = mk(200, "abc", 'attachment; filename="a.csv"');
       await openDownload("/a.csv"); const before = events.slice(); timers.forEach(f => f());
-      console.log(JSON.stringify({ before, after: events.slice() }));
+      console.log(JSON.stringify({ before, after: events.slice(), delay: timerDelays[0] }));
     """)
     assert "revoked" not in out["before"] and out["after"][-1] == "revoked"
+    assert 30000 <= out["delay"] <= 60000, out["delay"]   # round 2 R2: Safari on iPhone/iPad needs the blob for a while after the click
 
 
 @needs_node
@@ -125,18 +128,46 @@ def test_download_errors_are_slovak_lines_and_never_open_anything():
 @needs_node
 def test_download_in_flight_guard_and_button_state():
     out = run_node(DL_STUBS, DL_FUNCS, """
-      const btn = { disabled: false, textContent: "Exportovať", isConnected: true, setAttribute() {}, removeAttribute() {} };
+      const btn = { disabled: false, textContent: "Exportovať", isConnected: true, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
       sel.button = btn;
       let release; gate = new Promise(r => { release = r; });
       reply = mk(200, "ab", 'attachment; filename="a.csv"');
-      const p1 = openDownload("/a.csv", "downloadReportCsv");
-      const p2 = openDownload("/a.csv", "downloadReportCsv");
-      const during = { disabled: btn.disabled, text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
+      const p1 = openDownload("/a.csv", { currentTarget: btn });
+      const p2 = openDownload("/a.csv", { currentTarget: btn });
+      const during = { disabled: btn.disabled === false && btn.attrs["aria-disabled"] === "true", text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
       release(); await p1; await p2;
-      console.log(JSON.stringify({ during, after: { disabled: btn.disabled, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
+      console.log(JSON.stringify({ during, after: { disabled: btn.disabled || "aria-disabled" in btn.attrs, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
     """)
+    # round 2 R8: the busy state is aria-disabled (the real `disabled` stays false), so the button keeps the focus the login card gives back
     assert out["during"] == {"disabled": True, "text": "Sťahujem…", "fetches": 1}, out
     assert out["after"] == {"disabled": False, "text": "Exportovať"} and out["fetches"] == 1
+
+
+@needs_node
+def test_download_busy_state_goes_to_the_clicked_button_and_a_dropped_click_says_so():
+    # round 2 R1: the Export menu buttons are not found by an onclick prefix; the clicked button (event.currentTarget) is the busy one
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      const menuBtn = { disabled: false, textContent: "Report (CSV)", isConnected: true, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+      const hidden = { disabled: false, textContent: "Report (CSV)", attrs: {}, setAttribute() {}, removeAttribute() {} };
+      sel.button = hidden;                       // the old lookup would have found this one (the settings card)
+      let release; gate = new Promise(r => { release = r; });
+      reply = mk(200, "ab", 'attachment; filename="a.csv"');
+      const p1 = openDownload("/a.csv", { currentTarget: menuBtn });
+      const during = { menu: menuBtn.textContent, hidden: hidden.textContent, status: action_status.textContent };
+      statuses.length = 0;
+      const p2 = openDownload("/a.csv", { currentTarget: menuBtn });
+      const dropped = statuses.slice();
+      release(); await p1; await p2;
+      console.log(JSON.stringify({ during, dropped, after: menuBtn.textContent, hiddenAfter: hidden.textContent, end: action_status.textContent }));
+    """)
+    assert out["during"] == {"menu": "Sťahujem…", "hidden": "Report (CSV)", "status": "Sťahujem…"}, out
+    assert out["dropped"] == ["Sťahujem…"] and out["after"] == "Report (CSV)" and out["hiddenAfter"] == "Report (CSV)"
+    assert out["end"] != "Sťahujem…"
+
+
+def test_every_download_button_passes_its_click_event():
+    names = re.findall(r'onclick="(?:closeExportMenu\(\); )?(download\w+)\((\w*)\)"', HTML)
+    assert len(names) >= 11 and all(arg == "event" for _, arg in names), names
 
 
 def test_no_window_open_and_no_session_precheck_remain():
@@ -212,7 +243,7 @@ def test_login_after_an_expiry_says_once_that_the_last_action_was_not_saved():
       console.log(JSON.stringify({ quiet, after, again: said.length }));
     """)
     assert out["quiet"] == 0 and out["again"] == 0
-    assert out["after"] == [["Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.", False, True]]
+    assert out["after"] == [["Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.", False, True]]
 
 
 @needs_node
