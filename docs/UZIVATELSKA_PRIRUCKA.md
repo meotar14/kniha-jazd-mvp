@@ -4,20 +4,55 @@ Návod na prácu s aplikáciou. Prehľad všetkých funkcií je v dokumente [Fun
 
 ## 1. Ako je aplikácia rozložená
 
-Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo, mesiac a rok. Tým je určený mesačný plán, s ktorým pracuješ. Tlačidlo ◐ prepína svetlý a tmavý vzhľad.
+Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo, mesiac a rok. Tým je určený mesačný plán, s ktorým pracuješ. Tlačidlo ◐ prepína svetlý a tmavý vzhľad. Vedľa neho je tvoje meno s ponukou `Môj účet` a `Odhlásiť`.
 
 - `Mesiac` je hlavná obrazovka. Vľavo je súhrn plánu. Vpravo je zoznam jázd a tankovaní v poradí podľa dátumu.
 - `Jazdy` je úplná tabuľka jázd a tankovaní. Má filtre, nastavenie stĺpcov, výber riadkov a hromadné mazanie.
 - `Evidencia` obsahuje `Autá`, `Vodiči` a `Zákazníci`.
-- `Nastavenia` obsahujú údaje o spoločnosti, logo, import zákazníkov, dni pracovného voľna a zálohu.
+- `Nastavenia` obsahujú údaje o spoločnosti, logo, import zákazníkov, dni pracovného voľna, `Môj účet`, `Používatelia` (len správca) a zálohu (len správca).
 
 V ľavom hornom rohu je logo. Slabo ho vidno aj na pozadí, ako šikmo opakovaná vodotlač. Ak nenahráš vlastné logo, zobrazí sa predvolené. Postup je v časti 10.
 
 Stránka používa pre to isté slová `auto` aj `vozidlo`. V `Evidencii` je `Auto`, vo výbere hore a v hláseniach `vozidlo`. Príručka používa slovo, ktoré je na danom mieste na obrazovke.
 
-### Prihlásenie
+### Prihlásenie a odhlásenie
 
-Aplikácia sa pri otvorení opýta na meno a heslo. Zadáš ich raz za reláciu prehliadača a potom ich prehliadač posiela sám. Meno a heslo určuje ten, kto aplikáciu prevádzkuje. Meno a heslo nepíš do adresy stránky, zadaj ich do prihlasovacieho okna prehliadača. Odhlásenie neexistuje: zavri prehliadač.
+Pri otvorení aplikácie uvidíš prihlasovaciu obrazovku. Napíš `Meno` a `Heslo` a stlač `Prihlásiť sa`. Oko pri hesle ho ukáže, aby si videl, čo píšeš. Meno a heslo ti dá správca aplikácie.
+
+- Ak je meno alebo heslo zlé, uvidíš `Meno alebo heslo nie je správne.` Aplikácia nepovie, čo z toho je zlé. Skús to znova.
+- Po viacerých zlých pokusoch za sebou sa prihlásenie na chvíľu zamkne. Obrazovka ukáže odpočítavanie (napríklad `Prihlásenie je dočasne zamknuté, skús o 40 s.`). Počkaj, kým skončí, alebo požiadaj správcu, aby ti zámok zrušil.
+- Ak uvidíš `Server je zaneprázdnený, skús to za chvíľu.`, skús to o chvíľu znova.
+- Ak sa prihlásenie nepodarí inak (napríklad `Server neodpovedá`), skús to znova a ak to nepomôže, povedz to správcovi.
+
+Po dlhšej nečinnosti ťa aplikácia odhlási. Obrazovka sa vtedy otvorí znova s textom `Platnosť prihlásenia vypršala.` Prihlás sa a pokračuj. To, čo si mal rozpísané, ostane. Ak ti prihlásenie vypršalo práve vtedy, keď si niečo ukladal, po novom prihlásení uvidíš `Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.` Vtedy akciu zopakuj.
+
+Odhlásiš sa tlačidlom `Odhlásiť` v ponuke s tvojím menom vpravo hore. Ak sa odhlásenie nepodarí, uvidíš `Odhlásenie sa nepodarilo, skús to znova.` a ostaneš prihlásený.
+
+Ak ti správca nastavil nové alebo dočasné heslo, po prihlásení uvidíš obrazovku `Zmena hesla`. Napíš súčasné (dočasné) heslo, dvakrát nové heslo (aspoň 15 znakov, iné ako súčasné) a stlač `Zmeniť heslo`. Dovtedy sa do aplikácie nedostaneš.
+
+### Môj účet
+
+V ponuke s tvojím menom vyber `Môj účet`. Otvorí sa karta v `Nastaveniach`. Tam si zmeníš heslo: napíš `Súčasné heslo`, dvakrát `Nové heslo` (aspoň 15 znakov) a stlač `Zmeniť heslo`. Ostatné prihlásenia tvojho účtu sa tým skončia, ty ostaneš prihlásený. Zlé súčasné heslo aplikácia odmietne. Aj tu platí krátke čakanie po viacerých zlých pokusoch. Ak ťa aplikácia počas zmeny odhlási, polia sa vyčistia a prihlásiš sa znova.
+
+### Roly: správca a používateľ
+
+- **Správca** môže všetko. Zakladá používateľov, mení nastavenia a logo, robí zálohu a obnovu, pridáva, upravuje a maže autá a vodičov a pridáva a maže dni voľna.
+- **Používateľ** vedie knihu jázd: jazdy, plány, tankovania, zákazníkov, generovanie, exporty a import zákazníkov. Nevidí kartu `Používatelia`, zálohu, údaje spoločnosti ani tlačidlá na zakladanie, úpravu a mazanie áut a vodičov a na pridávanie a mazanie dní voľna. Ak sa o to pokúsi iným spôsobom, aplikácia ho odmietne: `Na túto akciu treba oprávnenie správcu.`
+
+Okrem toho existuje jeden záložný účet, ktorý spravuje ten, kto aplikáciu prevádzkuje. Je vždy správca. Ukáže sa v zozname používateľov, ale nedá sa tu meniť ani zmazať.
+
+### Používatelia (správca)
+
+V `Nastaveniach` je karta `Používatelia`. Správca v nej vidí všetkých, ich rolu, stav (aktívny, vypnutý, dočasne zamknutý, musí zmeniť heslo) a posledné prihlásenie.
+
+- `Pridať používateľa`: napíš `Prihlasovacie meno` (3 až 32 znakov: písmená bez diakritiky, číslice, bodka, podčiarkovník, pomlčka), voliteľne `Zobrazované meno` a vyber `Rolu`. Heslo aplikácia vygeneruje. Môžeš ho nahradiť vlastným (aspoň 15 znakov) alebo stlačiť `Vygenerovať nové heslo`. Po `Vytvoriť` sa heslo ukáže len raz. Odovzdaj ho používateľovi. Pri prvom prihlásení si zvolí vlastné.
+- `Nové heslo`: nastaví používateľovi nové dočasné heslo (ukáže sa len raz) a odhlási ho všade. Pri vlastnom účte je tlačidlo vypnuté, svoje heslo meň v `Môj účet`.
+- `Vypnúť` a `Zapnúť`: vypnutý používateľ sa neprihlási a hneď ho to odhlási.
+- `Urobiť správcom` a `Urobiť používateľom`: zmení rolu. Platí hneď.
+- `Odomknúť`: zruší čakanie po zlých pokusoch. Tlačidlo je len pri zamknutom mene.
+- `Zmazať`: zmaže účet po potvrdení.
+
+Seba nemôžeš vypnúť, zmazať ani zmeniť na používateľa. Ak sa okno zavrie, kým sa účet ešte zakladá, heslo sa nezobrazí. Aplikácia to napíše. Vtedy použi `Nové heslo`.
 
 ### Mesačný sprievodca
 
@@ -123,10 +158,11 @@ V kroku `Kontrola` tlačidlo `Načítať report znova` ukáže:
 
 ## 9. Exporty
 
-Exporty v kroku `Export` (alebo v ponuke `Export`) patria k vybranému plánu:
+Exporty v kroku `Export` (alebo v ponuke `Export`) patria k vybranému plánu. Súbor sa stiahne priamo zo stránky, nový panel sa neotvára. Tlačidlo počas sťahovania ukazuje `Sťahujem…`. Ak ti medzitým vypršalo prihlásenie, objaví sa prihlasovacia obrazovka. Ak sa súbor nedá vytvoriť, aplikácia napíše dôvod.
+
 
 - `Jazdy plánu (CSV)`: jazdy plánu. Stĺpce: `Meno vodiča`, `ŠPZ`, `Dátum cesty`, `Km na začiatku`, `Km na konci`, `Účel cesty`, `Štartová adresa`, `Cieľová adresa`, `Vzdialenosť (km)`.
-- `Jazdy plánu (Excel)`: kniha jázd v excelovej šablóne. Obsahuje všetkých 12 mesačných hárkov `MM_<rok>`. Jazdy sú vyplnené v mesiacoch, v ktorých má vozidlo plán. Hárky mesiacov bez plánu ostanú bez jázd, ale v hlavičke majú rok exportu a názov spoločnosti z `Nastavení`. Ak má mesiac viac ako 34 jázd, tabuľka sa predĺži.
+- `Jazdy plánu (Excel)`: kniha jázd v excelovej šablóne. Obsahuje všetkých 12 mesačných hárkov `MM_<rok>`. Jazdy sú vyplnené v mesiacoch, v ktorých má vozidlo plán. Hárky mesiacov bez plánu ostanú bez jázd, ale v hlavičke majú rok exportu a názov spoločnosti z `Nastavení` (ak nie je názov, políčko ostane prázdne). Ak má mesiac viac ako 34 jázd, tabuľka sa predĺži.
 - `Plán s tankovaniami (Excel)`: to isté a navyše hárok `Tankovania` s tankovaniami celého roka.
 - `Report (CSV)`: čísla z kontroly.
 
@@ -134,7 +170,7 @@ V záložke `Jazdy` sú tlačidlá `Export filtrovaných jázd (CSV)` a `Export 
 
 Stavy tachometra „Km na začiatku“ a „Km na konci“ sa v exportoch počítajú od počiatočného stavu plánu postupne cez jazdy podľa dátumu.
 
-Excel má v hárkoch s jazdami nastavenú tlač: oblasť po posledný riadok súhrnu, na šírku, jedna strana na šírku a výška podľa počtu riadkov. Hárky mesiacov bez plánu toto nastavenie nemajú, takže sa môžu vytlačiť rozdelené do šírky na viac strán. Ako sa hárok vytlačí na konkrétnej tlačiarni, aplikácia nezaručuje.
+Každý mesačný hárok v Exceli (aj bez plánu) má nastavenú tlač: A4 na šírku, jedna strana na šírku, výška podľa počtu riadkov a hlavička tabuľky sa opakuje na ďalších stranách. Hárok `Tankovania` je tiež A4 na šírku. Dlhé texty v bunkách sa zmenšia, aby sa vošli. Ako sa hárok vytlačí na konkrétnej tlačiarni, aplikácia nezaručuje.
 
 ## 10. Logo a vodotlač
 
@@ -166,25 +202,26 @@ Import spustíš takto: vyber súbor tlačidlom `Vybrať súbor`, podľa potreby
 
 Súbor môže mať najviac 2 MB a 1000 riadkov s údajmi (bez hlavičky). Väčší súbor aplikácia odmietne (`Súbor CSV je príliš veľký, najviac je 2 MB`, resp. `Súbor CSV má príliš veľa riadkov (viac ako 1000), najviac je 1000 dátových riadkov`) a nič sa neuloží. Súbor musí byť v kódovaní UTF-8. Ak nie je, aplikácia napíše `Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.`
 
-- Zákazník s rovnakým názvom a adresou sa neduplikuje, len sa mu zmení vzdialenosť.
+- Zákazník s rovnakým názvom a adresou sa neduplikuje, len sa mu zmení vzdialenosť. Ak sa ten istý zákazník nachádza v súbore dvakrát, druhý výskyt sa vynechá a v zozname problémov je `duplicita v súbore`.
+- Názov môže mať najviac 128 znakov a adresa najviac 256. Dlhší riadok sa vynechá s dôvodom a ostatné sa naimportujú.
 - Vzdialenosť zo súboru sa nekontroluje na „viac ako 0“: nula alebo záporné číslo sa uloží tak, ako je, a takého zákazníka generátor nepoužije.
 - Ak vzdialenosť chýba a je zadaná adresa základne, aplikácia ju odhadne cez verejné mapové služby. Každý odhad vyžaduje spojenie s mapovými službami cez internet, preto import mnohých riadkov bez vzdialenosti môže trvať dlho.
-- Po importe aplikácia napíše počty, napríklad `Import dokončený: vytvorené 5, aktualizované 2, chybné 2.` Za nimi uvedie prvých päť riadkov s problémom a dôvodom, napríklad `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: vzdialenosť chýba a automatický odhad zlyhal.` Ak ich je viac, pripojí `a ďalších N.` Číslo riadku je poradie záznamu v súbore: hlavička je riadok 1 a úplne prázdne riadky sa nerátajú. Zoznam problémov má najviac 100 položiek, preto `N` v texte `a ďalších N` nie je väčšie než 95; presný počet chybných riadkov je pri slove `chybné`. Dôvod sa môže uviesť aj pri riadku, ktorý sa napriek tomu naimportoval, napríklad pri neplatnej vzdialenosti, ktorú nahradil odhad.
+- Po importe aplikácia napíše počty, napríklad `Import dokončený: vytvorené 5, aktualizované 2, chybné 2.` Za nimi uvedie prvých päť riadkov s problémom a dôvodom, napríklad `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: vzdialenosť chýba a automatický odhad zlyhal.` Ak ich je viac, pripojí `a ďalších N.` Číslo riadku je poradie záznamu v súbore: hlavička je riadok 1 a úplne prázdne riadky sa nerátajú. Zoznam problémov ukazuje prvých pár riadkov, `N` v texte `a ďalších N` je počet ďalších riadkov s problémom. Dôvod sa môže uviesť aj pri riadku, ktorý sa napriek tomu naimportoval, napríklad pri neplatnej vzdialenosti, ktorú nahradil odhad.
 
 ## 14. Dni pracovného voľna
 
-Štátne sviatky Slovenskej republiky sa pre rok doplnia automaticky. Generátor v tie dni nevytvára služobné jazdy, pokiaľ v mesiaci ostáva voľný pracovný deň. Súkromné jazdy dáva na dni, v ktoré už je zapísaná služobná jazda, aj keď je to sviatok. Ak v pláne nie je žiadna služobná jazda, dá ich na dni, v ktoré by inak vytváral služobné jazdy. V `Nastaveniach` môžeš pridať aj vlastný deň voľna. Zmazaný štátny sviatok sa pri ďalšom načítaní roka vráti.
+Štátne sviatky Slovenskej republiky sa pre rok doplnia automaticky. Generátor v tie dni nevytvára služobné jazdy, pokiaľ v mesiaci ostáva voľný pracovný deň. Súkromné jazdy dáva na dni, v ktoré už je zapísaná služobná jazda, aj keď je to sviatok. Ak v pláne nie je žiadna služobná jazda, dá ich na dni, v ktoré by inak vytváral služobné jazdy. V `Nastaveniach` môže správca pridať aj vlastný deň voľna. Zmazaný štátny sviatok sa pri ďalšom načítaní roka vráti. Zoznam dní voľna má pevnú výšku a posúva sa vo vlastnom rámčeku, preto strana nie je dlhá, ani keď je dní veľa. Rok musí byť od 1970 do 2100.
 
 ## 15. Záloha a obnova
 
 V `Nastaveniach` v časti `Záloha a obnova` zálohuješ aj obnovuješ. Zálohu urob pred väčšou zmenou. Súbor ulož mimo počítača, na ktorom aplikácia beží.
 
-**Záloha.** V časti `Export` zaškrtni sekcie (nastavenia, vodiči, autá, zákazníci, plány, jazdy, tankovania, sviatky) a stlač `Exportovať vybrané sekcie (JSON)`. Stiahne sa súbor JSON.
+**Záloha.** V časti `Export` zaškrtni sekcie (nastavenia, vodiči, autá, zákazníci, plány, jazdy, tankovania, sviatky) a stlač `Exportovať vybrané sekcie (JSON)`. Súbor JSON sa stiahne priamo zo stránky.
 
-**Obnova.** V časti `Import` tlačidlom `Vybrať súbor` vyber súbor zálohy, zaškrtni sekcie a rozhodni sa pre `Úplná obnova vybraných sekcií`. Obnova sa spustí tlačidlom `Importovať vybrané sekcie`:
+**Obnova.** Zálohu a obnovu robí správca. V časti `Import` tlačidlom `Vybrať súbor` vyber súbor zálohy, zaškrtni sekcie a podľa potreby zapni voľbu `Nahradiť existujúce jazdy a tankovania`. Voľba je na začiatku vypnutá. Pod ňou je riadok, ktorý vždy napíše, čo sa pri tvojom výbere stane, a to isté sa ťa aplikácia spýta pred spustením. Obnova sa spustí tlačidlom `Importovať vybrané sekcie`. Sú tri spôsoby:
 
-- Úplná obnova pri všetkých sekciách nahradí všetky údaje stavom zo súboru. Súbor musí obsahovať všetkých sedem hlavných sekcií: nastavenia, vodičov, autá, zákazníkov, plány, jazdy a tankovania. Sviatky sú voliteľné. Ak čosi chýba, aplikácia obnovu odmietne a nič sa nezmení. Ak súbor sviatky nemá, ostanú tie, ktoré v aplikácii už sú.
-- Čiastočný súbor (napríklad len zákazníci) ostatné údaje nemaže. Sekcia, ktorá je zaškrtnutá, ale súbor ju neobsahuje, sa preskočí.
-- Ak vyberieš len niektoré sekcie a `Úplná obnova vybraných sekcií` je zapnutá: pri zaškrtnutej sekcii `Jazdy` sa jazdy tých plánov, ku ktorým súbor obsahuje jazdy, nahradia údajmi zo súboru, a rovnako pri sekcii `Tankovania`. Ak je voľba vypnutá, údaje sa len dopĺňajú a aktualizujú.
-- Pozor: v časti `Import` sú na začiatku zaškrtnuté všetky sekcie a zapnutá je voľba `Úplná obnova vybraných sekcií`. Ak vyberieš súbor úplnej zálohy a stlačíš `Importovať vybrané sekcie` bez zmeny, nahradia sa aktuálne údaje údajmi zo súboru (sviatky len vtedy, ak ich súbor obsahuje). Súbor, ktorý nie je úplnou zálohou, aplikácia pri týchto voľbách odmietne a nič sa nezmení. Pred obnovou sa aplikácia spýta, či pokračovať. Ak chceš údaje len doplniť, voľbu `Úplná obnova vybraných sekcií` vypni.
-- Údaje sa pri dopĺňaní priraďujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, mesiaca plánu a dátumu sviatku. Záznam, ku ktorému súbor nemá nadradený záznam, sa preskočí.
+- **Doplnenie** (voľba vypnutá): `Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.` Nič sa nemaže, údaje zo súboru sa len pridajú alebo aktualizujú.
+- **Nahradenie jázd a tankovaní** (voľba zapnutá a vybrané len niektoré sekcie): `Nahradia sa jazdy a tankovania z plánov v súbore, ostatné sekcie sa zlúčia.` Pri zaškrtnutých sekciách `Jazdy` a `Tankovania` sa jazdy a tankovania tých plánov, ktoré sú v súbore, nahradia údajmi zo súboru. Ostatné vybrané sekcie sa len doplnia.
+- **Úplná obnova** (voľba zapnutá a zaškrtnutých všetkých osem sekcií): `Úplná obnova: celá databáza sa nahradí obsahom súboru.` Riadok je červený a pod ním je červené upozornenie `Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.` Súbor musí byť úplná záloha (nastavenia, vodiči, autá, zákazníci, plány, jazdy a tankovania; sviatky sú voliteľné). Ak čosi chýba, aplikácia obnovu odmietne a nič sa nezmení. Ak súbor sviatky nemá, ostanú tie, ktoré v aplikácii už sú.
+
+Sekcia, ktorá je zaškrtnutá, ale súbor ju neobsahuje, sa preskočí. Údaje sa pri doplnení priraďujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, mesiaca plánu a dátumu sviatku. Záznam, ku ktorému súbor nemá nadradený záznam, sa preskočí. Používatelia a ich heslá nie sú súčasťou zálohy a obnova ich nikdy nemení.
