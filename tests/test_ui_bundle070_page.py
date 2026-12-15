@@ -126,3 +126,50 @@ def test_g3_picked_file_name_is_shown_and_reset(files, expected):
 
 def test_g3_any_file_input_change_updates_the_name_through_one_listener():
     assert re.search(r'document\.addEventListener\("change", event => \{ if \(event\.target && event\.target\.type === "file"\) showPickedFileName\(event\.target\); \}\);', HTML)
+
+
+# ---- G4: contrast of the field border (WCAG 2.x formula on the token values of the page) ----
+
+CSS = HTML.split("<style>", 1)[1].split("</style>", 1)[0]
+
+
+def _lum(hex_color):
+    rgb = [int(hex_color.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _ratio(a, b):
+    hi, lo = sorted([_lum(a), _lum(b)], reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _tokens(block_start):
+    block = CSS.split(block_start, 1)[1].split("}", 1)[0]
+    return dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;", block))
+
+
+LIGHT = _tokens(":root {")
+DARK = {**LIGHT, **_tokens('body[data-theme="dark"] {')}
+
+
+@pytest.mark.parametrize("theme,tokens", [("light", LIGHT), ("dark", DARK)])
+def test_g4_field_border_has_3_to_1_against_every_surface_a_field_sits_on(theme, tokens):
+    assert "field-line" in tokens, "token --field-line is missing"
+    for surface in ("card", "panel", "bg"):
+        assert _ratio(tokens["field-line"], tokens[surface]) >= 3.0, (theme, surface, _ratio(tokens["field-line"], tokens[surface]))
+
+
+def test_g4_text_inputs_selects_textareas_and_the_header_controls_use_the_field_border_but_buttons_do_not():
+    rule = re.search(r"input:where\(:not\(\[type=\"checkbox\"\], \[type=\"radio\"\], \[type=\"file\"\]\)\), select, textarea\s*\{([^}]*)\}", CSS)
+    assert rule and "border-color: var(--field-line)" in rule.group(1)
+    assert re.search(r"\.ctl \{[^}]*border: 1px solid var\(--field-line\)", CSS)
+    # the error mark of a field must still win over the new border colour
+    assert re.search(r"input\.field-invalid, select\.field-invalid \{ border-color: var\(--danger\)", CSS)
+    assert re.search(r"^\s*button \{[^}]*border: 1px solid var\(--btn-line\)", CSS, re.M)
+
+
+def test_g4_form_fields_keep_16px_so_ios_does_not_zoom_on_focus():
+    # already there before 0.7.0 (base rule 16px, and a block for narrow or coarse screens): pinned so it stays
+    assert re.search(r"input, select, button \{[^}]*font-size: 16px", CSS, re.S)
+    assert re.search(r"@media \(max-width: 700px\), \(pointer: coarse\) \{\s*input, select, textarea \{ font-size: 16px; \}", CSS)

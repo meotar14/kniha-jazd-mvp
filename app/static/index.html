@@ -25,6 +25,7 @@
         --warn-bg: #fff3cd;
         --ring: #002d72;
         --btn-line: #c3cad8;
+        --field-line: #7c879f;   /* border of text fields: 3:1 or more against card, panel and page colour */
         --group: #f3f1ea;
         --shadow: 0 2px 14px rgba(0, 45, 114, 0.07);
         /* measured on the reference image (navrh 3, 1487 px wide): title 42, card title 30, body 17-19, labels 15-17, row pitch 55, button 46, top bar 77 */
@@ -59,6 +60,7 @@
         --warn-bg: #33270a;
         --ring: #f9a825;
         --btn-line: #46598a;
+        --field-line: #5f75a8;
         --group: #1a2d52;
         --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
         color-scheme: dark;
@@ -112,7 +114,7 @@
       .tab-btn:hover { background: var(--panel); }
       .tab-btn.active { border-bottom-color: var(--ring); }
       .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
-      .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
+      .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
       .ctl:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
       .ctl select, .ctl input { min-height: 0; height: 44px; margin: 0; border: 0; background: transparent; padding: 0 22px 0 0; font-size: 17px; font-weight: 700; color: var(--ink); appearance: none; -webkit-appearance: none; border-radius: 6px; width: auto; }
       .ctl select:focus-visible, .ctl input:focus-visible { outline: none; }
@@ -137,6 +139,7 @@
         width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-ctl); border: 1px solid var(--btn-line);
         margin-bottom: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px;
       }
+      input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, textarea { border-color: var(--field-line); }
       input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; padding: 0; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--ink); }
       label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 4px; color: var(--ink); }
       /* File picker: the real input stays in the page and focusable (visually hidden); the Slovak label is the button, the span shows the name. */
