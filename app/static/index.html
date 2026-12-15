@@ -4101,7 +4101,7 @@
               scanEl("td", {}, scanEl("span", { class: `scan-chip ${status}`, text: SCAN.status[status] })),
               scanEl("td", {}, open));
           });
-          kids.push(scanEl("div", { class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, head, ...body)));
+          kids.push(scanEl("div", { class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, scanEl("thead", {}, head), scanEl("tbody", {}, ...body))));
           if (scanNextUnsaved(scan.rows, scan.last) >= 0) {
             const next = scanEl("button", { type: "button", id: "scan_next", class: "btn-small", text: "Ďalší" });
             next.addEventListener("click", () => scanOpenRow(scanNextUnsaved(scan.rows, scan.last)));
