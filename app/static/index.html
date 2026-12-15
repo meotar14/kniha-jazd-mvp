@@ -675,7 +675,7 @@
             <label>URL loga spoločnosti</label><input id="s_company_logo" />
             <button onclick="saveSettings()">Uložiť nastavenia</button>
             <div class="file-pick">
-              <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Súbor s logom" aria-describedby="s_logo_file_name" />
+              <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Vybrať súbor: logo" aria-describedby="s_logo_file_name" />
               <label class="file-btn" for="s_logo_file">Vybrať súbor</label>
               <span class="file-name" id="s_logo_file_name">Nevybraný súbor</span>
             </div>
@@ -686,7 +686,7 @@
             <p class="muted">CSV hlavičky: <code>name</code>/<code>nazov</code>, <code>address</code>/<code>adresa</code>, voliteľne <code>distance_from_base_km</code>.</p>
             <label for="import_customers_file">CSV súbor so zákazníkmi</label>
             <div class="file-pick">
-              <input id="import_customers_file" type="file" class="file-native" accept=".csv" aria-describedby="import_customers_file_name" />
+              <input id="import_customers_file" type="file" class="file-native" accept=".csv" aria-label="Vybrať súbor: CSV so zákazníkmi" aria-describedby="import_customers_file_name" />
               <label class="file-btn" for="import_customers_file">Vybrať súbor</label>
               <span class="file-name" id="import_customers_file_name">Nevybraný súbor</span>
             </div>
@@ -729,7 +729,7 @@
             <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
             <h3 class="sub-h">Import</h3>
             <div class="file-pick">
-              <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Súbor so zálohou" aria-describedby="backup_import_file_name" />
+              <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Vybrať súbor: záloha" aria-describedby="backup_import_file_name" />
               <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
               <span class="file-name" id="backup_import_file_name">Nevybraný súbor</span>
             </div>
