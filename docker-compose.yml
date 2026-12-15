@@ -30,6 +30,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_USERNAME: ${APP_USERNAME:?Nastav APP_USERNAME (prihlasovacie meno)}
+      APP_PASSWORD: ${APP_PASSWORD:?Nastav APP_PASSWORD (heslo, aspoň 10 znakov)}
     ports:
       - "${APP_PORT}:8000"
     healthcheck:
