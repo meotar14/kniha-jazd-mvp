@@ -17,6 +17,10 @@ TEST_USERNAME = "kniha-test"
 TEST_PASSWORD = "Test-Heslo-123456"
 os.environ["APP_USERNAME"] = TEST_USERNAME
 os.environ["APP_PASSWORD"] = TEST_PASSWORD
+# The receipt scan is OFF unless a test turns it on (never a key from the developer's environment).
+for _name in ("MISTRAL_API_KEY", "MISTRAL_API_KEY_FILE", "SCAN_ZDR_CONFIRMED", "MISTRAL_REGION", "SCAN_OCR_MODEL",
+              "SCAN_EXTRACT_MODEL", "SCAN_MAX_BYTES"):
+    os.environ.pop(_name, None)
 
 import base64  # noqa: E402
 
