@@ -2379,19 +2379,27 @@
       // Options for the CSV column selects. The header names come from the uploaded file: always escaped.
       function csvHeaderOptions(text) {
         const first = (text.split(/\r?\n/)[0] || "").replace(/^\uFEFF/, "");
-        // One level of double quotes: "" inside quotes is a literal quote; delimiters inside quotes do not count.
+        // The rule of Python's csv module (default dialect), which the server uses: a quote opens quoted text only at the very start of a field
+        // (not after spaces, not in the middle), "" inside quotes is a literal quote, delimiters inside quotes do not count, and text after
+        // the closing quote stays in the field.
         const split = delimiter => {
           const cells = [];
           let cell = "";
-          let inQuotes = false;
+          let state = "start";   // start of a field | plain | quoted | quote seen inside quoted text
           for (let i = 0; i < first.length; i++) {
             const ch = first[i];
-            if (ch === '"') {
-              if (inQuotes && first[i + 1] === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
-            } else if (ch === delimiter && !inQuotes) {
-              cells.push(cell); cell = "";
+            if (state === "quoted") {
+              if (ch === '"') state = "quote"; else cell += ch;
+            } else if (state === "quote") {
+              if (ch === '"') { cell += '"'; state = "quoted"; }
+              else if (ch === delimiter) { cells.push(cell); cell = ""; state = "start"; }
+              else { cell += ch; state = "plain"; }
+            } else if (ch === delimiter) {
+              cells.push(cell); cell = ""; state = "start";
+            } else if (ch === '"' && state === "start") {
+              state = "quoted";
             } else {
-              cell += ch;
+              cell += ch; state = "plain";
             }
           }
           cells.push(cell);
