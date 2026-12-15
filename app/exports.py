@@ -160,15 +160,51 @@ def _load_template_workbook(year: int):
     return workbook
 
 
+PAPER_SIZE_A4 = 9
+PRINT_TITLE_ROWS = "5:6"
+TRIP_ROWS_BASE_CAPACITY = 34  # trip rows 7..40 of the template
+SUMMARY_BASE_ROW = 41  # "Súhrn:"; three more rows follow (odometer start, end, driven km)
+TEMPLATE_LAST_ROW = SUMMARY_BASE_ROW + 3
+
+
+def apply_month_print_setup(sheet, last_row: int = TEMPLATE_LAST_ROW) -> None:
+    """Print setup of one month sheet, filled or not (the template carries none, so a printed month ran 3 pages wide in
+    portrait): print area down to `last_row`, A4 landscape, one page wide and as many pages high as needed, with the
+    column header rows (5-6) repeated on every following page of a long month."""
+    sheet.print_area = f"A1:K{last_row}"
+    sheet.print_title_rows = PRINT_TITLE_ROWS
+    sheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.paperSize = PAPER_SIZE_A4
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+
+
+REFUEL_SHEET_COLUMN_WIDTHS = {"A": 12, "B": 13, "C": 9, "D": 11, "E": 24, "F": 13, "G": 17}
+
+
+def format_refuels_sheet(sheet) -> None:
+    """Column widths for the 'Tankovania' sheet (a date such as 08.01.2027 was clipped) and A4 landscape, one page wide."""
+    for letter, width in REFUEL_SHEET_COLUMN_WIDTHS.items():
+        sheet.column_dimensions[letter].width = width
+    sheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.paperSize = PAPER_SIZE_A4
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+    sheet.print_title_rows = "1:1"
+
+
 def stamp_unfilled_month_headers(workbook, filled_sheets, year: int, company_name: str | None) -> None:
     """A month without a plan is not filled, so it kept the template header (company, year 2026) under a tab retitled for
     the exported year. Write the exported year (J4) and the company (J2) into it, as _fill_template_month_sheet does for
-    a filled month; nothing else on the sheet changes."""
+    a filled month, and give it the same print setup; nothing else on the sheet changes."""
     filled = {id(sheet) for sheet in filled_sheets}
     for sheet in workbook.worksheets:
         if id(sheet) not in filled and re.fullmatch(r"\d{2}_\d{4}", sheet.title):
-            sheet["J2"] = company_name or "Spoločnosť"
+            sheet["J2"] = company_name or ""
             sheet["J4"] = year
+            apply_month_print_setup(sheet)
 
 
 def _resolve_template_sheet(workbook, month: int, year: int):
@@ -189,15 +225,15 @@ def _fill_template_month_sheet(
 ) -> None:
 
     data_start_row = 7
-    base_capacity = 34
-    summary_base_row = 41
+    base_capacity = TRIP_ROWS_BASE_CAPACITY
+    summary_base_row = SUMMARY_BASE_ROW
     used_rows = len(trips)
     extra_rows = max(0, used_rows - base_capacity)
 
     month_name_display = MONTH_NAMES_SK.get(month_plan.month, str(month_plan.month)).capitalize()
     sheet["D2"] = month_plan.driver.full_name
-    sheet["J2"] = company_name or "Spoločnosť"
-    sheet["A3"] = f"ŠPZ : {month_plan.vehicle.plate_number}"
+    sheet["J2"] = company_name or ""
+    sheet["A3"] = f"ŠPZ: {month_plan.vehicle.plate_number}"
     sheet["A4"] = f"Značka vozidla: {month_plan.vehicle.model}"
     sheet["E4"] = month_plan.vehicle.expected_consumption_l_per_100km
     sheet["J3"] = month_name_display
@@ -265,13 +301,8 @@ def _fill_template_month_sheet(
     sheet[f"D{summary_row + 2}"] = final_odometer
     sheet[f"D{summary_row + 3}"] = round(final_odometer - month_plan.start_odometer_km, 1)
 
-    # The template carries no print setup, so a printed month ran 3 pages wide. Set it on the output: print area down to the
-    # last summary row (it moved with the inserted rows), one page wide, as many pages high as needed, landscape.
-    sheet.print_area = f"A1:K{summary_row + 3}"
-    sheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
-    sheet.page_setup.orientation = "landscape"
-    sheet.page_setup.fitToWidth = 1
-    sheet.page_setup.fitToHeight = 0
+    # The template carries no print setup: set it on the output, down to the last summary row (it moved with the inserted rows).
+    apply_month_print_setup(sheet, summary_row + 3)
 
     # A year other than the template's (2026) resolves to the 2026 sheet of that month: title it for the exported year.
     # The template has no defined names, print areas, hyperlinks or cross-sheet formulas that refer to a sheet title.

@@ -37,6 +37,7 @@ from .backup import (
 from .exports import (
     MONTH_NAMES_SK,
     _fill_template_month_sheet,
+    format_refuels_sheet,
     stamp_unfilled_month_headers,
     _load_template_workbook,
     _resolve_template_sheet,
@@ -195,6 +196,7 @@ def meta() -> dict:
 
 
 @app.api_route("/ui", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/ui/", methods=["GET", "HEAD"], include_in_schema=False)
 def ui() -> FileResponse:
     return FileResponse(STATIC_INDEX, headers={"Cache-Control": "no-cache"})
 
@@ -221,8 +223,12 @@ def update_settings(payload: schemas.AppSettingsUpdate, db: Session = Depends(ge
     return serialize_settings(row)
 
 
+HOLIDAY_YEAR_MIN = 1970
+HOLIDAY_YEAR_MAX = 2100
+
+
 @app.get("/holidays")
-def list_holidays(year: int | None = None, db: Session = Depends(get_db)) -> list[dict]:
+def list_holidays(year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX), db: Session = Depends(get_db)) -> list[dict]:
     target_year = year or datetime.utcnow().year
     ensure_holidays_for_year(db, target_year)
     query = db.query(models.Holiday)
@@ -337,6 +343,8 @@ def get_slovak_public_holidays(year: int) -> list[tuple[date, str]]:
 
 
 def ensure_holidays_for_year(db: Session, year: int) -> None:
+    if not HOLIDAY_YEAR_MIN <= year <= HOLIDAY_YEAR_MAX:
+        return  # a silly year (0, 1, 99999) must never reach date() or write rows
     existing_dates = {
         row.holiday_date
         for row in db.query(models.Holiday).filter(
@@ -666,18 +674,26 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
+def _same_identifier(a: str | None, b: str | None) -> bool:
+    """Plates and licence numbers are the same when they differ only in case or surrounding spaces."""
+    return (a or "").strip().casefold() == (b or "").strip().casefold()
+
+
 def _plate_taken(db: Session, plate_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number)
-    if exclude_id is not None:
-        query = query.filter(models.Vehicle.id != exclude_id)
-    return query.first() is not None
+    # compared in Python (the fleet is small): SQL lower() is ASCII-only on SQLite and locale-bound on PostgreSQL
+    return any(
+        _same_identifier(plate, plate_number)
+        for vehicle_id, plate in db.query(models.Vehicle.id, models.Vehicle.plate_number).all()
+        if vehicle_id != exclude_id
+    )
 
 
 def _licence_taken(db: Session, license_number: str, exclude_id: int | None = None) -> bool:
-    query = db.query(models.Driver.id).filter(models.Driver.license_number == license_number)
-    if exclude_id is not None:
-        query = query.filter(models.Driver.id != exclude_id)
-    return query.first() is not None
+    return any(
+        _same_identifier(licence, license_number)
+        for driver_id, licence in db.query(models.Driver.id, models.Driver.license_number).all()
+        if driver_id != exclude_id
+    )
 
 
 def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
@@ -721,7 +737,8 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
-    if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+    # only a changed plate is checked: legacy pairs that differ in case/spaces may exist and must stay editable
+    if not _same_identifier(vehicle.plate_number, payload.plate_number) and _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
@@ -809,7 +826,7 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     if not driver:
         raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
-    if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+    if not _same_identifier(driver.license_number, payload.license_number) and _licence_taken(db, payload.license_number, exclude_id=driver_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)
@@ -986,12 +1003,30 @@ def import_customers_csv(
     failed = 0
     errors: list[dict] = []
 
+    seen_keys: set[tuple[str, str]] = set()
+    name_limit = models.Customer.__table__.c.name.type.length
+    address_limit = models.Customer.__table__.c.address.type.length
+
     for row_idx, row in enumerate(data_rows, start=2):
         name = (row.get(name_key) or "").strip()
         address = (row.get(addr_key) or "").strip()
         if not name or not address:
             failed += 1
             errors.append({"row": row_idx, "reason": "chýba názov alebo adresa"})
+            continue
+        if len(name) > name_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"názov je dlhší ako {name_limit} znakov"})
+            continue
+        if len(address) > address_limit:
+            failed += 1
+            errors.append({"row": row_idx, "reason": f"adresa je dlhšia ako {address_limit} znakov"})
+            continue
+        # The session does not autoflush, so a row added earlier in this file is invisible to the query below: remember it.
+        key = (name, address)
+        if key in seen_keys:
+            failed += 1
+            errors.append({"row": row_idx, "reason": "duplicita v súbore"})
             continue
         distance_value = (row.get(dist_key) or "").strip() if dist_key else ""
         distance_km: float | None = None
@@ -1012,6 +1047,7 @@ def import_customers_csv(
             errors.append({"row": row_idx, "reason": "vzdialenosť chýba a automatický odhad zlyhal"})
             continue
 
+        seen_keys.add(key)
         existing = db.query(models.Customer).filter(models.Customer.name == name, models.Customer.address == address).first()
         if existing:
             existing.distance_from_base_km = distance_km
@@ -1026,6 +1062,9 @@ def import_customers_csv(
         "updated": updated,
         "failed": failed,
         "errors": errors[:100],
+        # the true totals: `errors` lists only the first 100 entries, and one row can give two entries
+        "errors_total": len(errors),
+        "problem_rows": len({entry["row"] for entry in errors}),
         "detected_columns": reader.fieldnames,
         "used_mapping": {"name": name_key, "address": addr_key, "distance": dist_key},
     }
@@ -1101,7 +1140,7 @@ def resolve_month_plan_end_odometer(end_odometer_km: int | None, start_odometer_
 
 @app.get("/month-plans")
 def list_month_plans(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1322,7 +1361,7 @@ def _fuel_estimates(db: Session, trips: list[models.Trip]) -> dict[int, dict]:
 @app.get("/trips")
 def list_all_trips(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1708,7 +1747,7 @@ def query_filtered_trips_for_export(
 @app.get("/trips.csv")
 def export_filtered_trips_csv(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1741,7 +1780,7 @@ def export_filtered_trips_csv(
 @app.get("/trips.xlsx")
 def export_filtered_trips_xlsx(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1833,6 +1872,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
                 row.odometer_km,
             ]
         )
+    format_refuels_sheet(refuels_sheet)
 
     stream = BytesIO()
     wb.save(stream)
