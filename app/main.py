@@ -718,7 +718,8 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
-    if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+    # only a changed plate is checked: legacy pairs that differ in case/spaces may exist and must stay editable
+    if not _same_identifier(vehicle.plate_number, payload.plate_number) and _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
@@ -806,7 +807,7 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     if not driver:
         raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
     duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
-    if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+    if not _same_identifier(driver.license_number, payload.license_number) and _licence_taken(db, payload.license_number, exclude_id=driver_id):
         raise duplicate
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)

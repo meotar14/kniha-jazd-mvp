@@ -88,3 +88,39 @@ def test_unique_constraint_path_still_answers_409(client, seed, monkeypatch):
     monkeypatch.setattr(main, "_licence_taken", lambda db, lic, exclude_id=None: False)
     assert _vehicle(client, "TEST-001").status_code == 409
     assert _driver(client, "TEST-LIC-001").status_code == 409
+
+
+def _legacy_vehicle_pair(db):
+    a = models.Vehicle(plate_number="ba123ab", model="m1", expected_consumption_l_per_100km=5, tank_capacity_l=40)
+    b = models.Vehicle(plate_number="BA123AB", model="m2", expected_consumption_l_per_100km=5, tank_capacity_l=40)
+    db.add_all([a, b])
+    db.commit()
+    return a.id, b.id
+
+
+def test_r1_legacy_vehicle_pair_can_still_edit_other_fields_with_the_plate_untouched(client, db):
+    a, b = _legacy_vehicle_pair(db)
+    for vid, plate in ((a, "ba123ab"), (b, "BA123AB")):
+        r = client.put(f"/vehicles/{vid}", json={"plate_number": plate, "model": "Edited", "expected_consumption_l_per_100km": 6.0, "tank_capacity_l": 55.0})
+        assert r.status_code == 200, (vid, r.text)
+    db.expire_all()
+    assert db.get(models.Vehicle, a).tank_capacity_l == 55.0 and db.get(models.Vehicle, b).model == "Edited"
+
+
+def test_r1_legacy_driver_pair_can_still_edit_other_fields_with_the_licence_untouched(client, db):
+    a = models.Driver(full_name="One", license_number="ab-1")
+    b = models.Driver(full_name="Two", license_number="AB-1")
+    db.add_all([a, b])
+    db.commit()
+    for d, lic in ((a, "ab-1"), (b, "AB-1")):
+        r = client.put(f"/drivers/{d.id}", json={"full_name": "Renamed", "license_number": lic})
+        assert r.status_code == 200, r.text
+
+
+def test_r1_changing_the_plate_or_licence_to_a_colliding_one_is_still_409(client, db):
+    a, b = _legacy_vehicle_pair(db)
+    third = _vehicle(client, "THIRD-1").json()["id"]
+    assert client.put(f"/vehicles/{third}", json={"plate_number": "Ba123aB", **VEH}).status_code == 409
+    d1 = _driver(client, "LIC-A").json()["id"]
+    _driver(client, "LIC-B")
+    assert client.put(f"/drivers/{d1}", json={"full_name": "Test Dd", "license_number": " lic-b "}).status_code == 409
