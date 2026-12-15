@@ -1098,8 +1098,10 @@ def import_customers_csv(
             try:
                 distance_km = float(distance_value.replace(",", "."))
             except ValueError:
-                distance_km = None
+                # a supplied but unreadable distance is a failed row like the other bad numbers: never replaced by an estimate
+                failed += 1
                 errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}"})
+                continue
             if distance_km is not None:
                 # the SAME rule as POST /customers (CustomerCreate.distance_from_base_km): a number that is not valid
                 # is a failed row, never silently replaced by an estimate and never stored
