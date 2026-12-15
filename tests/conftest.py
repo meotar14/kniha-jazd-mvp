@@ -198,8 +198,10 @@ def fast_hashing(monkeypatch):
 @pytest.fixture(autouse=True)
 def _reset_auth_state():
     """The failed-Basic budget (and later the name waits) are process-global: every test starts clean."""
-    from app import auth
+    from app import auth, auth_routes
 
     auth.reset_state()
+    auth_routes.throttle.clear()
     yield
     auth.reset_state()
+    auth_routes.throttle.clear()

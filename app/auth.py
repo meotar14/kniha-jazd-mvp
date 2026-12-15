@@ -61,6 +61,11 @@ def reset_state() -> None:
     _failed_basic.clear()
 
 
+def record_failed_basic() -> None:
+    """Spend one unit of the global failure budget (also used by failed emergency logins)."""
+    _failed_basic.append(monotonic())
+
+
 def _header(scope: Scope, name: bytes) -> str | None:
     for key, value in scope.get("headers") or []:
         if key == name:
@@ -242,7 +247,7 @@ class BasicAuthMiddleware:
                 if self._failed_budget_spent():
                     await self._reply(scope, receive, send, 429, TOO_MANY_BODY, {"Retry-After": "1"})
                     return
-                _failed_basic.append(monotonic())
+                record_failed_basic()
                 await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)
                 await self._reply(scope, receive, send, 401, UNAUTHORIZED_BODY)
                 return

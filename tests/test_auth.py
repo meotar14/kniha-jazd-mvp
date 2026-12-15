@@ -352,7 +352,11 @@ def test_every_route_except_the_exempt_ones_requires_login(anon):
     assert len(reqs) > 50 and ("GET", "/health") in reqs and ("GET", "/meta") in reqs and ("POST", "/backup/import") in reqs
     for method, path in reqs:
         if (method, path) in EXEMPT:  # 0.8.0 (B9): the exempt set grew; these only have to get past the login gate
-            assert anon.request(method, path, follow_redirects=False).status_code != 401, (method, path)
+            r = anon.request(method, path, follow_redirects=False)
+            if (method, path) == ("GET", "/auth/session"):  # the route itself answers 401 without a cookie, with its own body
+                assert r.status_code == 401 and r.json() == {"detail": "Treba sa prihlásiť."}
+            else:
+                assert r.status_code != 401, (method, path)
             continue
         assert_challenge(anon.request(method, path, follow_redirects=False))
 

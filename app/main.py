@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from . import fuel, generator, models, schemas, sessions
 from .auth import BasicAuthMiddleware
+from .auth_routes import router as auth_router
 from .config import log_startup_warnings
 from .db import Base, SessionLocal, engine, get_db
 from .backup import (
@@ -47,6 +48,7 @@ from .version import APP_CONTACTS, APP_VERSION
 
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
 app.add_middleware(BasicAuthMiddleware)  # login for the whole app (see app/auth.py)
+app.include_router(auth_router)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 
 
