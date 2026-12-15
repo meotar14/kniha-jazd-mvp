@@ -248,6 +248,14 @@
       .scan-table th, .scan-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
       .scan-table th { color: var(--muted); font-weight: 700; }
       .scan-list-actions { margin-top: 10px; }
+      @media (max-width: 700px) {   /* the list becomes one card per receipt, nothing scrolls sideways */
+        .scan-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+        .scan-table, .scan-table tbody, .scan-table tr, .scan-table td { display: block; width: 100%; }
+        .scan-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+        .scan-table td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 4px; border: 0; }
+        .scan-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--fs-small); }
+        .scan-table td:last-child { justify-content: flex-end; padding-top: 6px; }
+      }
       .scan-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-small); font-weight: 700; white-space: nowrap; }
       .scan-chip.check { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
       .scan-chip.duplicate { background: var(--warn-bg); color: var(--warn); border: 2px dashed var(--warn); }
@@ -3632,13 +3640,13 @@
       const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
         markKeys: ["date", "liters", "unit_price", "total", "country"],
         seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
-        labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
+        labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", city: "Mesto", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
         status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
       };
       const scan = {
         ui: null, wired: false, moved: [],
         token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
-        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", asked: false, foreignBase: null,
+        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", asked: false, foreignBase: null, foreignLeft: null,
       };
 
       function scanEnabled() {
@@ -3701,7 +3709,7 @@
         msg.insertAdjacentElement("afterend", box);
         box.insertAdjacentElement("afterend", cols);
         scan.moved.forEach(el => fields.appendChild(el));
-        button.addEventListener("click", () => { if (!button.disabled) file.click(); });
+        button.addEventListener("click", () => { if (!button.disabled && !scanSaving()) file.click(); });
         file.addEventListener("change", () => {
           const picked = file.files && file.files[0] ? file.files[0] : null;
           file.value = "";   // the same file can be picked again
@@ -3855,6 +3863,7 @@
         scan.current = -1;
         scan.asked = false;
         scan.foreignBase = null;
+        scan.foreignLeft = null;
         const ui = scan.ui;
         if (!ui) return;
         ui.line.textContent = "";
@@ -3886,6 +3895,7 @@
         return {
           decode: async file => {
             if (typeof createImageBitmap === "function") {
+              try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (_) { /* older browser: without the option, then an image element */ }
               try { return await createImageBitmap(file); } catch (_) { /* fall back to an image element */ }
             }
             return new Promise((resolve, reject) => {
@@ -3933,8 +3943,13 @@
       }
 
       // ---- one scan ----
+      // While a save runs, the row it belongs to must not change under it: opening, skipping, going back and scanning wait for the answer.
+      function scanSaving() {
+        return Boolean(runGuarded.busy && runGuarded.busy.has("refuelSave"));
+      }
+
       async function scanReceipt(file) {
-        if (!scan.ui || !file) return;
+        if (!scan.ui || !file || scanSaving()) return;
         if (scan.running) {   // a new scan replaces the one that still runs (its answer is dropped)
           scanCancel();
           if (runGuarded.busy) runGuarded.busy.delete("refuelScan");
@@ -3982,7 +3997,11 @@
           if (stale()) return;
           if (!res.ok) {
             const info = scanErrorInfo(res.status, payload, res.headers && typeof res.headers.get === "function" ? res.headers.get("Retry-After") : null);
-            if (info.hide) { await scanRefreshFeatures(); return; }
+            if (info.hide) {   // the server says the scan is off: the button goes (the dialog's own line says why); if the session still says on, the line stays next to the button
+              await scanRefreshFeatures();
+              if (scan.ui === ui) scanShowMessage(info.text, true); else announce(info.text, true);
+              return;
+            }
             scanShowMessage(info.text, true);
             if (info.retry > 0) scanStartCountdown(info.retry);
             return;
@@ -4094,21 +4113,23 @@
             open.addEventListener("click", () => scanOpenRow(i));
             const seen = row.draft.seen;
             return scanEl("tr", { "data-status": status },
-              scanEl("td", { text: String(row.draft.page) }),
-              scanEl("td", { text: seen.date_text || "—" }),
-              scanEl("td", { text: seen.quantity_text || "—" }),
-              scanEl("td", { text: seen.total_text || "—" }),
-              scanEl("td", {}, scanEl("span", { class: `scan-chip ${status}`, text: SCAN.status[status] })),
+              scanEl("td", { "data-label": "Strana", text: String(row.draft.page) }),
+              scanEl("td", { "data-label": "Dátum", text: seen.date_text || "—" }),
+              scanEl("td", { "data-label": "Litre", text: seen.quantity_text || "—" }),
+              scanEl("td", { "data-label": "Spolu", text: seen.total_text || "—" }),
+              scanEl("td", { "data-label": "Stav" }, scanEl("span", { class: `scan-chip ${status}`, text: SCAN.status[status] })),
               scanEl("td", {}, open));
           });
-          kids.push(scanEl("div", { class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, scanEl("thead", {}, head), scanEl("tbody", {}, ...body))));
+          kids.push(scanEl("div", { id: "scan_table_box", class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, scanEl("thead", {}, head), scanEl("tbody", {}, ...body))));
           if (scanNextUnsaved(scan.rows, scan.last) >= 0) {
             const next = scanEl("button", { type: "button", id: "scan_next", class: "btn-small", text: "Ďalší" });
             next.addEventListener("click", () => scanOpenRow(scanNextUnsaved(scan.rows, scan.last)));
             nextButton = next;
-            kids.push(scanEl("div", { class: "scan-list-actions" }, next));
+            kids.push(scanEl("div", { id: "scan_list_actions", class: "scan-list-actions" }, next));
           }
         }
+        // while a row is open only the summary and the failed pages stay above the form; the table and "Ďalší" come back with the list
+        kids.forEach(kid => { if (kid.id === "scan_table_box" || kid.id === "scan_list_actions") kid.hidden = scan.current >= 0; });
         ui.list.replaceChildren(...kids);
         scan.focusTarget = nextButton || firstOpen;   // where the focus goes when the list is shown
       }
@@ -4177,11 +4198,13 @@
         r_city.value = d.fields.location_city || "";
         scanMarkField("r_city", d.fields.location_city ? "ok" : "missing", "");
         // is_foreign is only ever set to true by a scan; null leaves the user's own tick alone (and a row's tick does not travel to the next row)
-        if (scan.foreignBase === null) scan.foreignBase = r_foreign.checked;
+        // a tick the user changed since the last row is his own: it becomes the new base
+        if (scan.foreignBase === null || (scan.foreignLeft !== null && r_foreign.checked !== scan.foreignLeft)) scan.foreignBase = r_foreign.checked;
         r_foreign.checked = scan.foreignBase;
         if (d.fields.is_foreign === true) { r_foreign.checked = true; scanMarkField("r_foreign", d.marks.country === "check" ? "check" : "ok", d.reasons.country); }
         else if (d.marks.country === "check") scanMarkField("r_foreign", "check", d.reasons.country);
-        ui.list.hidden = true;
+        scan.foreignLeft = r_foreign.checked;
+        scanRenderList();
         ui.draft.hidden = false;
         ui.cols.classList.add("scan-open");
         ui.card.classList.add("scan-active");
@@ -4189,7 +4212,7 @@
       }
 
       function scanOpenRow(index) {
-        if (scan.running) return;
+        if (scan.running || scanSaving()) return;
         scanLoadRow(index);
         if (scan.ui && scan.current >= 0) r_date.focus();
       }
@@ -4204,6 +4227,7 @@
           if (scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;
         }
         scan.foreignBase = null;
+        scan.foreignLeft = null;
         scan.current = -1;
         ui.draft.replaceChildren();
         ui.draft.hidden = true;
@@ -4278,13 +4302,13 @@
         const readout = scanEl("dl", { id: "scan_readout", class: "scan-readout" },
           kv(SCAN.labels.date, d.seen.date_text, d.marks.date), kv(SCAN.labels.liters, d.seen.quantity_text, d.marks.liters),
           kv(SCAN.labels.unit_price, d.seen.unit_price_text, d.marks.unit_price), kv(SCAN.labels.total, d.seen.total_text, d.marks.total),
-          kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
+          kv(SCAN.labels.city, d.fields.location_city, ""), kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
         const skip = scanEl("button", { type: "button", id: "scan_skip", class: "btn-small", text: "Preskočiť" });
-        skip.addEventListener("click", () => { row.state = "skipped"; scanShowList(true); scanFocusAfterScan(); });
+        skip.addEventListener("click", () => { if (scanSaving()) return; row.state = "skipped"; scanShowList(true); scanFocusAfterScan(); });
         const actions = scanEl("div", { class: "scan-actions" });
         if (scan.rows.length > 1) {
           const back = scanEl("button", { type: "button", id: "scan_back", class: "btn-small", text: "Späť na zoznam" });
-          back.addEventListener("click", () => { scanShowList(true); scanFocusAfterScan(); });
+          back.addEventListener("click", () => { if (scanSaving()) return; scanShowList(true); scanFocusAfterScan(); });
           actions.appendChild(back);
         }
         actions.appendChild(skip);

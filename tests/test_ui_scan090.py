@@ -1,12 +1,12 @@
 """0.9.0 page: receipt scan in the NEW-refuel dialog (node, fake DOM, no browser, no network).
 
-Functions are cut out of the page by name; the fake DOM (tests/ui_fakedom.py) throws when markup is built from text.
+Functions are cut out of the page by name; the fake DOM (tests/test_ui_scan090_fakedom.py) throws when markup is built from text.
 Step A: the feature switch, the button, the hidden file input and the privacy sentence.
 """
 import json
 import re
 
-from ui_fakedom import FAKE_DOM_JS
+from test_ui_scan090_fakedom import FAKE_DOM_JS
 from ui_helpers import INDEX_HTML, extract_const, extract_function, inline_script, needs_node, run_node
 
 HTML = INDEX_HTML.read_text(encoding="utf-8")
@@ -329,6 +329,21 @@ def test_404_hides_the_button_and_refreshes_the_features():
 
 
 @needs_node
+def test_404_says_so_on_the_dialog_line_even_though_the_button_is_gone_and_stays_visible_when_the_server_still_says_on():
+    out = runq("""
+      handler = async (path) => path === "/auth/session" ? resp(200, { role: "admin", name: "x", features: { scan: false } }) : resp(404, { detail: "x" });
+      await scanReceipt(file());
+      const gone = { btn: !!document.getElementById("scan_btn"), announced: announced.slice() };
+      syncScanFeature(); auth.session.features = { scan: true, scan_host: "api.mistral.ai" }; syncScanFeature();
+      handler = async (path) => path === "/auth/session" ? resp(200, { role: "admin", name: "x", features: { scan: true, scan_host: "api.mistral.ai" } }) : resp(404, { detail: "x" });
+      await scanReceipt(file());
+      console.log(JSON.stringify({ gone, still: { btn: !!document.getElementById("scan_btn"), msg: document.getElementById("scan_msg").textContent } }));
+    """)
+    assert out["gone"] == {"btn": False, "announced": ["Čítanie bločkov nie je zapnuté."]}
+    assert out["still"] == {"btn": True, "msg": "Čítanie bločkov nie je zapnuté."}
+
+
+@needs_node
 def test_unsupported_empty_and_oversize_pdf_are_refused_before_any_request():
     out = runq("""
       const res = [];
@@ -446,13 +461,13 @@ def test_one_draft_opens_at_once_and_loads_the_existing_inputs_with_amber_marks(
     out = runc("""
       handler = async () => OK([DRAFT({ marks: CHECK, reasons: { liters: "Litre × cena sa nerovnajú sume." } })]);
       await scanReceipt(file());
-      console.log(JSON.stringify({ v: vals(), date: noteOf("r_date"), liters: noteOf("r_liters"), price: noteOf("r_price"), city: noteOf("r_city"), shown: !draftEl().hidden, listHidden: document.getElementById("scan_list").hidden,
+      console.log(JSON.stringify({ v: vals(), date: noteOf("r_date"), liters: noteOf("r_liters"), price: noteOf("r_price"), city: noteOf("r_city"), shown: !draftEl().hidden, listHidden: document.getElementById("scan_table_box").hidden, summaryShown: !document.getElementById("scan_list").hidden && !!document.getElementById("scan_summary"),
         focus: document.activeElement && document.activeElement.id }));
     """)
     assert out["v"] == {"date": "2026-12-03", "liters": "41.23", "price": "69.4", "city": "Bratislava", "foreign": False}
     assert out["date"]["text"] == "z bločku" and "scan-ok" in out["date"]["input"]
     assert out["liters"]["text"] == "z bločku – skontroluj: Litre × cena sa nerovnajú sume." and "scan-check" in out["liters"]["input"] and "scan-check" in out["liters"]["cls"]
-    assert out["shown"] is True and out["listHidden"] is True and out["focus"] == "r_date"
+    assert out["shown"] is True and out["listHidden"] is True and out["summaryShown"] is True and out["focus"] == "r_date"
 
 
 @needs_node
@@ -576,7 +591,7 @@ def test_save_marks_the_row_saved_returns_to_the_list_and_next_opens_the_next_un
       const res = {};
       document.getElementById("scan_list").byTag("button")[0].click();
       await createRefuel();
-      res.afterSave = { chips: chips(), open: document.getElementById("modal_refuel").hasAttribute("closed"), saves: saves.length, body: saves[0].body, listShown: !document.getElementById("scan_list").hidden, draftHidden: draftEl().hidden, fields: vals(), msg: document.getElementById("scan_msg").textContent };
+      res.afterSave = { chips: chips(), open: document.getElementById("modal_refuel").hasAttribute("closed"), saves: saves.length, body: saves[0].body, listShown: !document.getElementById("scan_table_box").hidden, draftHidden: draftEl().hidden, fields: vals(), msg: document.getElementById("scan_msg").textContent };
       document.getElementById("scan_next").click();     // Ďalší: the next unsaved row after the one just done
       res.next = { date: r_date.value, page: scan.current };
       document.getElementById("scan_skip").click();      // skipped
@@ -690,3 +705,51 @@ def test_pure_helpers_next_unsaved_and_no_plan_warning():
         p4: scanNoPlanWarning("", 1, allPlansCache), p5: scanNoPlanWarning("2026-12-03", 0, allPlansCache) }));
     """)
     assert out == {"a": 2, "b": -1, "c": -1, "d": 0, "e": 0, "p1": "", "p2": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p3": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p4": "", "p5": ""}
+
+
+@needs_node
+def test_one_draft_still_shows_the_summary_and_the_failed_pages_and_the_skipped_count():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 2 })], { non_fuel_skipped: 3, pages: 3, page_errors: [{ page: 1, detail: "x" }, { page: 3, detail: "y" }] });
+      await scanReceipt(file("application/pdf", 10));
+      const list = document.getElementById("scan_list");
+      console.log(JSON.stringify({ hidden: list.hidden, summary: document.getElementById("scan_summary").textContent, errs: list.byClass("scan-page-error").map(e => e.textContent), table: document.getElementById("scan_table_box").hidden, row: scan.current }));
+    """)
+    assert out == {"hidden": False, "summary": "Našiel som 1 tankovanie, 3 iné bločky preskočené", "table": True, "row": 0,
+                   "errs": ["Strana 1 sa nepodarilo prečítať, skús ju nahrať znova.", "Strana 3 sa nepodarilo prečítať, skús ju nahrať znova."]}
+
+
+@needs_node
+def test_nothing_else_can_be_opened_or_scanned_while_a_save_is_in_flight():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 1 }), DRAFT({ page: 2, fields: { ...DRAFT().fields, liters: 9 } })]);
+      await scanReceipt(file("application/pdf", 10));
+      document.getElementById("scan_list").byTag("button")[0].click();
+      let release; callApi = (path, method, body) => new Promise(r => { saves.push({ path, method, body }); release = () => r({ id: 99, month_plan_id: 7 }); });
+      const saving = createRefuel(); await flush();
+      const buttons = document.getElementById("scan_list").byTag("button");
+      document.getElementById("scan_skip").click();
+      scanOpenRow(1); await scanReceipt(file());
+      const during = { current: scan.current, states: scan.rows.map(r => r.state), liters: r_liters.value, calls: calls.length };
+      release(); await saving;
+      console.log(JSON.stringify({ during, states: scan.rows.map(r => r.state), saves: saves.length }));
+    """)
+    assert out["during"] == {"current": 0, "states": ["", ""], "liters": "41.23", "calls": 1} and out["states"] == ["saved", ""] and out["saves"] == 1
+
+
+@needs_node
+def test_the_readout_also_shows_the_city_and_the_users_own_foreign_tick_wins_over_the_scan_base():
+    out = runc("""
+      handler = async () => OK([DRAFT()]);
+      await scanReceipt(file());
+      const city = draftEl().textContent.includes("Bratislava");
+      r_foreign.checked = true;                         // the user ticks it while the row is loaded
+      handler = async () => OK([DRAFT()]); await scanReceipt(file());   // a re-scan with null leaves it alone
+      const afterRescan = r_foreign.checked;
+      const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } });
+      handler = async () => OK([fr, DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      document.getElementById("scan_list").byTag("button")[0].click(); r_foreign.checked = false;   // the user unticks the scan's tick
+      scanShowList(false); document.getElementById("scan_list").byTag("button")[1].click();
+      console.log(JSON.stringify({ city, afterRescan, afterUntick: r_foreign.checked }));
+    """)
+    assert out == {"city": True, "afterRescan": True, "afterUntick": False}
