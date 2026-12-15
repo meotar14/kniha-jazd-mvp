@@ -157,10 +157,10 @@ Spoločné pravidlá:
 
 - Export: `GET /backup/export?sections=...`, súbor `kniha_jazd_backup_<dátum>_<čas>.json` (čas UTC). Sekcie: `settings`, `drivers`, `vehicles`, `customers`, `month_plans`, `trips`, `refuels`, `holidays`. Súbor má navyše údaje o aplikácii, čase exportu a zoznam sekcií. Logo ako súbor v zálohe nie je, len jeho adresa. Používatelia a relácie (tabuľky `users` a `sessions`) v zálohe nie sú a obnova ich nikdy nemení. Export aj import smie len Správca.
 - Import: `POST /backup/import`, len súbory `.json`.
-- Úplná obnova (zapnutá úplná obnova a všetky sekcie): zmaže a nahrá všetko zo súboru vrátane identifikátorov. Súbor musí mať sedem hlavných sekcií, `holidays` je voliteľná. Inak 400 a nič sa nezmení. Prázdne `settings` ani chýbajúce `holidays` uložené údaje neprepíšu.
+- Úplná obnova (voľba `Nahradiť existujúce jazdy a tankovania` zapnutá, v API `replace_existing=true`, a všetkých osem sekcií): zmaže a nahrá všetko zo súboru vrátane identifikátorov. Súbor musí mať sedem hlavných sekcií, `holidays` je voliteľná. Inak 400 a nič sa nezmení. Prázdne `settings` ani chýbajúce `holidays` uložené údaje neprepíšu.
 - Čiastočný import: sekcia, ktorú súbor nemá, sa preskočí. Záznamy sa párujú podľa ŠPZ, čísla preukazu, názvu a adresy zákazníka (v rámci číselníka), auta a mesiaca plánu, dátumu sviatku a pre jazdy a tankovania podľa ich údajov.
-  - Zapnutá `Úplná obnova vybraných sekcií` pri výbere len niektorých sekcií: ak je vybraná sekcia `Jazdy`, jazdy tých plánov, ku ktorým súbor obsahuje jazdy, sa najprv zmažú a nahradia súborom; to isté platí pre sekciu `Tankovania`. Ostatné vybrané sekcie sa len dopĺňajú a aktualizujú.
-  - Vypnutá: len dopĺňanie a aktualizácia.
+  - Zapnutá voľba `Nahradiť existujúce jazdy a tankovania` pri výbere len niektorých sekcií: ak je vybraná sekcia `Jazdy`, jazdy tých plánov, ku ktorým súbor obsahuje jazdy, sa najprv zmažú a nahradia súborom; to isté platí pre sekciu `Tankovania`. Ostatné vybrané sekcie sa len dopĺňajú a aktualizujú.
+  - Voľba vypnutá: len dopĺňanie a aktualizácia.
   - Záznam, ku ktorému sa nenájde nadradený záznam (napr. plán bez auta), sa preskočí. Odpoveď to uvádza.
 - Import v časti `Záloha a obnova` v `Nastaveniach` má voľbu `Nahradiť existujúce jazdy a tankovania` na začiatku vypnutú a zaškrtnuté všetky sekcie. Riadok pod voľbou a otázka pred spustením vždy hovoria, čo sa pri aktuálnom výbere stane: len zlúčenie bez mazania; nahradenie jázd a tankovaní z plánov v súbore a zlúčenie ostatných sekcií; alebo (voľba a všetkých osem sekcií) úplná obnova, pri ktorej sa celá databáza nahradí obsahom súboru (červený riadok). Neúplný súbor server pri úplnej obnove odmietne a nič nezmení. V API je `replace_existing` predvolene `true`.
 - Import beží v jednej transakcii.
