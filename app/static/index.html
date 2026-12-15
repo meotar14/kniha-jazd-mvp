@@ -370,6 +370,23 @@
       .sub-section { display: none; }
       .sub-section.active { display: block; }
 
+      /* hidden for every role but admin (the server refuses anyway); the stylesheet does it because author rules of buttons and rows beat the hidden attribute */
+      .is-hidden { display: none !important; }
+      body:not([data-role="admin"]) .admin-only,
+      body:not([data-role="admin"]) .card-wide:has(#backup_sections_export),
+      body:not([data-role="admin"]) #sel_count_vehicles,
+      body:not([data-role="admin"]) #sel_count_drivers,
+      body:not([data-role="admin"]) #vehicles_table .actions-col,
+      body:not([data-role="admin"]) #drivers_table .actions-col,
+      body:not([data-role="admin"]) #holidays_table .actions-col,
+      body:not([data-role="admin"]) #vehicles_table:has(td > input[data-entity]) tr > :first-child,
+      body:not([data-role="admin"]) #drivers_table:has(td > input[data-entity]) tr > :first-child { display: none !important; }
+      .users-actions { flex-wrap: wrap; min-width: 250px; }
+      .users-actions .btn-small { min-height: 34px; padding: 4px 10px; }
+      .user-pw { display: block; margin: 8px 0 12px; padding: 14px 16px; border: 1px dashed var(--ink); border-radius: 12px; background: var(--panel); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
+      .confirm-card { width: min(440px, 100%); }
+      .confirm-card h2 { margin: 0 0 8px; }
+
       /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
       .user-menu summary { min-height: 46px; padding: 4px 12px 4px 6px; gap: 10px; max-width: 260px; }
       .chip-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
@@ -660,7 +677,7 @@
           <button data-evid="zakaznici" onclick="openEvidence('zakaznici')">Zákazníci</button>
         </div>
         <div id="evid-auta" class="sub-section active"><div class="grid">
-          <div class="card">
+          <div class="card admin-only">
             <h2>Nové auto</h2>
             <label>ŠPZ</label><input id="v_plate" />
             <label>Model</label><input id="v_model" />
@@ -673,7 +690,7 @@
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
             <button onclick="loadVehicles()">Obnoviť</button>
-            <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
+            <button class="admin-only" onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="vehicles_table"></table></div>
           </div>
           <div class="card" style="grid-column:1 / -1;">
@@ -683,7 +700,7 @@
           </div>
         </div></div>
         <div id="evid-vodici" class="sub-section"><div class="grid">
-          <div class="card">
+          <div class="card admin-only">
             <h2>Nový vodič</h2>
             <label>Meno</label><input id="d_name" />
             <label>Číslo vodičského preukazu</label><input id="d_lic" />
@@ -692,7 +709,7 @@
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
             <button onclick="loadDrivers()">Obnoviť</button>
-            <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
+            <button class="admin-only" onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="drivers_table"></table></div>
           </div>
         </div></div>
@@ -738,6 +755,7 @@
           <div class="card">
             <h2>Firemné nastavenia</h2>
             <p id="settings_release_info" class="muted">Informácie o verzii sa načítavajú.</p>
+            <div class="admin-only" id="settings_controls">
             <label>Názov spoločnosti</label><input id="s_company_name" />
             <label>IČO</label><input id="s_company_ico" />
             <label>Adresa sídla / základne</label><input id="s_company_base" />
@@ -749,6 +767,7 @@
               <span class="file-name" id="s_logo_file_name">Nevybraný súbor</span>
             </div>
             <button onclick="uploadLogo()">Nahrať logo zo súboru</button>
+            </div>
           </div>
           <div class="card">
             <h2>Import zákazníkov</h2>
@@ -774,12 +793,40 @@
               <input id="holiday_year" type="number" placeholder="Rok" />
               <button onclick="loadHolidays()">Načítať sviatky</button>
             </div>
-            <div class="row">
+            <div class="row admin-only">
               <div><label>Dátum</label><input id="holiday_date" type="date" /></div>
               <div><label>Názov</label><input id="holiday_name" /></div>
             </div>
-            <button onclick="createHoliday()">Pridať deň voľna</button>
+            <button class="admin-only" onclick="createHoliday()">Pridať deň voľna</button>
             <div class="table-wrap"><table id="holidays_table"></table></div>
+          </div>
+          <div class="card" id="account_card">
+            <h2 id="account_title" tabindex="-1">Môj účet</h2>
+            <p class="muted" id="account_info"></p>
+            <p class="muted is-hidden" id="account_emergency_note">Núdzový účet sa mení v nastaveniach servera (Portainer), nie tu. Zostáva ako záložný kľúč.</p>
+            <form id="account_form" novalidate onsubmit="submitAccountPassword(event)">
+              <label for="account_name">Meno</label>
+              <input id="account_name" name="username" type="text" autocomplete="username" readonly />
+              <label for="account_current">Súčasné heslo</label>
+              <input id="account_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" />
+              <label for="account_new">Nové heslo (aspoň 15 znakov)</label>
+              <input id="account_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+              <label for="account_repeat">Nové heslo znova</label>
+              <input id="account_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+              <p class="login-error" id="account_error" role="alert"></p>
+              <button id="account_submit" type="submit" class="btn-primary">Zmeniť heslo</button>
+            </form>
+          </div>
+          <div class="card card-wide admin-only" id="users_card">
+            <div class="list-head">
+              <h2>Používatelia</h2>
+              <div class="list-actions">
+                <button type="button" onclick="loadUsers().catch(showError)">Obnoviť</button>
+                <button type="button" id="users_add" class="btn-primary" onclick="openUserDialog('create')">Pridať používateľa</button>
+              </div>
+            </div>
+            <p class="muted">Správca môže všetko, používateľ vedie knihu jázd (jazdy, plány, tankovania, zákazníci). Účty sa spravujú tu; núdzový účet z nastavení servera zostáva ako záložný kľúč.</p>
+            <div class="table-wrap"><table id="users_table"></table></div>
           </div>
           <div class="card card-wide">
             <h2>Záloha a obnova</h2>
@@ -819,6 +866,51 @@
         </div>
       </section>
 
+      <div class="modal" id="modal_user" role="dialog" aria-modal="true" aria-labelledby="modal_user_title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="modal_user_title">Pridať používateľa</h2>
+            <button type="button" class="btn-small" onclick="closeUserDialog()">Zavrieť</button>
+          </div>
+          <p class="modal-msg" id="modal_user_msg" role="status"></p>
+          <form id="user_form" novalidate onsubmit="submitUserDialog(event)">
+            <div id="user_fields_new">
+              <label for="u_name">Prihlasovacie meno (3 až 32 znakov bez diakritiky)</label>
+              <input id="u_name" name="new-user-name" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" />
+              <label for="u_display">Zobrazované meno (nepovinné)</label>
+              <input id="u_display" name="new-user-display" type="text" autocomplete="off" maxlength="80" />
+              <label for="u_role">Rola</label>
+              <select id="u_role"><option value="user">Používateľ</option><option value="admin">Správca</option></select>
+            </div>
+            <p class="muted is-hidden" id="user_for">Nové heslo pre: <strong id="user_for_name"></strong></p>
+            <label for="u_password">Heslo (aspoň 15 znakov)</label>
+            <input id="u_password" name="new-user-password" type="text" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
+            <button type="button" class="btn-small" id="u_generate" onclick="fillGeneratedPassword()">Vygenerovať nové heslo</button>
+            <p class="muted" id="u_note">Heslo uvidíš len teraz, potom ho už nikde nenájdeš. Odovzdaj ho používateľovi; pri prvom prihlásení si ho zmení.</p>
+            <div class="modal-actions">
+              <button type="button" onclick="closeUserDialog()">Zrušiť</button>
+              <button type="submit" id="u_submit" class="btn-primary">Vytvoriť</button>
+            </div>
+          </form>
+          <div class="is-hidden" id="user_result">
+            <p>Účet <strong id="user_result_name"></strong> je pripravený. Heslo sa zobrazí len teraz:</p>
+            <output class="user-pw" id="user_result_pw"></output>
+            <p class="muted">Zapíš si ho alebo ho odovzdaj hneď. Po zatvorení okna sa už nedá zobraziť; pri prvom prihlásení si ho používateľ zmení.</p>
+            <div class="modal-actions"><button type="button" class="btn-primary" onclick="closeUserDialog()">Hotovo</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal" id="modal_confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm_title" aria-describedby="confirm_text">
+        <div class="modal-card confirm-card">
+          <h2 id="confirm_title"></h2>
+          <p id="confirm_text"></p>
+          <p class="modal-msg" id="modal_confirm_msg" role="status"></p>
+          <div class="modal-actions">
+            <button type="button" id="confirm_cancel" onclick="answerConfirm(false)">Zrušiť</button>
+            <button type="button" id="confirm_ok" class="btn-danger" onclick="answerConfirm(true)">Zmazať</button>
+          </div>
+        </div>
+      </div>
       <div class="modal" id="modal_trip" role="dialog" aria-modal="true" aria-labelledby="modal_trip_title">
         <div class="modal-card">
           <div class="modal-head">
@@ -3715,11 +3807,13 @@
         auth.session = session;
         applySession(session);
         if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
+        renderAccount(session);
         hideLoginCard();
         auth.appShown = true;
         if (!auth.booted) {
           auth.booted = true;
           await bootstrap();
+          if (session.role === "admin") await loadUsers().catch(showError);
         }
       }
 
@@ -3787,6 +3881,191 @@
         change_submit.textContent = "Zmeniť heslo";
         if (problem) { change_error.textContent = problem; change_current.focus(); return; }
         await enterApp({ ...auth.session, must_change_password: false });
+      }
+
+      // ===== Users and the own account (0.8.0) =====
+      const USER_PW = { alphabet: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", length: 16 };   // no look-alikes (zero, capital O, one, small L, capital I): readable when read aloud
+      let usersCache = [];
+      const userDialog = { mode: "create", id: null, busy: false, name: "" };
+      let confirmResolve = null;
+
+      function randomBytes(count) {
+        const bytes = new Uint8Array(count);
+        crypto.getRandomValues(bytes);
+        return bytes;
+      }
+
+      // A password from the browser's secure random source. Bytes above the last full run of the alphabet are skipped, so no letter is likelier than another.
+      function generatePassword(length = USER_PW.length, rng = randomBytes) {
+        const size = USER_PW.alphabet.length;
+        const limit = Math.floor(256 / size) * size;
+        let result = "";
+        while (result.length < length) {
+          for (const byte of rng(length * 2)) {
+            if (byte < limit && result.length < length) result += USER_PW.alphabet[byte % size];
+          }
+        }
+        return result;
+      }
+
+      function formatLoginTime(value) {
+        if (!value) return "nikdy";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+      }
+
+      // The buttons of one row. Own row: no switching off, deleting or demoting yourself (the server refuses too).
+      function userRowActions(user, own) {
+        const id = Number(user.id);
+        const guard = own ? " disabled title='Sám seba nemôžeš vypnúť, zmazať ani zmeniť na bežného používateľa.'" : "";
+        return [
+          `<button class='btn-small' onclick='userAction("reset", ${id})'>Nové heslo</button>`,
+          Number(user.locked_for_seconds) > 0 ? `<button class='btn-small' onclick='userAction("unlock", ${id})'>Odomknúť</button>` : "",
+          `<button class='btn-small'${guard} onclick='userAction("toggle", ${id})'>${user.is_active ? "Vypnúť" : "Zapnúť"}</button>`,
+          `<button class='btn-small'${user.role === "admin" ? guard : ""} onclick='userAction("role", ${id})'>${user.role === "admin" ? "Urobiť používateľom" : "Urobiť správcom"}</button>`,
+          `<button class='btn-small btn-danger'${guard} onclick='userAction("delete", ${id})'>Zmazať</button>`,
+        ].join("");
+      }
+
+      function usersTableHtml(data, session) {
+        const head = "<thead><tr><th>Meno</th><th>Rola</th><th>Stav</th><th>Posledné prihlásenie</th><th class='actions-col'>Akcie</th></tr></thead>";
+        const emergency = data.emergency && data.emergency.name
+          ? `<tr><td>${esc(data.emergency.name)}<br><small class='muted'>núdzový účet</small></td><td>správca</td><td>Núdzový účet</td><td>–</td><td class='actions-col'><span class='muted' style='margin:0;white-space:normal;'>Spravuje sa v nastaveniach servera (Portainer). Zostáva ako záložný kľúč.</span></td></tr>`
+          : "";
+        const rows = (data.users || []).map(user => {
+          const own = Boolean(session && !session.emergency && session.name === user.name);
+          const state = [user.is_active ? "Aktívny" : "Vypnutý"];
+          if (Number(user.locked_for_seconds) > 0) state.push(`dočasne zamknutý (${Number(user.locked_for_seconds)} s)`);
+          if (user.must_change_password) state.push("musí zmeniť heslo");
+          const shown = user.display_name ? `<br><small class='muted'>${esc(user.display_name)}</small>` : "";
+          return `<tr><td>${esc(user.name)}${shown}</td><td>${esc(roleLabel({ role: user.role }))}</td><td>${esc(state.join(", "))}</td><td>${esc(formatLoginTime(user.last_login_at))}</td><td class='actions-col'><div class='actions users-actions'>${userRowActions(user, own)}</div></td></tr>`;
+        }).join("");
+        return `${head}<tbody>${emergency}${rows}</tbody>`;
+      }
+
+      async function loadUsers() {
+        const data = await callApi("/users");
+        usersCache = data.users || [];
+        render("users_table", usersTableHtml(data, auth.session));
+      }
+
+      async function userAction(kind, id) {
+        const user = usersCache.find(u => u.id === id);
+        if (!user) { announce("Používateľ sa už nenašiel, načítaj zoznam znova.", true); return; }
+        try {
+          if (kind === "reset") { openUserDialog("reset", user); return; }
+          if (kind === "delete") {
+            if (!(await askConfirm(`Zmazať používateľa ${user.name}?`, "Nebude sa môcť prihlásiť a zmazanie sa nedá vrátiť.", "Zmazať"))) return;
+            await callApi(`/users/${id}`, "DELETE");
+            announce(`Používateľ ${user.name} bol zmazaný.`);
+          } else if (kind === "toggle") {
+            await callApi(`/users/${id}`, "PUT", { is_active: !user.is_active });
+            announce(user.is_active ? `Používateľ ${user.name} je vypnutý.` : `Používateľ ${user.name} je zapnutý.`);
+          } else if (kind === "role") {
+            await callApi(`/users/${id}`, "PUT", { role: user.role === "admin" ? "user" : "admin" });
+            announce(`Rola používateľa ${user.name} je zmenená.`);
+          } else if (kind === "unlock") {
+            await callApi(`/users/${id}/unlock`, "POST");
+            announce(`Zámok používateľa ${user.name} je zrušený.`);
+          }
+          await loadUsers();
+        } catch (e) { showError(e); }
+      }
+
+      function fillGeneratedPassword() { u_password.value = generatePassword(); }
+
+      function openUserDialog(mode, user) {
+        userDialog.mode = mode;
+        userDialog.id = user ? user.id : null;
+        userDialog.name = user ? user.name : "";
+        userDialog.busy = false;
+        const reset = mode === "reset";
+        modal_user_title.textContent = reset ? "Nové heslo" : "Pridať používateľa";
+        u_submit.textContent = reset ? "Nastaviť heslo" : "Vytvoriť";
+        user_fields_new.classList.toggle("is-hidden", reset);
+        user_for.classList.toggle("is-hidden", !reset);
+        user_for_name.textContent = userDialog.name;
+        user_form.classList.remove("is-hidden");
+        user_result.classList.add("is-hidden");
+        u_name.value = ""; u_display.value = ""; u_role.value = "user";
+        fillGeneratedPassword();
+        openModalById("modal_user", reset ? "u_password" : "u_name");
+      }
+
+      function closeUserDialog() {
+        u_password.value = "";
+        user_result_pw.textContent = "";
+        user_result.classList.add("is-hidden");
+        closeModalById("modal_user");
+      }
+
+      function showUserResult(name, password) {
+        user_result_name.textContent = name;
+        user_result_pw.textContent = password;
+        user_form.classList.add("is-hidden");
+        user_result.classList.remove("is-hidden");
+      }
+
+      async function submitUserDialog(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (userDialog.busy) return;
+        const reset = userDialog.mode === "reset";
+        const name = u_name.value.trim();
+        const password = u_password.value;
+        if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno: 3 až 32 znakov, písmená bez diakritiky, číslice, bodka, podčiarkovník alebo pomlčka.", true); u_name.focus(); return; }
+        if (password.length < 15) { announce("Heslo musí mať aspoň 15 znakov.", true); u_password.focus(); return; }
+        userDialog.busy = true;
+        try {
+          if (reset) await callApi(`/users/${userDialog.id}/password`, "PUT", { password });
+          else await callApi("/users", "POST", { name, display_name: u_display.value.trim() || null, role: u_role.value, password });
+          showUserResult(reset ? userDialog.name : name, password);
+          await loadUsers();
+        } catch (e) { showError(e); }
+        userDialog.busy = false;
+      }
+
+      // Escape closes the user dialog through closeUserDialog (so the password never stays in the page) and the question dialog with "no".
+      document.getElementById("modal_user").addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); closeUserDialog(); } });
+      document.getElementById("modal_confirm").addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); answerConfirm(false); } });
+
+      // The page's own question dialog (no browser box); the focus starts on the safe button.
+      function askConfirm(title, text, okLabel) {
+        return new Promise(resolve => {
+          confirm_title.textContent = title;
+          confirm_text.textContent = text;
+          confirm_ok.textContent = okLabel;
+          confirmResolve = resolve;
+          openModalById("modal_confirm", "confirm_cancel");
+        });
+      }
+
+      function answerConfirm(yes) {
+        const resolve = confirmResolve;
+        confirmResolve = null;
+        if (!resolve) return;
+        closeModalById("modal_confirm");
+        resolve(Boolean(yes));
+      }
+
+      function renderAccount(session) {
+        const emergency = Boolean(session.emergency);
+        account_info.textContent = `Prihlásený ako ${session.display_name || session.name} (${roleLabel(session)}).`;
+        account_name.value = session.name;
+        account_form.classList.toggle("is-hidden", emergency);
+        account_emergency_note.classList.toggle("is-hidden", !emergency);
+      }
+
+      async function submitAccountPassword(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy) return;
+        auth.busy = true;
+        account_error.textContent = "";
+        const problem = await changeOwnPassword(account_current.value, account_new.value, account_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
+        auth.busy = false;
+        if (problem) { account_error.textContent = problem; account_current.focus(); return; }
+        account_current.value = ""; account_new.value = ""; account_repeat.value = "";
+        announce("Heslo bolo zmenené. Ostatné prihlásenia sa ukončili.");
       }
 
       startPage();

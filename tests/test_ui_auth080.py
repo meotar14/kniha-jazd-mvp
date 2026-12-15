@@ -368,3 +368,208 @@ def test_chip_markup_reuses_the_menu_pattern_and_logout_is_red():
     assert re.search(r'<summary id="user_chip"', chip) and "Môj účet</button>" in chip and re.search(r'class="menu-logout"[^>]*onclick="signOut\(\)"[^>]*>Odhlásiť</button>', chip)
     assert HTML.index('id="theme_toggle"') < HTML.index('id="user_menu"') < HTML.index("</header>")
     assert re.search(r"\.menu-items button\.menu-logout\s*\{[^}]*color: var\(--danger\)", HTML)
+
+
+# ---------------------------------------------------------------- P5: Môj účet, Používatelia, admin-only controls
+
+@needs_node
+def test_generated_password_is_16_characters_from_a_readable_alphabet_without_modulo_bias():
+    out = run_node("", ["USER_PW", "randomBytes", "generatePassword"], """
+      const a = generatePassword(), b = generatePassword();
+      const len = USER_PW.alphabet.length;
+      // a source that returns only bytes above the last full run of the alphabet would loop forever with a naive modulo: those bytes must be skipped
+      const feed = [255, 254, 250, 0, 1, 2];                        // 255, 254, 250 are >= 228 for 57 letters (rejected), the rest are used
+      const fixed = generatePassword(3, n => Uint8Array.from(feed.concat(feed, feed, feed)));
+      console.log(JSON.stringify({ a, b, len, fixed, alphabet: USER_PW.alphabet }));
+    """)
+    assert len(out["a"]) == 16 and out["a"] != out["b"] and set(out["a"]) <= set(out["alphabet"])
+    assert not set("0O1lI") & set(out["alphabet"]) and out["len"] == 57
+    assert out["fixed"] == out["alphabet"][0] + out["alphabet"][1] + out["alphabet"][2]
+    assert "crypto.getRandomValues" in extract_function(SCRIPT, "randomBytes") and "Math.random" not in SCRIPT[SCRIPT.index("const USER_PW"):SCRIPT.index("function usersTableHtml")]
+
+
+USERS = {"emergency": {"name": "root"}, "users": [
+    {"id": 1, "name": "anna", "display_name": "<img src=x onerror=alert(1)>", "role": "user", "is_active": True, "must_change_password": True, "last_login_at": None, "created_at": "2026-12-01T10:00:00", "locked_for_seconds": 0},
+    {"id": 2, "name": "boss", "display_name": "Šéf", "role": "admin", "is_active": True, "must_change_password": False, "last_login_at": "2026-12-14T08:30:00", "created_at": "2026-12-01T10:00:00", "locked_for_seconds": 0},
+    {"id": 3, "name": "off", "display_name": "", "role": "user", "is_active": False, "must_change_password": False, "last_login_at": None, "created_at": "2026-12-01T10:00:00", "locked_for_seconds": 42}]}
+TABLE_FUNCS = ["esc", "escapeAttr", "roleLabel", "formatLoginTime", "userRowActions", "usersTableHtml"]
+
+
+@needs_node
+def test_users_table_escapes_values_marks_the_emergency_row_read_only_and_guards_the_own_row():
+    out = run_node("", TABLE_FUNCS, f"""
+      const html = usersTableHtml({json.dumps(USERS)}, {{ name: "boss", role: "admin", emergency: false }});
+      console.log(JSON.stringify({{ html }}));
+    """)
+    html = out["html"]
+    assert "<img" not in html and "&lt;img src=x onerror=alert(1)&gt;" in html            # free text of a name never becomes markup
+    assert html.count("núdzový účet") >= 1 and "Portainer" in html and "záložný kľúč" in html
+    emergency_row = html[html.index("root"):html.index("anna")]
+    assert "<button" not in emergency_row                                                  # read-only
+    own_row = re.search(r"<tr>(?:(?!</tr>).)*>boss<(?:(?!</tr>).)*</tr>", html, re.S).group(0)
+    assert own_row.count("disabled") == 3                                                 # not off, not demote, not delete
+    assert "Odomknúť" in html[html.index("off"):] and "Zapnúť" in html[html.index("off"):] and "Odomknúť" not in html[:html.index("off")]
+    assert "musí zmeniť heslo" in html and 'userAction("reset", 1)' in html
+
+
+@needs_node
+def test_user_actions_call_the_documented_routes_and_delete_asks_first():
+    stubs = """
+const calls = []; let answer = false, announced = [], loaded = 0, dialogs = [];
+let usersCache = [{ id: 7, name: "anna", role: "user", is_active: true }, { id: 8, name: "boss", role: "admin", is_active: false }];
+async function callApi(path, method, body) { calls.push([method || "GET", path, body || null]); return ""; }
+async function askConfirm(title, text, ok) { calls.push(["ask", title, ok]); return answer; }
+async function loadUsers() { loaded += 1; }
+function announce(t, e) { announced.push([t, Boolean(e)]); }
+function openUserDialog(mode, user) { dialogs.push([mode, user.id]); }
+function showError(e) { announced.push([String(e), true]); }
+"""
+    out = run_node(stubs, ["userAction"], """
+      await userAction("delete", 7);                     // refused: nothing is sent
+      const afterNo = calls.slice();
+      answer = true;
+      await userAction("delete", 7); await userAction("toggle", 7); await userAction("toggle", 8); await userAction("role", 7); await userAction("role", 8);
+      await userAction("unlock", 7); await userAction("reset", 7); await userAction("toggle", 99);
+      console.log(JSON.stringify({ afterNo, calls, dialogs, loaded, announced }));
+    """)
+    assert out["afterNo"] == [["ask", "Zmazať používateľa anna?", "Zmazať"]]
+    assert out["calls"][2:] == [["DELETE", "/users/7", None], ["PUT", "/users/7", {"is_active": False}], ["PUT", "/users/8", {"is_active": True}],
+                                ["PUT", "/users/7", {"role": "admin"}], ["PUT", "/users/8", {"role": "user"}], ["POST", "/users/7/unlock", None]]
+    assert out["dialogs"] == [["reset", 7]] and out["loaded"] == 6
+    assert out["announced"][-1] == ["Používateľ sa už nenašiel, načítaj zoznam znova.", True]
+
+
+DIALOG_STUBS = DOM + """
+for (const id of ["u_name", "u_display", "u_role", "u_password", "u_submit", "user_result", "user_result_name", "user_result_pw", "user_form", "user_fields_new", "user_for", "user_for_name", "modal_user_title", "u_note"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+const calls = []; let usersLoaded = 0, reply = {}; let activeModalId = "modal_user";
+async function callApi(path, method, body) { calls.push([method, path, body]); if (reply.fail) throw new Error("Chyba 409: Meno už existuje."); return {}; }
+async function loadUsers() { usersLoaded += 1; }
+function announce(t, e) { dom.shown = [t, e]; } function showError(e) { dom.shown = [String(e.message || e), true]; }
+const userDialog = { mode: "create", id: null, busy: false, name: "" };
+"""
+
+
+@needs_node
+def test_add_user_dialog_checks_the_input_then_creates_and_shows_the_password_once():
+    out = run_node(DIALOG_STUBS, ["esc", "escapeAttr", "submitUserDialog", "showUserResult"], """
+      const msgs = [];
+      u_name.value = "ab"; u_display.value = ""; u_role.value = "user"; u_password.value = "x".repeat(16);
+      await submitUserDialog({ preventDefault() {} }); msgs.push(dom.shown[0]);
+      u_name.value = "anna.n"; u_password.value = "short";
+      await submitUserDialog({ preventDefault() {} }); msgs.push(dom.shown[0]);
+      const none = calls.length;
+      u_password.value = "Abcdefghjkmnpqrs";
+      await submitUserDialog({ preventDefault() {} });
+      console.log(JSON.stringify({ msgs, none, calls, loaded: usersLoaded, result: user_result.cls.has("is-hidden"), pw: user_result_pw.textContent, form: user_form.cls.has("is-hidden") }));
+    """)
+    assert out["msgs"][0].startswith("Meno: 3 až 32 znakov") and out["msgs"][1] == "Heslo musí mať aspoň 15 znakov." and out["none"] == 0
+    assert out["calls"] == [["POST", "/users", {"name": "anna.n", "display_name": None, "role": "user", "password": "Abcdefghjkmnpqrs"}]]
+    assert out["loaded"] == 1 and out["result"] is False and out["pw"] == "Abcdefghjkmnpqrs" and out["form"] is True
+
+
+@needs_node
+def test_reset_password_dialog_puts_the_new_password_and_a_failure_keeps_the_form():
+    out = run_node(DIALOG_STUBS, ["esc", "escapeAttr", "submitUserDialog", "showUserResult"], """
+      userDialog.mode = "reset"; userDialog.id = 9; userDialog.name = "anna";
+      u_password.value = "Abcdefghjkmnpqrs";
+      await submitUserDialog({ preventDefault() {} });
+      const ok = { calls: calls.slice(), result: user_result.cls.has("is-hidden") };
+      calls.length = 0; user_result.classList.add("is-hidden"); reply.fail = true;
+      userDialog.mode = "create"; u_name.value = "anna"; u_password.value = "Abcdefghjkmnpqrs";
+      await submitUserDialog({ preventDefault() {} });
+      console.log(JSON.stringify({ ok, failShown: dom.shown, resultHidden: user_result.cls.has("is-hidden"), busy: userDialog.busy }));
+    """)
+    assert out["ok"] == {"calls": [["PUT", "/users/9/password", {"password": "Abcdefghjkmnpqrs"}]], "result": False}
+    assert out["failShown"] == ["Chyba 409: Meno už existuje.", True] and out["resultHidden"] is True and out["busy"] is False
+
+
+@needs_node
+def test_own_account_form_changes_the_password_and_the_emergency_account_has_no_form():
+    stubs = DOM + """
+for (const id of ["account_info", "account_name", "account_form", "account_emergency_note", "account_current", "account_new", "account_repeat", "account_error", "account_submit"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+let problem = null; const said = [];
+async function changeOwnPassword() { return problem; }
+function announce(t) { said.push(t); }
+function roleLabel(s) { return s.emergency ? "núdzový účet" : "správca"; }
+"""
+    out = run_node(stubs, ["auth", "renderAccount", "submitAccountPassword"], """
+      renderAccount({ name: "root", display_name: "root", role: "admin", emergency: true });
+      const emergency = { form: account_form.cls.has("is-hidden"), note: account_emergency_note.cls.has("is-hidden") };
+      renderAccount({ name: "anna", display_name: "Anna", role: "admin", emergency: false });
+      const normal = { form: account_form.cls.has("is-hidden"), note: account_emergency_note.cls.has("is-hidden"), info: account_info.textContent, name: account_name.value };
+      account_current.value = "a"; account_new.value = "b"; account_repeat.value = "b";
+      problem = "Súčasné heslo nie je správne.";
+      await submitAccountPassword({ preventDefault() {} });
+      const bad = { err: account_error.textContent, kept: account_new.value };
+      problem = null;
+      await submitAccountPassword({ preventDefault() {} });
+      console.log(JSON.stringify({ emergency, normal, bad, done: { err: account_error.textContent, fields: [account_current.value, account_new.value, account_repeat.value], said } }));
+    """)
+    assert out["emergency"] == {"form": True, "note": False}
+    assert out["normal"] == {"form": False, "note": True, "info": "Prihlásený ako Anna (správca).", "name": "anna"}
+    assert out["bad"] == {"err": "Súčasné heslo nie je správne.", "kept": "b"}
+    assert out["done"] == {"err": "", "fields": ["", "", ""], "said": ["Heslo bolo zmenené. Ostatné prihlásenia sa ukončili."]}
+
+
+@needs_node
+def test_confirm_dialog_resolves_with_the_answer_and_escape_means_no():
+    stubs = DOM + """
+for (const id of ["modal_confirm", "confirm_title", "confirm_text", "confirm_ok", "confirm_cancel"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+const opened = [], closed = []; let confirmResolve = null;
+function openModalById(id, focus) { opened.push([id, focus]); } function closeModalById(id) { closed.push(id); }
+"""
+    out = run_node(stubs, ["askConfirm", "answerConfirm"], """
+      const p1 = askConfirm("Zmazať?", "Text.", "Zmazať");
+      const shown = [confirm_title.textContent, confirm_text.textContent, confirm_ok.textContent, opened.slice()];
+      answerConfirm(false); const no = await p1;
+      const p2 = askConfirm("Zmazať?", "Text.", "Zmazať"); answerConfirm(true); const yes = await p2;
+      answerConfirm(true);                                // a stray second answer does nothing
+      console.log(JSON.stringify({ shown, no, yes, closed }));
+    """)
+    assert out["shown"] == ["Zmazať?", "Text.", "Zmazať", [["modal_confirm", "confirm_cancel"]]]   # the focus starts on the safe button
+    assert out["no"] is False and out["yes"] is True and out["closed"] == ["modal_confirm"] * 2
+
+
+def test_account_and_users_cards_live_in_the_one_settings_grid_with_unique_ids_and_password_manager_attributes():
+    nastavenia = HTML[HTML.index('<section id="tab-nastavenia"'):HTML.index('<div class="modal" id="modal_trip"')]
+    assert nastavenia.count('<div class="grid">') == 1
+    account = re.search(r'<div class="card" id="account_card">.*?</form>', nastavenia, re.S).group(0)
+    assert 'id="account_title" tabindex="-1">Môj účet</h2>' in account and 'autocomplete="current-password"' in account and account.count('autocomplete="new-password"') == 2
+    assert re.search(r'<input[^>]*id="account_name"[^>]*autocomplete="username"', account)
+    users = re.search(r'<div class="card card-wide admin-only" id="users_card">.*?</table>', nastavenia, re.S).group(0)
+    assert "Používatelia" in users and 'id="users_table"' in users and "openUserDialog('create')" in users
+    ids = re.findall(r'\bid="([^"]+)"', HTML.split("<script>")[0])
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
+    dialog = re.search(r'<div class="modal" id="modal_user" role="dialog" aria-modal="true".*?</form>', HTML, re.S).group(0)
+    assert re.search(r'<input[^>]*id="u_password"[^>]*autocomplete="new-password"', dialog) and "len teraz" in dialog
+    assert re.search(r'<input[^>]*id="u_name"[^>]*autocomplete="off"', dialog)
+    assert 'id="modal_confirm" role="alertdialog" aria-modal="true"' in HTML   # a destructive question is an alertdialog; the native confirm() count of test_ui_guards stays 14
+
+
+ADMIN_ONLY_ELEMENTS = [
+    r'<div class="card admin-only">\s*<h2>Nové auto</h2>', r'<div class="card admin-only">\s*<h2>Nový vodič</h2>',
+    r'<button class="admin-only" onclick="bulkDeleteVehicles\(\)">', r'<button class="admin-only" onclick="bulkDeleteDrivers\(\)">',
+    r'<div class="row admin-only">\s*<div><label>Dátum</label><input id="holiday_date"', r'<button class="admin-only" onclick="createHoliday\(\)">',
+    r'<div class="admin-only" id="settings_controls">',
+]
+
+
+def test_admin_only_controls_carry_the_class_and_the_stylesheet_hides_them_unless_the_role_is_admin():
+    for pattern in ADMIN_ONLY_ELEMENTS:
+        assert re.search(pattern, HTML), pattern
+    style = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r'body:not\(\[data-role="admin"\]\) \.admin-only[^{]*\{\s*display: none !important;', style)
+    # elements written by the table builders and the backup card (their markup is pinned by older tests) are hidden by selector
+    for selector in ('.card-wide:has(#backup_sections_export)', '#sel_count_vehicles', '#sel_count_drivers', '#vehicles_table .actions-col', '#drivers_table .actions-col', '#holidays_table .actions-col',
+                     '#vehicles_table:has(td > input[data-entity]) tr > :first-child', '#drivers_table:has(td > input[data-entity]) tr > :first-child'):
+        assert selector in style, selector
+    hide_rule = re.search(r'body:not\(\[data-role="admin"\]\) \.admin-only,(.*?)\{\s*display: none !important;', style, re.S).group(1)
+    for selector in ('.card-wide:has(#backup_sections_export)', '#vehicles_table .actions-col', '#holidays_table .actions-col'):
+        assert selector in hide_rule
+    # the settings write controls (save, logo upload) sit inside the wrapper that is hidden
+    wrapper = re.search(r'<div class="admin-only" id="settings_controls">(.*?)</div>\s*</div>\s*<div class="card">\s*<h2>Import zákazníkov', HTML, re.S).group(1)
+    for needed in ('onclick="saveSettings()"', 'onclick="uploadLogo()"', 'id="s_logo_file"', 'id="s_company_name"'):
+        assert needed in wrapper, needed
+    # customers, plans and trips stay available to every role: nothing there is admin-only
+    for name in ("openAddTrip", "createCustomer", "importCustomersCsv", "createMonthPlan", "bulkDeleteCustomers"):
+        assert not re.search(rf'admin-only[^>]*{name}|{name}[^>]*admin-only', HTML), name
