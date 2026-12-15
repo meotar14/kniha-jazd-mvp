@@ -409,3 +409,63 @@ const mk = (shift) => ({ key: "Tab", shiftKey: shift, prevented: false, preventD
     """)
     assert out == {"forward": {"active": "first", "prevented": True}, "backward": {"active": "save", "prevented": True},
                    "inside": {"active": "other", "prevented": False}, "wrap": {"active": "first", "prevented": True}}, out
+
+
+# ---------------------------------------------------------------- Y7: "Nový plán" suggests the first free month
+
+def _free(plans, vehicle, year, month):
+    return run_node("", ["firstFreePlanMonth"], f"console.log(JSON.stringify(firstFreePlanMonth({json.dumps(plans)}, {vehicle}, {year}, {month})));")
+
+
+@needs_node
+def test_first_free_month_rules():
+    plans = [{"vehicle_id": 1, "year": 2026, "month": 11}, {"vehicle_id": 1, "year": 2026, "month": 12}, {"vehicle_id": 2, "year": 2027, "month": 3}]
+    assert _free(plans, 1, 2026, 12) == {"year": 2027, "month": 1}   # the context month is taken: the month after the latest plan (December rolls over)
+    assert _free(plans, 1, 2026, 11) == {"year": 2027, "month": 1}   # not the first gap before the latest plan: after it
+    assert _free(plans, 1, 2027, 2) == {"year": 2027, "month": 2}    # a free context month is kept ("Vytvoriť plán" for an empty month)
+    assert _free(plans, 3, 2026, 12) == {"year": 2026, "month": 12}  # a vehicle without plans: the context month
+    assert _free(plans, 2, 2027, 3) == {"year": 2027, "month": 4}    # plans of other vehicles do not count
+    assert _free([{"vehicle_id": 1, "year": 2100, "month": 12}], 1, 2100, 12) is None   # nothing free any more (the server allows 2020..2100)
+
+
+PLAN_STUBS = """
+let FAKE_MONTH = 6;
+const RealDate = Date;
+globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(2031, FAKE_MONTH - 1, 15); } };
+const holiday_year = { value: "" }, m_year = { value: "" };
+const guideCtx = { vehicleId: 1, year: 2026, month: 12, planId: 9 };
+let monthPlanStartTouched = true, monthPlanBaseTouched = true;
+const m_vid = { value: "" }, m_month = { value: "" }, m_start = { value: "" }, m_base = { value: "" }, m_end = { value: "" };
+let allPlansCache = [{ vehicle_id: 1, year: 2026, month: 11 }, { vehicle_id: 1, year: 2026, month: 12 }, { vehicle_id: 2, year: 2026, month: 5 }];
+const said = [];
+function announce(t, e) { said.push([t, Boolean(e)]); }
+function handleMonthPlanVehicleChange() { applyFreePlanMonth(); }
+function openModalById() {}
+"""
+PLAN_FUNCS = ["defaultYear", "defaultMonth", "firstFreePlanMonth", "applyFreePlanMonth", "startNewPlanFromContext"]
+
+
+@needs_node
+def test_new_plan_form_preselects_the_first_free_month_of_the_chosen_vehicle():
+    out = run_node(PLAN_STUBS, PLAN_FUNCS, """
+      startNewPlanFromContext();
+      const open = [m_vid.value, m_year.value, m_month.value];
+      m_vid.value = "2"; handleMonthPlanVehicleChange();                 // another vehicle in the form: its own free month (the context month is free for it)
+      const other = [m_year.value, m_month.value];
+      m_vid.value = "1"; handleMonthPlanVehicleChange();
+      const back = [m_year.value, m_month.value];
+      m_month.value = "8"; m_vid.value = "2"; handleMonthPlanVehicleChange();   // the user typed a month: it stays
+      const typed = [m_year.value, m_month.value];
+      console.log(JSON.stringify({ open, other, back, typed, said }));
+    """)
+    assert out == {"open": ["1", "2027", "1"], "other": ["2026", "12"], "back": ["2027", "1"], "typed": ["2027", "8"], "said": []}, out
+
+
+@needs_node
+def test_new_plan_form_says_so_when_no_month_is_free():
+    out = run_node(PLAN_STUBS, PLAN_FUNCS, """
+      allPlansCache = [{ vehicle_id: 1, year: 2100, month: 12 }]; guideCtx.year = 2100; guideCtx.month = 12;
+      startNewPlanFromContext();
+      console.log(JSON.stringify({ form: [m_year.value, m_month.value], said }));
+    """)
+    assert out["form"] == ["2100", "12"] and out["said"] == [["Pre toto auto už nie je voľný mesiac (plány sú možné do roku 2100).", True]], out

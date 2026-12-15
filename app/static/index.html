@@ -2002,12 +2002,40 @@
         if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
         m_year.value = String(guideCtx.year !== null ? guideCtx.year : defaultYear());
         m_month.value = String(guideCtx.month !== null ? guideCtx.month : defaultMonth());
+        // the month asked for is the context month; applyFreePlanMonth moves it to the first free one when that month has a plan already
+        if (typeof applyFreePlanMonth === "function") applyFreePlanMonth.state = { wanted: { year: Number(m_year.value), month: Number(m_month.value) }, suggested: { year: m_year.value, month: m_month.value } };
         monthPlanStartTouched = false;
         monthPlanBaseTouched = false;
         m_start.value = "";
         m_base.value = "";
         m_end.value = "";
         handleMonthPlanVehicleChange();
+      }
+
+      // The first month of a vehicle without a plan, counted from (year, month): that month when it is free, otherwise the month after the
+      // latest plan of the vehicle. null when nothing is free any more (the server accepts the years 2020 to 2100).
+      function firstFreePlanMonth(plans, vehicleId, year, month) {
+        const index = (y, m) => y * 12 + (m - 1);
+        const taken = (plans || []).filter(p => Number(p.vehicle_id) === Number(vehicleId)).map(p => index(Number(p.year), Number(p.month)));
+        if (!taken.includes(index(year, month))) return { year, month };
+        const next = Math.max(...taken) + 1;
+        const nextYear = Math.floor(next / 12);
+        return nextYear > 2100 ? null : { year: nextYear, month: (next % 12) + 1 };
+      }
+
+      // The "Nový plán" form suggests a month the chosen vehicle has no plan for (saving the context month again would end in a 409).
+      // It runs when the form opens and when the vehicle in it changes; a year or month the user typed is left alone.
+      function applyFreePlanMonth() {
+        const state = applyFreePlanMonth.state;
+        if (!state || !state.wanted || !state.suggested) return;
+        if (m_year.value !== state.suggested.year || m_month.value !== state.suggested.month) return;
+        const vehicleId = Number(m_vid.value);
+        if (!vehicleId || typeof allPlansCache === "undefined") return;
+        const free = firstFreePlanMonth(allPlansCache, vehicleId, state.wanted.year, state.wanted.month);
+        if (!free) { announce("Pre toto auto už nie je voľný mesiac (plány sú možné do roku 2100).", true); return; }
+        m_year.value = String(free.year);
+        m_month.value = String(free.month);
+        state.suggested = { year: m_year.value, month: m_month.value };
       }
 
       function applyTheme(theme) {
@@ -2544,6 +2572,7 @@
       }
 
       function handleMonthPlanVehicleChange() {
+        if (typeof applyFreePlanMonth === "function") applyFreePlanMonth();
         applyDefaultDriverForSelectedVehicle();
         applyPreviousMonthPlanStartOdometer();
         applyPreviousMonthPlanBaseAddress();
