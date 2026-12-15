@@ -574,11 +574,11 @@ def test_admin_only_controls_carry_the_class_and_the_stylesheet_hides_them_unles
     style = HTML[HTML.index("<style>"):HTML.index("</style>")]
     assert re.search(r'body:not\(\[data-role="admin"\]\) \.admin-only[^{]*\{\s*display: none !important;', style)
     # elements written by the table builders and the backup card (their markup is pinned by older tests) are hidden by selector
-    for selector in ('.card-wide:has(#backup_sections_export)', '#sel_count_vehicles', '#sel_count_drivers', '#vehicles_table .actions-col', '#drivers_table .actions-col', '#holidays_table .actions-col',
-                     '#vehicles_table:has(td > input[data-entity]) tr > :first-child', '#drivers_table:has(td > input[data-entity]) tr > :first-child'):
+    # round 1: the two :has() targets (backup card, selection columns) now carry the class admin-only themselves (tests/test_ui_round1_080.py)
+    for selector in ('#sel_count_vehicles', '#sel_count_drivers', '#vehicles_table .actions-col', '#drivers_table .actions-col', '#holidays_table .actions-col'):
         assert selector in style, selector
     hide_rule = re.search(r'body:not\(\[data-role="admin"\]\) \.admin-only,(.*?)\{\s*display: none !important;', style, re.S).group(1)
-    for selector in ('.card-wide:has(#backup_sections_export)', '#vehicles_table .actions-col', '#holidays_table .actions-col'):
+    for selector in ('#vehicles_table .actions-col', '#holidays_table .actions-col'):
         assert selector in hide_rule
     # the settings write controls (save, logo upload) sit inside the wrapper that is hidden
     wrapper = re.search(r'<div class="admin-only" id="settings_controls">(.*?)</div>\s*</div>\s*<div class="card">\s*<h2>Import zákazníkov', HTML, re.S).group(1)

@@ -388,14 +388,11 @@
       /* hidden for every role but admin (the server refuses anyway); the stylesheet does it because author rules of buttons and rows beat the hidden attribute */
       .is-hidden { display: none !important; }
       body:not([data-role="admin"]) .admin-only,
-      body:not([data-role="admin"]) .card-wide:has(#backup_sections_export),
       body:not([data-role="admin"]) #sel_count_vehicles,
       body:not([data-role="admin"]) #sel_count_drivers,
       body:not([data-role="admin"]) #vehicles_table .actions-col,
       body:not([data-role="admin"]) #drivers_table .actions-col,
-      body:not([data-role="admin"]) #holidays_table .actions-col,
-      body:not([data-role="admin"]) #vehicles_table:has(td > input[data-entity]) tr > :first-child,
-      body:not([data-role="admin"]) #drivers_table:has(td > input[data-entity]) tr > :first-child { display: none !important; }
+      body:not([data-role="admin"]) #holidays_table .actions-col { display: none !important; }   /* no :has() anywhere in these rules: a browser that cannot parse it would drop the whole rule and show the admin controls */
       #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
       .users-actions { flex-wrap: wrap; min-width: 250px; }
       /* on a phone every user is a small block (a wide table would hide the buttons behind a sideways scroll) */
@@ -862,7 +859,7 @@
             <p class="muted">Správca môže všetko, používateľ vedie knihu jázd (jazdy, plány, tankovania, zákazníci). Účty sa spravujú tu; núdzový účet z nastavení servera zostáva ako záložný kľúč.</p>
             <div class="table-wrap"><table id="users_table"></table></div>
           </div>
-          <div class="card card-wide">
+          <div class="card card-wide admin-only">
             <h2>Záloha a obnova</h2>
             <p class="muted">Vyber, ktoré sekcie chceš exportovať alebo obnoviť.</p>
             <h3 class="sub-h">Export</h3>
@@ -2363,8 +2360,9 @@
         }
         // the header box ticks every shown row of this list; it starts ticked when every shown row already is
         const allSelected = entityKey && rows.every(r => selectedIds[entityKey].has(r.id));
+        const adminSel = entityKey === "vehicles" || entityKey === "drivers" ? " admin-only" : "";   // only the admin deletes cars and drivers: the column carries the class (no :has() rule)
         const selectHead = entityKey
-          ? `<th class='sel-col'><label class='sel-all'><input type='checkbox' style='width:auto;' data-select-all='${entityKey}' aria-label='Vybrať všetky zobrazené riadky' ${allSelected ? "checked" : ""} onclick='toggleAllSelection(\"${entityKey}\", this.checked)' /> Výber</label></th>`
+          ? `<th class='sel-col${adminSel}'><label class='sel-all'><input type='checkbox' style='width:auto;' data-select-all='${entityKey}' aria-label='Vybrať všetky zobrazené riadky' ${allSelected ? "checked" : ""} onclick='toggleAllSelection(\"${entityKey}\", this.checked)' /> Výber</label></th>`
           : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
         const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
@@ -2372,7 +2370,7 @@
         const tbody = `<tbody>${rows.map((r, idx) => {
           const selected = entityKey && selectedIds[entityKey].has(r.id) ? "checked" : "";
           const selectCell = entityKey
-            ? `<td><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
+            ? `<td${adminSel ? " class='admin-only'" : ""}><input type='checkbox' style='width:auto;' ${selected} data-entity='${entityKey}' data-id='${Number(r.id)}' data-row-index='${idx}' onclick='toggleSelection(\"${entityKey}\", ${Number(r.id)}, this.checked, ${idx}, event)' /></td>`
             : "";
           const cells = columns.map(c => {
             if (txtCols.includes(c)) {

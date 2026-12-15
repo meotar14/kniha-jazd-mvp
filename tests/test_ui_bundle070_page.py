@@ -178,7 +178,7 @@ def test_g4_form_fields_keep_16px_so_ios_does_not_zoom_on_focus():
 # ---- G2: layout polish (CSS and markup only; controls, ids and handlers untouched) ----
 
 def test_g2_backup_card_is_full_width_with_headings_and_spaced_checklists():
-    assert '<div class="card card-wide">\n            <h2>Záloha a obnova</h2>' in HTML
+    assert '<div class="card card-wide admin-only">\n            <h2>Záloha a obnova</h2>' in HTML  # round 1: the card carries admin-only itself (no :has() rule)
     assert re.search(r"\.card-wide \{ grid-column: 1 / -1; \}", CSS)
     assert '<h3 class="sub-h">Export</h3>' in HTML and '<h3 class="sub-h">Import</h3>' in HTML
     checklist = re.search(r"\.checklist \{([^}]*)\}", CSS).group(1)

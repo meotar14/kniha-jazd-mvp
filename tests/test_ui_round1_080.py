@@ -141,3 +141,47 @@ def test_download_in_flight_guard_and_button_state():
 
 def test_no_window_open_and_no_session_precheck_remain():
     assert "window.open(" not in SCRIPT and "function sessionState" not in SCRIPT
+
+
+# ---------------------------------------------------------------- 4: the admin hiding must fail closed (no :has() in the rules that hide admin-only things)
+
+STYLE = HTML[HTML.index("<style>"):HTML.index("</style>")]
+
+
+def _rules(css):
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+
+
+def test_no_rule_that_hides_for_the_role_contains_has():
+    hiding = [(sel, body) for sel, body in _rules(STYLE) if 'data-role="admin"' in sel]
+    assert hiding, "no role rules found"
+    for sel, body in hiding:
+        assert ":has(" not in sel, sel
+    # the .admin-only selector stands in a rule with nothing else that a browser could fail to parse
+    admin_rule = next(sel for sel, body in hiding if ".admin-only" in sel)
+    assert ":has(" not in admin_rule
+
+
+def test_former_has_targets_are_hidden_through_a_class():
+    assert re.search(r'<div class="card card-wide admin-only">\s*<h2>Záloha a obnova</h2>', HTML)
+
+
+@needs_node
+def test_selection_columns_of_vehicles_and_drivers_carry_admin_only_other_lists_do_not():
+    stubs = """
+const selectedIds = { vehicles: new Set(), drivers: new Set(), trips: new Set() };
+const esc = s => String(s); const tripColumnLabel = c => c; const formatDateSk = d => d; const formatGeneratedPill = () => ""; const formatPrivatePill = () => ""; const formatFuelEstimate = () => "";
+const formatNumberSk = n => String(n);
+"""
+    out = run_node(stubs, ["tableHtml"], """
+      const res = {};
+      for (const key of ["vehicles", "drivers", "trips"]) {
+        const html = tableHtml(["id"], [{ id: 1 }], null, key);
+        res[key] = { th: /<th class='sel-col[^']*'/.exec(html)[0], td: /<td[^>]*><input type='checkbox'[^>]*data-entity/.exec(html)[0].startsWith("<td class='admin-only'") };
+      }
+      console.log(JSON.stringify(res));
+    """)
+    assert "admin-only" in out["vehicles"]["th"] and out["vehicles"]["td"]
+    assert "admin-only" in out["drivers"]["th"] and out["drivers"]["td"]
+    assert "admin-only" not in out["trips"]["th"] and not out["trips"]["td"]
