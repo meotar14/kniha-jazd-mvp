@@ -1659,7 +1659,10 @@
       // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
       function showError(problem, where) {
         if (problem && (problem.status === 401 || problem.mustChange)) return;   // the login card is the message (no "Chyba 401" line behind it)
-        const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        let text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
+        // the browsers' own English texts for a request that got no answer, and the default text of a server failure
+        if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed)$/i.test(text.trim())) text = "Spojenie so serverom zlyhalo.";
+        else if (/^Internal Server Error$/i.test(text.trim())) text = "Server vrátil chybu, skús to znova.";
         out.textContent = text;
         announce(text, true);
         if (typeof where === "string") showFieldErrors(where, problem);
@@ -1722,6 +1725,33 @@
       function showFieldErrors(formKey, error) {
         const fields = Object.prototype.hasOwnProperty.call(FIELD_INPUTS, formKey) ? FIELD_INPUTS[formKey] : null;
         const detail = error && typeof error === "object" ? error.detail : null;
+        // a client-side check names its own input
+        if (error && typeof error === "object" && typeof error.field === "string" && !Array.isArray(detail)) {
+          clearFieldMarks();
+          const input = markFieldError(error.field, String(error.message));
+          if (input) input.focus();
+          return;
+        }
+        // 400, 404 and 409 answers of the server are one sentence; when it names a field the form has, the mark goes there,
+        // otherwise it stays on the form's message line (the caller said it already). First rule that fits and has an input wins.
+        if (fields && !Array.isArray(detail) && error && [400, 404, 409].includes(error.status) && typeof error.message === "string") {
+          const rules = [
+            [/ŠPZ/, "plate_number"], [/čísl\w* preukazu/, "license_number"], [/Hlavný vodič/, "default_driver_id"],
+            [/dátum tankovania/, "refuel_date"], [/litre|kapacit/, "liters"],
+            [/Konečný stav tachometra/, "end_odometer_km"], [/Začiatočný stav tachometra|začiatočný stav/, "start_odometer_km"],
+            [/Dátum do/, "trip_end_date"], [/Dátum jazdy/, "trip_date"], [/^Plán pre vozidlo/, "month"],
+            [/^Zákazník/, "customer_id"], [/^Vozidlo sa nenašlo/, "vehicle_id"], [/^Vodič sa nenašiel/, "driver_id"], [/^Mesačný plán sa nenašiel/, "month_plan_id"],
+          ];
+          for (const [pattern, field] of rules) {
+            if (!pattern.test(error.message) || !Object.prototype.hasOwnProperty.call(fields, field)) continue;
+            if (!document.getElementById(fields[field])) continue;
+            clearFieldMarks();
+            const input = markFieldError(fields[field], error.message);
+            if (input) input.focus();
+            return;
+          }
+          return;
+        }
         if (!fields || !Array.isArray(detail)) return;
         clearFieldMarks();
         let first = null;
@@ -2021,22 +2051,26 @@
         try { return JSON.parse(text); } catch (_) { return text; }
       }
 
-      // Error text of a failed call, one rule for callApi and the uploads: "Chyba <status>: <text>".
+      // Error text of a failed call, one rule for callApi and the uploads: "Chyba <status>: <text>"; the answers that tell the user what to fix
+      // (400, 404, 409) come without that prefix, they are sentences of their own.
       // string detail as is; non-empty list -> one Slovak sentence per error; empty list or object -> JSON;
       // a body that is not JSON: short plain text as is, anything else (HTML of a proxy) a Slovak sentence.
+      // The English default texts of a server or proxy failure ("Internal Server Error", "Bad Gateway") become one Slovak sentence.
       function apiErrorText(status, payload) {
+        const put = text => (status === 400 || status === 404 || status === 409 ? text : `Chyba ${status}: ${text}`);
+        const slovak = text => (status >= 500 && /^[A-Za-z][A-Za-z .-]*$/.test(String(text).trim()) ? "Server vrátil chybu, skús to znova." : text);
         if (payload && typeof payload === "object" && payload.detail) {
           const d = payload.detail;
-          let text = typeof d === "string" ? d : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
+          let text = typeof d === "string" ? slovak(d) : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
           // the server names the missing backup sections by their keys: say them in Slovak
           text = text.replace(/(Chýbajúce sekcie: )([a-z_, ]+?)(\.)/, (_, head, keys, dot) => head + backupSectionsSk(keys.split(",").map(k => k.trim())) + dot);
-          return `Chyba ${status}: ${text}`;
+          return put(text);
         }
         if (typeof payload === "string") {
           const t = payload.trim();
-          return `Chyba ${status}: ${t && t.length <= 120 && !t.startsWith("<") ? t : "Server vrátil neočakávanú odpoveď."}`;
+          return put(t && t.length <= 120 && !t.startsWith("<") ? slovak(t) : "Server vrátil neočakávanú odpoveď.");
         }
-        return `Chyba ${status}: ${JSON.stringify(payload)}`;
+        return put(JSON.stringify(payload));
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
@@ -2046,7 +2080,13 @@
       // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
       // The login call itself and the session check do not come through here.
       async function apiFetch(path, cfg) {
-        const res = await fetch(path, cfg);
+        let res;
+        try { res = await fetch(path, cfg); }
+        catch (_) {   // the request did not get an answer at all (the browser's own text is English and differs per browser)
+          const error = new Error("Spojenie so serverom zlyhalo.");
+          error.network = true;
+          throw error;
+        }
         if (res.status === 401 && typeof onAuthLost === "function") onAuthLost();
         // a session that must change its password gets 403 on everything else: show the change step, not a generic error
         if (res.status === 403 && typeof res.clone === "function" && typeof onMustChange === "function") {
@@ -2167,17 +2207,20 @@
         return m ? m[1] : "";
       }
 
-      function parseIntegerField(input, fieldLabel, { required = true } = {}) {
+      // `field` (id of the input) goes with the error, so the form can mark that input.
+      function parseIntegerField(input, fieldLabel, options = null) {
+        const { required = true, field = null } = options || {};
         const raw = typeof input === "string" ? input : String(input ?? "");
         const value = raw.trim();
+        const problem = text => { const e = new Error(text); if (field) e.field = field; return e; };
         if (!value) {
-          if (required) throw new Error(`${fieldLabel} je povinné pole.`);
+          if (required) throw problem(`${fieldLabel} je povinné pole.`);
           return null;
         }
         const normalized = value.replace(/\s+/g, "").replace(",", ".");
         const parsed = Number(normalized);
         if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
-          throw new Error(`${fieldLabel} musí byť celé číslo.`);
+          throw problem(`${fieldLabel} musí byť celé číslo.`);
         }
         return parsed;
       }
@@ -2899,7 +2942,7 @@
       // Short Slovak text for a failed estimate. Saving never depends on it.
       function estimateFailureText(e) {
         const m = /^Chyba (\d+)/.exec(String(e && e.message ? e.message : ""));
-        if (m && m[1] === "404") return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
+        if ((e && e.status === 404) || (m && m[1] === "404")) return "Adresa alebo trasa sa nenašla. Zadaj vzdialenosť ručne.";
         return "Odhad vzdialenosti teraz nie je dostupný. Zadaj vzdialenosť ručne.";
       }
 
@@ -3165,8 +3208,8 @@
         try {
           monthPlanStartTouched = false;
           monthPlanBaseTouched = false;
-          const startOdometerKm = parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false });
-          const endOdometerKm = parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false });
+          const startOdometerKm = parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false, field: "m_start" });
+          const endOdometerKm = parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false, field: "m_end" });
           const result = await callApi("/month-plans", "POST", {
             vehicle_id: Number(m_vid.value),
             driver_id: Number(m_did.value),
@@ -3449,8 +3492,8 @@
           <label class="inline-check"><input id="edit_plan_private" type="checkbox" style="width:auto;" ${row.private_km_enabled ? "checked" : ""} /> Zohľadniť 10&nbsp;% súkromných km mimo evidencie jázd</label>
         `, async () => {
           try {
-            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false });
-            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Konečný stav tachometra", { required: false });
+            const startOdometerKm = parseIntegerField(document.getElementById("edit_plan_start").value, "Začiatočný stav tachometra", { required: false, field: "edit_plan_start" });
+            const endOdometerKm = parseIntegerField(document.getElementById("edit_plan_end").value, "Konečný stav tachometra", { required: false, field: "edit_plan_end" });
             show(await callApi(`/month-plans/${id}`, "PUT", {
               vehicle_id: Number(document.getElementById("edit_plan_vehicle").value),
               driver_id: Number(document.getElementById("edit_plan_driver").value),

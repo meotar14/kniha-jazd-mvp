@@ -180,3 +180,113 @@ def test_bulk_delete_of_plans_trips_and_refuels_shows_the_count_after_the_list_r
       console.log(JSON.stringify({{ line }}));
     """)
     assert out == {"line": "Zmazané: 2."}, out
+
+
+# ---------------------------------------------------------------- Y4: field errors for 400/404/409, English leftovers, client check of the odometer
+
+from test_ui_polish066 import DOM_STUBS, FIELD_FUNCS   # the fake DOM and the cut-out functions of the 0.6.6 field-error tests
+
+NET = "Spojenie so serverom zlyhalo."
+SERVER = "Server vrátil chybu, skús to znova."
+
+
+def _field(form, status, detail, ids, extra=""):
+    out = run_node(DOM_STUBS + "\nfunction parseIntegerFieldStub() {}\n", FIELD_FUNCS + ["backupSectionsSk"], f"""
+      addInputs({', '.join(json.dumps(i) for i in ids)});
+      nextResponse = {{ status: {status}, body: {{ detail: {json.dumps(detail)} }} }};
+      try {{ await callApi("/x", "POST", {{}}); }} catch (e) {{ showError(e, {json.dumps(form)}); }}
+      {extra}
+      console.log(JSON.stringify({{ marked: marked(), notes: notes(), focus: focusLog, banner: out.textContent, announced }}));
+    """)
+    return out
+
+
+@needs_node
+@pytest.mark.parametrize("form,status,detail,ids,field,note", [
+    ("vehicle", 409, "Vozidlo so ŠPZ AB123CD už existuje", ["v_plate", "v_model"], "v_plate", "Vozidlo so ŠPZ AB123CD už existuje"),
+    ("editVehicle", 409, "Vozidlo so ŠPZ AB123CD už existuje", ["edit_plate_number"], "edit_plate_number", "Vozidlo so ŠPZ AB123CD už existuje"),
+    ("driver", 409, "Vodič s číslom preukazu 123456 už existuje", ["d_name", "d_lic"], "d_lic", "Vodič s číslom preukazu 123456 už existuje"),
+    ("refuel", 400, "Natankované litre presahujú kapacitu nádrže (50 l)", ["r_liters", "r_date"], "r_liters", "Natankované litre presahujú kapacitu nádrže (50 l)"),
+    ("plan", 400, "Konečný stav tachometra nesmie byť nižší ako začiatočný stav", ["m_start", "m_end"], "m_end", "Konečný stav tachometra nesmie byť nižší ako začiatočný stav"),
+    ("plan", 400, "Začiatočný stav tachometra je povinný, ak pre vozidlo neexistuje plán na predchádzajúci mesiac", ["m_start", "m_end"], "m_start", None),
+    ("trip", 400, "Dátum do nesmie byť skôr ako dátum jazdy", ["t_date", "t_date_to"], "t_date_to", None),
+    ("plan", 409, "Plán pre vozidlo na 12/2026 už existuje", ["m_year", "m_month"], "m_month", None),
+    ("refuel", 404, "Pre vybrané vozidlo a dátum tankovania sa nenašiel mesačný plán", ["r_vehicle", "r_date"], "r_date", None),
+])
+def test_400_404_409_named_field_is_marked_without_the_status_prefix(form, status, detail, ids, field, note):
+    out = _field(form, status, detail, ids)
+    assert out["marked"] == [field], out
+    assert out["notes"] == [[f"fe_{field}", detail]], out
+    assert out["focus"] == [field]
+    assert out["banner"] == detail and out["announced"] == [[detail, True]], out   # no "Chyba 409:" in front
+
+
+@needs_node
+def test_a_409_that_names_no_field_goes_to_the_message_line_only_and_without_the_prefix():
+    out = _field("vehicle", 409, "Vozidlo sa nepodarilo uložiť, koliduje s existujúcimi údajmi", ["v_plate"])
+    assert out["marked"] == [] and out["notes"] == [] and out["focus"] == []
+    assert out["announced"] == [["Vozidlo sa nepodarilo uložiť, koliduje s existujúcimi údajmi", True]]
+
+
+@needs_node
+def test_other_statuses_keep_the_status_prefix():
+    out = _field("vehicle", 503, "Server je dočasne nedostupný, skús to znova.", ["v_plate"])
+    assert out["banner"] == "Chyba 503: Server je dočasne nedostupný, skús to znova."
+    out = _field("vehicle", 413, "Súbor je príliš veľký", ["v_plate"])
+    assert out["banner"] == "Chyba 413: Súbor je príliš veľký"
+
+
+@needs_node
+def test_english_leftovers_become_slovak_sentences():
+    out = run_node(DOM_STUBS, FIELD_FUNCS + ["backupSectionsSk"], f"""
+      const texts = [];
+      nextResponse = {{ status: 500, body: "Internal Server Error" }};
+      try {{ await callApi("/x"); }} catch (e) {{ texts.push(e.message); showError(e); }}
+      nextResponse = {{ status: 500, body: {{ detail: "Internal Server Error" }} }};
+      try {{ await callApi("/x"); }} catch (e) {{ texts.push(e.message); }}
+      for (const raw of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {{ showError(new Error(raw)); texts.push(out.textContent); }}
+      showError("Failed to fetch"); texts.push(out.textContent);
+      console.log(JSON.stringify(texts));
+    """)
+    assert out[0] == f"Chyba 500: {SERVER}" and out[1] == f"Chyba 500: {SERVER}", out
+    assert out[2:] == [NET, NET, NET, NET], out
+
+
+@needs_node
+def test_a_rejected_fetch_becomes_a_slovak_error_with_no_status():
+    out = run_node(DOM_STUBS, FIELD_FUNCS, """
+      fetch = async () => { throw new TypeError("Failed to fetch"); };
+      let got = null;
+      try { await apiFetch("/x"); } catch (e) { got = { message: e.message, status: e.status ?? null, network: e.network === true }; }
+      console.log(JSON.stringify(got));
+    """)
+    assert out == {"message": NET, "status": None, "network": True}, out
+
+
+@needs_node
+@pytest.mark.parametrize("field_id,text,label", [("m_start", "12.5", "Začiatočný stav tachometra"), ("edit_plan_end", "7,5", "Konečný stav tachometra")])
+def test_client_check_of_an_odometer_gets_a_field_mark(field_id, text, label):
+    form = "editPlan" if field_id.startswith("edit_") else "plan"
+    out = run_node(DOM_STUBS, FIELD_FUNCS + ["parseIntegerField"], f"""
+      addInputs({json.dumps(field_id)});
+      try {{ parseIntegerField({json.dumps(text)}, {json.dumps(label)}, {{ required: false, field: {json.dumps(field_id)} }}); }} catch (e) {{ showError(e, {json.dumps(form)}); }}
+      console.log(JSON.stringify({{ marked: marked(), notes: notes(), focus: focusLog, banner: out.textContent }}));
+    """)
+    message = f"{label} musí byť celé číslo."
+    assert out == {"marked": [field_id], "notes": [[f"fe_{field_id}", message]], "focus": [field_id], "banner": message}, out
+
+
+def test_both_plan_forms_pass_the_input_to_the_number_check():
+    assert 'parseIntegerField(m_start.value, "Začiatočný stav tachometra", { required: false, field: "m_start" })' in SCRIPT
+    assert 'parseIntegerField(m_end.value, "Konečný stav tachometra", { required: false, field: "m_end" })' in SCRIPT
+    assert '"Začiatočný stav tachometra", { required: false, field: "edit_plan_start" })' in SCRIPT
+    assert '"Konečný stav tachometra", { required: false, field: "edit_plan_end" })' in SCRIPT
+
+
+@needs_node
+def test_estimate_failure_text_still_knows_a_404_without_the_prefix():
+    out = run_node("", ["estimateFailureText"], """
+      const e404 = new Error("Adresa sa nenašla: X"); e404.status = 404;
+      const e502 = new Error("Služba nie je dostupná"); e502.status = 502;
+      console.log(JSON.stringify([estimateFailureText(e404), estimateFailureText(e502), estimateFailureText(new Error("Chyba 404: x"))]));""")
+    assert "nenašla" in out[0] and "nie je dostupný" in out[1] and "nenašla" in out[2], out

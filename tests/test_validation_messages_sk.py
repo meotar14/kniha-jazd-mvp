@@ -284,8 +284,10 @@ def test_upload_with_a_non_json_error_body_gives_a_slovak_error_not_a_syntax_err
     assert out == [
         "Chyba 413: Server vrátil neočakávanú odpoveď.",
         "Chyba 502: Server vrátil neočakávanú odpoveď.",
-        "Chyba 400: Too big",
-        "Chyba 400: Súbor s logom je prázdny",
+        # 0.8.0 FIXES-PAGE (Y4): answers 400, 404 and 409 come without the "Chyba <status>:" prefix (the owner's K73 wish for plain Slovak sentences);
+        # only the two 400 lines changed, every other status keeps its prefix.
+        "Too big",
+        "Súbor s logom je prázdny",
         "Chyba 422: Súbor: hodnota je povinná.",
     ]
 
