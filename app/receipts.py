@@ -76,22 +76,74 @@ def norm_ws(text) -> str:
     return _WS.sub(" ", text or "").strip()
 
 
+_DASH_CHARS = "\u2010\u2011\u2012\u2013\u2014\u2015\ufe58\ufe63\uff0d"   # all become "-"; U+2212 is kept apart (a spaced one is always a sign)
+_DASH_MAP = {ord(c): "-" for c in _DASH_CHARS}
+_LINE_BREAK = re.compile(r"\r\n|[\r\x0b\x0c\x85\u2028\u2029]")
+_DECOR = re.compile("</?[A-Za-z][^<>\\n]{0,20}>|[*_|{}$\"\u201c\u201d\u201e\u00ab\u00bb`]|(?<!\\d)['\u2019\u2018]|['\u2019\u2018](?!\\d)")
+_HSPACE = re.compile(r"[^\S\n]+")
+
+
+def norm_page(text) -> str:
+    """THE one normalisation of OCR text and of model strings, shared by the evidence check and the sign check: NFKC, every
+    dash-like character becomes `-` (U+2212 stays), exotic line breaks become `\\n` (line breaks are KEPT: the sign rules
+    are same-line only), markdown/HTML decoration and quotes become a space, runs of horizontal whitespace one space."""
+    if not isinstance(text, str):
+        return ""
+    t = unicodedata.normalize("NFKC", text).translate(_DASH_MAP)
+    t = _LINE_BREAK.sub("\n", t)
+    t = _DECOR.sub(" ", t)
+    t = _HSPACE.sub(" ", t)
+    return re.sub(r" ?\n ?", "\n", t).strip()
+
+
+def _number_pattern(token: str) -> str:
+    out = []
+    for ch in token:
+        if ch in ".,":
+            out.append(re.escape(ch) + "[ ]?")            # `41, 23` on the page is the same number as `41,23`
+        elif ch in " \t\u00a0\u2007\u2009\u202f":
+            out.append("[ ]?")
+        else:
+            out.append(re.escape(ch))
+    return "".join(out)
+
+
+def number_spans(printed, page_norm: str, limit: int = 51) -> list:
+    """Spans of the page where the NUMERIC TOKEN of `printed` stands as a WHOLE number: not preceded by a digit or by
+    digit + separator, not followed by a digit or by separator + digit (`41` is not inside `41,02`, `659` not inside
+    `1.659`). Units and currency suffixes are not part of the evidence. At most `limit` spans."""
+    m = _NUMTOK.search(norm_page(printed))
+    if not m or not isinstance(page_norm, str):
+        return []
+    pattern = r"(?<!\d)(?<!\d[.,'\u2019])" + _number_pattern(m.group(0)) + r"(?!\d)(?![.,] ?\d)"
+    spans = []
+    for hit in re.finditer(pattern, page_norm):
+        spans.append(hit.span())
+        if len(spans) >= limit:
+            break
+    return spans
+
+
 def evidence(printed, ocr_text, kind=None) -> bool:
-    """True when the printed string occurs in the OCR text (after whitespace normalisation), at a number boundary:
-    a string that starts with a digit must not be preceded by a digit (`3.12.2026` is not inside `13.12.2026`), a date
-    must not follow `digit + . / -` either, and a string that ends with a digit must not be followed by a digit
-    (`1,68` is not inside `1,683`, `03.12.20` is not inside `03.12.2026`).
+    """True when the printed string occurs in the OCR text (both through `norm_page`, then whitespace folded), at a number
+    boundary: a string that starts with a digit must not be preceded by a digit (`3.12.2026` is not inside `13.12.2026`),
+    a date must not follow `digit + . / -` either, and a string that ends with a digit must not be followed by a digit
+    (`03.12.20` is not inside `03.12.2026`). kind="number": only the numeric token counts, as a WHOLE number.
     LIMIT (by design): the text searched is the whole page, so a value that belongs to ANOTHER receipt on the same page
     passes. Arithmetic catches most mixed values; the human check does the rest."""
     if not isinstance(printed, str) or not printed.strip() or not isinstance(ocr_text, str):
         return False
-    needle = norm_ws(printed)
+    if kind == "number":
+        return bool(number_spans(printed, norm_page(ocr_text), 1))
+    needle = norm_ws(norm_page(printed))
+    if not needle:
+        return False
     pattern = re.escape(needle)
     if needle[0].isdigit():
         pattern = (r"(?<!\d)(?<!\d[./-])" if kind == "date" else r"(?<!\d)") + pattern
     if needle[-1].isdigit():
         pattern += r"(?!\d)"
-    return re.search(pattern, norm_ws(ocr_text)) is not None
+    return re.search(pattern, norm_ws(norm_page(ocr_text))) is not None
 
 
 def clean_text(value, limit: int):
@@ -146,14 +198,21 @@ _NUMTOK = re.compile(r"\d[\d.,\u00a0\u2007\u2009\u202f \t'\u2019]*\d|\d")   # ne
 _NUM_SEPARATORS = re.compile(r"[\s\u00a0\u2007\u2009\u202f'\u2019]")
 
 
-_MINUS = "-\u2212\u2013"
+_MINUS = "-\u2212"
+_CURW = r"(?:EUR(?:O|OS)?|CZK|K[\u010dc]|HUF|Ft|PLN|z[\u0142l]|CHF|RON|lei|HRK|GBP|USD|[\u20ac\u00a3])"
+_UNITW = r"(?:lt|ltr|liter|litre|litri|kwh|kg|ks|stk|pcs|m3|l)"
+_WORD_BEFORE = r"(?<![^\W\d_])"
+SIGN_WINDOW = 40            # characters looked at around one occurrence
+SIGN_MAX_OCCURRENCES = 50   # more than this and the field is `check`, never a guess
 
 
 def is_negative(text) -> bool:
-    """A signed amount: a leading minus (also the Unicode minus and en dash) at the start or after a space, bracket or
-    colon, a trailing minus, or round brackets around the number (an accounting negative)."""
+    """A signed MODEL string (rules unchanged since round 2, `(1,683 EUR/l)` included: fail-safe): a leading minus at the
+    start or after a space, bracket or colon, a trailing minus, or round brackets around the number. Only the dash class
+    and the normalisation are shared with the page rule (`ocr_sign`)."""
     if not isinstance(text, str):
         return False
+    text = norm_page(text)
     m = _NUMTOK.search(text)
     if not m:
         return False
@@ -165,42 +224,66 @@ def is_negative(text) -> bool:
     return before.rstrip().endswith("(") and ")" in after[:10]
 
 
-_HWS = re.compile(r"[ \t\u00a0\u2007\u2009\u202f]+")
-_CUR_WORD = r"(?:EUR|CZK|HUF|PLN|CHF|RON|HRK|GBP|USD)"
+def _sign_at(page: str, start: int, end: int) -> bool:
+    """Is the number at page[start:end] negative? SAME-LINE ONLY, a window of SIGN_WINDOW characters. Negative: a minus
+    attached before the number (or before an attached currency) unless a letter or digit precedes it (a currency word
+    counts as a boundary); a dash after it (glued, or spaced at the end of the line / before a currency); a spaced dash
+    after `:` `=` or a currency, or any spaced U+2212; round brackets around exactly the number (+ currency or unit) that
+    follow a line start, a colon, `=` or a currency. Never: a dash run on its own line, a table separator, a bullet, a
+    spaced dash after a plain word, a dash between a word and a number."""
+    line_start = page.rfind("\n", 0, start) + 1
+    bol = line_start >= start - SIGN_WINDOW
+    before = page[max(line_start, start - SIGN_WINDOW):start]
+    newline = page.find("\n", end)
+    stop = len(page) if newline < 0 else newline
+    eol = stop <= end + SIGN_WINDOW
+    after = page[end:min(end + SIGN_WINDOW, stop)]
+
+    m = re.search(rf"[{_MINUS}](?:{_CURW} ?)?$", before, re.IGNORECASE)
+    if m:
+        prev = before[:m.start()]
+        if prev == "" or not prev[-1].isalnum() or re.search(rf"{_WORD_BEFORE}{_CURW}$", prev, re.IGNORECASE):
+            return True
+    m = re.match(rf"(?P<gap> ?)(?:(?:{_CURW}|{_UNITW})(?:/[^\W\d_]{{1,3}})?(?P<gap2> ?))?(?P<dash>[{_MINUS}])", after, re.IGNORECASE)
+    if m:
+        rest = after[m.end():]
+        glued = not (m.group("gap") or m.group("gap2"))
+        if glued:
+            if not re.match(r" ?\d", rest):
+                return True
+        elif (rest == "" and eol) or re.match(rf" ?{_CURW}(?![^\W\d_])", rest, re.IGNORECASE):
+            return True
+    if re.search(rf"[{_MINUS}] $", before):
+        rest_before = before[:-2].rstrip(" ")
+        if before[-2] == "\u2212":
+            return True
+        if rest_before and (rest_before[-1] in ":=" or re.search(rf"{_WORD_BEFORE}{_CURW}$", rest_before, re.IGNORECASE)):
+            return True
+    m = re.search(r"\( ?(?:" + _CURW + r" ?)?$", before, re.IGNORECASE)
+    if m and re.match(rf" ?(?:(?:{_CURW}|{_UNITW}) ?)?\)", after, re.IGNORECASE):
+        prev = before[:m.start()].rstrip(" ")
+        if (prev == "" and bol) or (prev and (prev[-1] in ":=" or re.search(rf"{_WORD_BEFORE}{_CURW}$", prev, re.IGNORECASE))):
+            return True
+    return False
+
+
+def ocr_sign(printed, ocr_text) -> str:
+    """The sign of the printed number as it stands in the OCR text, over the whole normalised page text (every occurrence
+    counts): 'negative' | 'positive' | 'absent' (the number is not on the page: fail closed, the caller drops the field)
+    | 'many' (more than SIGN_MAX_OCCURRENCES occurrences: the caller marks the field `check`)."""
+    if not isinstance(printed, str) or not isinstance(ocr_text, str):
+        return "absent"
+    page = norm_page(ocr_text)
+    spans = number_spans(printed, page, SIGN_MAX_OCCURRENCES + 1)
+    if not spans:
+        return "absent"
+    if any(_sign_at(page, a, b) for a, b in spans[:SIGN_MAX_OCCURRENCES]):
+        return "negative"
+    return "many" if len(spans) > SIGN_MAX_OCCURRENCES else "positive"
 
 
 def ocr_negative(printed, ocr_text) -> bool:
-    """The sign as PRINTED in the OCR text. The model may return the bare value `27,19` for a refund line `-27,19 l`, so
-    EVERY occurrence of the printed string on the page is looked at. An occurrence is negative when a minus is attached
-    directly before the number (or before a currency symbol/code that directly precedes it, or after a currency that
-    precedes it: `-45,11`, `-EUR 45,11`, `-EUR45,11`, `EUR-45,11`), attached directly after it (`45,11-`, `45,11-EUR`, not before another digit),
-    or when round brackets enclose exactly the number with an optional unit or currency and only whitespace or a label
-    ending in a colon stands before the bracket on its line (`(45,11)`, `Summe: (45,11 EUR)`). Not negative: a dash
-    followed by whitespace, a hyphen glued to a word (`Diesel-27,19`), a bracket after another number
-    (`41,23 l (1,683 EUR/l)`)."""
-    if not isinstance(printed, str) or not isinstance(ocr_text, str) or not printed.strip():
-        return False
-    needle = _HWS.sub(" ", re.sub(r"\s*\n\s*", " ", printed).strip())
-    inner = _NUMTOK.search(needle)
-    if not inner:
-        return False
-    text = _HWS.sub(" ", ocr_text)
-    pattern = re.escape(needle).replace("\\ ", "[ \\n]+")
-    pattern = (r"(?<!\d)" if needle[0].isdigit() else "") + pattern + (r"(?!\d)" if needle[-1].isdigit() else "")
-    for occurrence in re.finditer(pattern, text):
-        start, end = occurrence.start() + inner.start(), occurrence.start() + inner.end()
-        before, after = text[:start], text[end:]
-        if re.search(rf"(?:^|[\s(:=]|[€$£]|{_CUR_WORD})[{_MINUS}]$", before, re.IGNORECASE):
-            return True
-        if re.search(rf"(?:^|[\s(:=])[{_MINUS}](?:(?:[€$£]|[A-Za-z]{{3}})\s?)?$", before):
-            return True
-        if re.match(rf"[{_MINUS}](?!\d)", after):
-            return True
-        if before.endswith("(") and re.match(r"\s?[^\d()\n]{0,8}\)", after):
-            line = before[:-1].rsplit("\n", 1)[-1]
-            if re.fullmatch(r"\s*(?:[^\n():]*:)?\s*", line):
-                return True
-    return False
+    return ocr_sign(printed, ocr_text) == "negative"
 
 
 def number_candidates(text) -> list[float]:
@@ -447,10 +530,27 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
 
     texts = {key: text_of(key) for key in FUEL_TEXT_FIELDS}
     for key, value in list(texts.items()):
-        if value is not None and not evidence(value, ocr_text, "date" if key == "date_text" else None):
+        if value is not None and not evidence(value, ocr_text, "date" if key == "date_text" else "number"):
             texts[key] = None
             dropped.add(key)
             codes.append("not_in_text")
+    # the sign comes from the SAME normalised page text as the evidence (one function, `ocr_sign`); evidence true but no
+    # occurrence found fails closed (the field is dropped), too many occurrences make the field `check`
+    signs: dict[str, str] = {}
+    too_many: set[str] = set()
+    for key in ("quantity_text", "unit_price_text", "total_text"):
+        if texts[key] is None:
+            continue
+        state = ocr_sign(texts[key], ocr_text)
+        if state == "absent":
+            texts[key] = None
+            dropped.add(key)
+            codes.append("not_in_text")
+        elif state == "many":
+            texts[key] = None
+            too_many.add(key)
+        else:
+            signs[key] = state
 
     # date
     parsed, status = parse_date(texts["date_text"])
@@ -474,7 +574,7 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     if currency_known and currency is not None and not currency_in_text(currency, ocr_text):
         currency = None                       # printed means: an alias of it really occurs in the OCR text of that page
     # numbers (the EUR-per-litre bands only apply to litres in EUR)
-    printed_negative = any(ocr_negative(texts[k], ocr_text) for k in ("quantity_text", "unit_price_text", "total_text") if texts[k])
+    printed_negative = "negative" in signs.values()
     r = resolve_numbers(texts["quantity_text"], texts["unit_price_text"], texts["total_text"],
                         bands=(unit in ("l", None)) and currency in ("EUR", None) and currency_known, negative=printed_negative)
     q, p, t = r["q"], r["p"], r["t"]
@@ -529,6 +629,9 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     for name, key in (("liters", "quantity_text"), ("unit_price", "unit_price_text"), ("total", "total_text")):
         if key in dropped:
             marks[name], cause[name] = "check", "not_in_text"
+        elif key in too_many:
+            marks[name], cause[name] = "check", "ambiguous"
+            codes.append("number_ambiguous")
     # country: a country other than SK counts only when its name, code or VAT prefix really occurs in the OCR text
     # LIMIT (same as for dates and amounts): the evidence is the text of the whole page. With evidence for several
     # countries (SK counts) on the page the server cannot tell which receipt a country belongs to (and the model's own
@@ -948,10 +1051,10 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
             continue
         text, receipts, non_fuel, cut = result
         non_fuel_total += non_fuel
+        if len(drafts) + len(receipts) > MAX_RECEIPTS_PER_UPLOAD:          # BEFORE any draft is built
+            raise ScanError(422, MSG["too_many"])
         for index, raw in enumerate(receipts, start=1):
             drafts.append(build_draft(raw, text, today, number, index, len(receipts), cut))
-        if len(drafts) > MAX_RECEIPTS_PER_UPLOAD:
-            raise ScanError(422, MSG["too_many"])
     if page_errors and len(page_errors) == len(results):
         if all(isinstance(r, UpstreamError) and r.kind == "timeout" for r in results):
             raise upstream_to_scan_error(results[0])
