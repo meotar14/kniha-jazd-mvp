@@ -306,8 +306,11 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     db.refresh(row)
     # the new logo is stored and saved: the older company_logo.* with another extension is no longer needed
     for old in uploads_dir.glob("company_logo.*"):
-        if old.name != logo_path.name and old.is_file():
-            old.unlink(missing_ok=True)
+        try:
+            if old.name != logo_path.name and old.is_file():
+                old.unlink(missing_ok=True)
+        except OSError as exc:  # the new logo is saved: a leftover old file must never turn that into an error
+            logging.getLogger("kniha_jazd.logo").warning("could not remove the old logo file %s: %s", old.name, exc)
     return serialize_settings(row)
 
 
