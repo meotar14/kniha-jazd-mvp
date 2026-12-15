@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.properties import PageSetupProperties
 
 from . import models
 
@@ -252,6 +253,14 @@ def _fill_template_month_sheet(
     sheet[f"D{summary_row + 1}"] = month_plan.start_odometer_km
     sheet[f"D{summary_row + 2}"] = final_odometer
     sheet[f"D{summary_row + 3}"] = round(final_odometer - month_plan.start_odometer_km, 1)
+
+    # The template carries no print setup, so a printed month ran 3 pages wide. Set it on the output: print area down to the
+    # last summary row (it moved with the inserted rows), one page wide, as many pages high as needed, landscape.
+    sheet.print_area = f"A1:K{summary_row + 3}"
+    sheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
 
     # A year other than the template's (2026) resolves to the 2026 sheet of that month: title it for the exported year.
     # The template has no defined names, print areas, hyperlinks or cross-sheet formulas that refer to a sheet title.

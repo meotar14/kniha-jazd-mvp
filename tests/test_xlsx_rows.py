@@ -133,3 +133,25 @@ def test_item13_row_heights_move_with_the_summary_block(client, seed, db, count)
         else:
             expected = _height(template, row - extra)
         assert _height(ws, row) == expected, f"row {row}: {_height(ws, row)} != {expected} (count {count})"
+
+
+@pytest.mark.parametrize("count", [0, 34, 35, 45, 90])
+def test_print_setup_covers_the_whole_table_one_page_wide(client, seed, db, count):
+    """0.7.0 B4: the template has no print setup, so an exported month printed 3 pages wide and cut the table at the
+    right edge. The filled sheet gets a print area down to the last summary row (moved with the inserted rows), fit to
+    one page wide, any number of pages high, landscape."""
+    _make_trips(db, seed, count, False)
+    ws = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))["03_2026"]
+    extra = max(0, count - BASE_CAPACITY)
+    assert ws.print_area == f"'03_2026'!$A$1:$K${SUMMARY_ROW + 3 + extra}", ws.print_area
+    assert ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert (ws.page_setup.fitToWidth, ws.page_setup.fitToHeight) == (1, 0)
+    assert ws.page_setup.orientation == "landscape"
+
+
+def test_print_setup_is_set_on_every_filled_sheet_of_the_full_export(client, seed, db):
+    _make_trips(db, seed, 36, False)
+    wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/full-export.xlsx"))
+    ws = wb["03_2026"]
+    assert ws.print_area == f"'03_2026'!$A$1:$K${SUMMARY_ROW + 3 + 2}", ws.print_area
+    assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0
