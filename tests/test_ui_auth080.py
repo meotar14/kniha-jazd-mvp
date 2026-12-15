@@ -295,3 +295,76 @@ def test_forced_change_checks_the_new_password_before_asking_the_server_then_ent
     assert out["wrong"] == "Súčasné heslo nie je správne."
     assert out["enter"] == [{"name": "anna", "role": "user", "must_change_password": False}]
     assert out["body"] == {"path": "/auth/password", "body": {"current_password": "old", "new_password": "n" * 16}} and out["busyText"] == "Zmeniť heslo"
+
+
+# ---------------------------------------------------------------- P4: user chip, menu, logout
+
+CHIP_STUBS = DOM + """
+const chipIds = ["user_menu", "user_chip", "user_chip_avatar", "user_chip_name", "user_chip_role", "account_title"];
+for (const id of chipIds) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+user_menu.open = true; user_menu.contains = el => el === user_chip;
+user_menu.querySelector = () => user_chip;
+const tabsOpened = []; function openTab(t) { tabsOpened.push(t); }
+const reloads = []; const location = { reload() { reloads.push(1); } };
+const posted = []; let logoutFails = false;
+async function fetch(path, cfg) { posted.push(path + " " + cfg.method); if (logoutFails) throw new Error("net"); return { status: 204, ok: true, text: async () => "" }; }
+"""
+
+
+@needs_node
+def test_chip_shows_name_and_role_and_sets_the_role_of_the_page():
+    out = run_node(CHIP_STUBS, ["auth", "roleLabel", "applySession"], """
+      const rows = [];
+      for (const s of [{ name: "anna", display_name: "Anna Nováková", role: "user", emergency: false }, { name: "root", display_name: "root", role: "admin", emergency: true },
+                       { name: "boss", display_name: "", role: "admin", emergency: false }, { name: "x", display_name: "<img src=x onerror=alert(1)>", role: "user", emergency: false }]) {
+        applySession(s);
+        rows.push([document.body.getAttribute("data-role"), user_chip_name.textContent, user_chip_role.textContent, user_chip_avatar.textContent]);
+      }
+      console.log(JSON.stringify(rows));
+    """)
+    assert out == [["user", "Anna Nováková", "používateľ", "A"], ["admin", "root", "núdzový účet", "R"], ["admin", "boss", "správca", "B"],
+                   ["user", "<img src=x onerror=alert(1)>", "používateľ", "<"]]
+
+
+@needs_node
+def test_escape_closes_the_user_menu_and_returns_focus_and_a_click_outside_closes_it():
+    out = run_node(CHIP_STUBS, ["closeUserMenu", "userMenuKeydown", "userMenuOutside"], """
+      userMenuKeydown({ key: "Enter" });
+      const stays = user_menu.open;
+      user_menu.removeAttribute = () => { user_menu.open = false; };
+      userMenuKeydown({ key: "Escape" });
+      const closed = !user_menu.open, focus = focusLog.slice();
+      user_menu.open = true; userMenuOutside({ target: user_chip });
+      const insideStays = user_menu.open;
+      userMenuOutside({ target: {} });
+      console.log(JSON.stringify({ stays, closed, focus, insideStays, outside: user_menu.open }));
+    """)
+    assert out == {"stays": True, "closed": True, "focus": ["user_chip"], "insideStays": True, "outside": False}
+
+
+@needs_node
+def test_sign_out_posts_the_logout_and_reloads_even_when_the_request_fails():
+    out = run_node(CHIP_STUBS, ["signOut"], """
+      await signOut();
+      const first = { posted: posted.slice(), reloads: reloads.length };
+      logoutFails = true; await signOut();
+      console.log(JSON.stringify({ first, reloads: reloads.length }));
+    """)
+    assert out == {"first": {"posted": ["/auth/logout POST"], "reloads": 1}, "reloads": 2}
+
+
+@needs_node
+def test_my_account_opens_the_settings_tab_and_the_account_card():
+    out = run_node(CHIP_STUBS, ["closeUserMenu", "openMyAccount"], """
+      user_menu.removeAttribute = () => { user_menu.open = false; };
+      openMyAccount();
+      console.log(JSON.stringify({ tabs: tabsOpened, menu: user_menu.open, focus: focusLog.slice() }));
+    """)
+    assert out["tabs"] == ["nastavenia"] and out["menu"] is False and out["focus"][-1] == "account_title"
+
+
+def test_chip_markup_reuses_the_menu_pattern_and_logout_is_red():
+    chip = re.search(r'<details class="menu user-menu" id="user_menu">.*?</details>', HTML, re.S).group(0)
+    assert re.search(r'<summary id="user_chip"', chip) and "Môj účet</button>" in chip and re.search(r'class="menu-logout"[^>]*onclick="signOut\(\)"[^>]*>Odhlásiť</button>', chip)
+    assert HTML.index('id="theme_toggle"') < HTML.index('id="user_menu"') < HTML.index("</header>")
+    assert re.search(r"\.menu-items button\.menu-logout\s*\{[^}]*color: var\(--danger\)", HTML)

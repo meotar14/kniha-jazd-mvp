@@ -370,6 +370,16 @@
       .sub-section { display: none; }
       .sub-section.active { display: block; }
 
+      /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
+      .user-menu summary { min-height: 46px; padding: 4px 12px 4px 6px; gap: 10px; max-width: 260px; }
+      .chip-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
+      .chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+      .chip-name { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip-role { font-size: 12px; font-weight: 600; color: var(--muted); }
+      .menu-items button.menu-logout { color: var(--danger); }
+      .menu-items button.menu-logout:hover { background: var(--panel); }
+      .user-menu .menu-items { min-width: 200px; }
+
       /* ===== Sign-in card (0.8.0): full-screen, own look, the page's tokens in both themes ===== */
       .login-view { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; padding: 20px; background: var(--bg); overflow: auto; }
       .login-view.open { display: flex; }
@@ -449,6 +459,13 @@
           </div>
           <span id="ctx_plan_wrap" hidden><label for="ctx_plan">Plán (vodič)</label><select id="ctx_plan" onchange="onContextPlanChange()"></select></span>
           <button id="theme_toggle" onclick="toggleTheme()" aria-label="Prepnúť tmavý režim" title="Prepnúť tmavý režim">◐</button>
+          <details class="menu user-menu" id="user_menu">
+            <summary id="user_chip" aria-label="Účet" title="Účet"><span class="chip-avatar" id="user_chip_avatar" aria-hidden="true"></span><span class="chip-text"><span class="chip-name" id="user_chip_name"></span><span class="chip-role" id="user_chip_role"></span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="menu-items">
+              <button type="button" id="user_menu_account" onclick="openMyAccount()">Môj účet</button>
+              <button type="button" id="user_menu_logout" class="menu-logout" onclick="signOut()">Odhlásiť</button>
+            </div>
+          </details>
         </div>
       </div>
     </header>
@@ -3706,8 +3723,43 @@
         }
       }
 
+      function roleLabel(session) {
+        return session.emergency ? "núdzový účet" : session.role === "admin" ? "správca" : "používateľ";
+      }
+
       function applySession(session) {
         document.body.setAttribute("data-role", session.role === "admin" ? "admin" : "user");
+        const shown = session.display_name || session.name || "";
+        user_chip_name.textContent = shown;
+        user_chip_role.textContent = roleLabel(session);
+        user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
+        user_chip.title = `${shown} (${roleLabel(session)})`;
+      }
+
+      function closeUserMenu(refocus = false) {
+        user_menu.removeAttribute("open");
+        if (refocus) user_menu.querySelector("summary").focus();
+      }
+      function userMenuKeydown(event) {
+        if (event.key === "Escape" && user_menu.open) closeUserMenu(true);
+      }
+      function userMenuOutside(event) {
+        if (user_menu.open && !user_menu.contains(event.target)) closeUserMenu();
+      }
+      document.addEventListener("keydown", userMenuKeydown);
+      document.addEventListener("click", userMenuOutside);
+
+      function openMyAccount() {
+        closeUserMenu();
+        openTab("nastavenia");
+        account_title.focus();
+        if (typeof account_title.scrollIntoView === "function") account_title.scrollIntoView({ block: "start" });
+      }
+
+      // Sign out: the server forgets the session and sends a deleting cookie; the page then reloads, so nothing of this user stays in memory.
+      async function signOut() {
+        try { await fetch("/auth/logout", { method: "POST" }); } catch (_) { /* the reload shows the login card or the error */ }
+        location.reload();
       }
 
       // One request for both password forms (the forced step and "Môj účet"): null when it worked, otherwise the sentence to show.
