@@ -386,6 +386,22 @@
       body:not([data-role="admin"]) #drivers_table:has(td > input[data-entity]) tr > :first-child { display: none !important; }
       #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
       .users-actions { flex-wrap: wrap; min-width: 250px; }
+      /* on a phone every user is a small block (a wide table would hide the buttons behind a sideways scroll) */
+      @media (max-width: 700px) {
+        #users_table thead { display: none; }
+        #users_table, #users_table tbody, #users_table tr, #users_table td { display: block; width: 100%; }
+        #users_table tr { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+        #users_table td { border: 0; padding: 3px 9px; white-space: normal; }
+        #users_table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 600; }
+        #users_table .users-actions { min-width: 0; }
+      }
+      /* "Môj účet" takes a whole row (four cards in a three-column grid left an empty cell beside it); its fields sit side by side on a wide screen */
+      .card-account { grid-column: 1 / -1; }
+      .account-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; align-items: end; }
+      @media (max-width: 1115px) { .account-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 700px) { .account-form { grid-template-columns: minmax(0, 1fr); } }
+      .account-form .login-error, .account-form button { grid-column: 1 / -1; }
+      .account-form button { justify-self: start; width: auto; min-width: 220px; margin-bottom: 0; }
       .users-actions .btn-small { min-height: 34px; padding: 4px 10px; }
       .user-pw { display: block; margin: 8px 0 12px; padding: 14px 16px; border: 1px dashed var(--ink); border-radius: 12px; background: var(--panel); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
       .confirm-card { width: min(440px, 100%); }
@@ -435,7 +451,7 @@
       .login-error { margin: 0 0 12px; color: var(--danger); font-weight: 700; font-size: var(--fs-label); }
       .login-error:empty { display: none; }
       .login-submit { min-height: 52px; border-radius: 14px; font-size: 17px; margin-bottom: 6px; }
-      .login-submit[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+      .login-submit[aria-disabled="true"], .account-form button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
       .login-submit[aria-busy="true"]::before { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: login-spin 0.8s linear infinite; }
       @keyframes login-spin { to { transform: rotate(360deg); } }
       .login-wait { display: none; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
@@ -804,19 +820,19 @@
             <button class="admin-only" onclick="createHoliday()">Pridať deň voľna</button>
             <div class="table-wrap"><table id="holidays_table"></table></div>
           </div>
-          <div class="card" id="account_card">
+          <div class="card card-account" id="account_card">
             <h2 id="account_title" tabindex="-1">Môj účet</h2>
             <p class="muted" id="account_info"></p>
             <p class="muted is-hidden" id="account_emergency_note">Núdzový účet sa mení v nastaveniach servera (Portainer), nie tu. Zostáva ako záložný kľúč.</p>
-            <form id="account_form" novalidate onsubmit="submitAccountPassword(event)">
-              <label for="account_name">Meno</label>
-              <input id="account_name" name="username" type="text" autocomplete="username" readonly />
-              <label for="account_current">Súčasné heslo</label>
-              <input id="account_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" />
-              <label for="account_new">Nové heslo (aspoň 15 znakov)</label>
-              <input id="account_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
-              <label for="account_repeat">Nové heslo znova</label>
-              <input id="account_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+            <form id="account_form" class="account-form" novalidate onsubmit="submitAccountPassword(event)">
+              <div><label for="account_name">Meno</label>
+              <input id="account_name" name="username" type="text" autocomplete="username" readonly /></div>
+              <div><label for="account_current">Súčasné heslo</label>
+              <input id="account_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" /></div>
+              <div><label for="account_new">Nové heslo (aspoň 15 znakov)</label>
+              <input id="account_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" /></div>
+              <div><label for="account_repeat">Nové heslo znova</label>
+              <input id="account_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" /></div>
               <p class="login-error" id="account_error" role="alert"></p>
               <button id="account_submit" type="submit" class="btn-primary">Zmeniť heslo</button>
             </form>
@@ -1637,7 +1653,7 @@
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
       // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
       function showError(problem, where) {
-        if (problem && problem.status === 401) return;   // the login is gone: the login card is the message (no "Chyba 401" line behind it)
+        if (problem && (problem.status === 401 || problem.mustChange)) return;   // the login card is the message (no "Chyba 401" line behind it)
         const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
         out.textContent = text;
         announce(text, true);
@@ -1784,6 +1800,10 @@
       function contextStateHtml(state, hasVehicles, hasDrivers) {
         const box = (text, buttonLabel, handler) =>
           `<div class="state-box"><p>${esc(text)}</p><button type="button" class="btn-primary" onclick="${handler}">${esc(buttonLabel)}</button></div>`;
+        // a plain user cannot add cars or drivers (the forms are the administrator's): he is told whom to ask, with no button to a hidden form
+        const plainUser = typeof auth !== "undefined" && Boolean(auth.session) && auth.session.role !== "admin";
+        if (!hasVehicles && plainUser) return `<div class="state-box"><p>Zatiaľ nie je zadané žiadne auto. Požiadaj správcu, aby ho pridal.</p></div>`;
+        if (state === "missing" && !hasDrivers && hasVehicles && plainUser) return `<div class="state-box"><p>Pre mesačný plán treba aspoň jedného vodiča. Požiadaj správcu, aby ho pridal.</p></div>`;
         if (!hasVehicles) return box("Zatiaľ nie je zadané žiadne auto. Najprv pridaj auto v Evidencii.", "Pridať auto", "goToEvidence('auta')");
         if (state === "missing" && !hasDrivers) return box("Pre mesačný plán treba aspoň jedného vodiča. Najprv ho pridaj v Evidencii.", "Pridať vodiča", "goToEvidence('vodici')");
         if (state === "missing") return box("Pre toto vozidlo a mesiac ešte nie je mesačný plán.", "Vytvoriť plán", "startNewPlanFromContext()");
@@ -2013,7 +2033,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { session: null, prompting: false, appShown: false, booted: false, busy: false, wait: null, waitTimer: null };
+      const auth = { session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
 
       // The ONE door for every request of the page (JSON calls, uploads): a 401 means the login is gone, so the login card appears
       // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
@@ -2021,19 +2041,31 @@
       async function apiFetch(path, cfg) {
         const res = await fetch(path, cfg);
         if (res.status === 401 && typeof onAuthLost === "function") onAuthLost();
+        // a session that must change its password gets 403 on everything else: show the change step, not a generic error
+        if (res.status === 403 && typeof res.clone === "function" && typeof onMustChange === "function") {
+          const body = await readApiPayload(res.clone());
+          if (body && body.detail === "Najprv si zmeň heslo.") onMustChange();
+        }
         return res;
       }
 
+      function onMustChange() {
+        if (auth.prompting && auth.mode === "change") return;
+        auth.session = { ...(auth.session || {}), must_change_password: true };
+        showLoginCard({ mustChange: true });
+      }
+
       function onAuthLost() {
-        if (auth.prompting) return;
+        if (auth.prompting && auth.mode !== "change") return;   // the card is up already; only the forced-change pane must give way to the login (the session it belongs to is gone)
         auth.prompting = true;
         showLoginCard({ expired: auth.appShown });
       }
 
-      // The error of a failed answer; `status` lets showError stay quiet about a 401 (the login card says it).
+      // The error of a failed answer; `status` lets showError stay quiet about a 401 and `mustChange` about the forced-change 403 (the card says it).
       function apiFailure(status, payload) {
         const error = new Error(apiErrorText(status, payload));
         error.status = status;
+        if (status === 403 && payload && payload.detail === "Najprv si zmeň heslo.") error.mustChange = true;
         return error;
       }
 
@@ -2628,7 +2660,7 @@
         return runGuarded("customerKm", c_calc, c_calc, "Počítam…", async () => {
           try {
             const baseAddress = (settingsCache && settingsCache.company_base_address) ? settingsCache.company_base_address : s_company_base.value;
-            if (!baseAddress) { showError("Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
+            if (!baseAddress) { showError(typeof auth !== "undefined" && auth.session && auth.session.role !== "admin" ? "Adresu sídla/základne musí najprv vyplniť správca v Nastaveniach." : "Najprv vyplň v Nastaveniach adresu sídla/základne."); return; }
             if (!c_addr.value) { showError("Zadaj adresu zákazníka."); return; }
             const q = `base_address=${encodeURIComponent(baseAddress)}&destination_address=${encodeURIComponent(c_addr.value)}`;
             const estimate = await callApi(`/distance-estimate?${q}`);
@@ -3579,8 +3611,8 @@
       }
 
       // The cookie session is checked right before a file is opened (after an expiry the new tab would show raw JSON): 200 opens the file,
-      // 401 shows the login card, anything else is an error line. Only the tab itself is opened inside the click, because Safari refuses
-      // a tab opened after a network answer; it stays empty until the check passes and is closed otherwise.
+      // 401 shows the login card, anything else is an error line. (Checked in Chromium: opening an empty tab first, to keep the click
+      // for Safari's popup blocker, left a blank tab behind after the download, so the order is: check, then open.)
       async function sessionState() {
         try {
           const res = await fetch("/auth/session");
@@ -3591,13 +3623,8 @@
       }
 
       async function openDownload(url) {
-        const tab = window.open("", "_blank");
         const state = await sessionState();
-        if (state === "ok") {
-          if (tab) tab.location.href = url; else window.open(url, "_blank");
-          return;
-        }
-        if (tab) tab.close();
+        if (state === "ok") { window.open(url, "_blank"); return; }
         if (state === "error") showError("Server neodpovedá, súbor sa neotvoril. Skús to znova.");
       }
 
@@ -3677,7 +3704,7 @@
         showLoginCard({ mode: "error" });
       }
 
-      function setLoginMode(mode) { login_card.setAttribute("data-mode", mode); }
+      function setLoginMode(mode) { auth.mode = mode; login_card.setAttribute("data-mode", mode); }
 
       // The login card covers the page; the page below becomes inert (no Tab into it) and keeps its state, so typed-in work survives a re-login.
       function showLoginCard(opts) {
@@ -3767,7 +3794,14 @@
         clearT(timer);
         setLoginBusy(false);
         if (failure) { loginProblem(failure, false); return; }
-        if (res.status === 200) { login_password.value = ""; await enterApp(payload); return; }
+        if (res.status === 200) {
+          // the cookie must really be stored before the card goes away (it is not when the page runs over plain http where the server issues Secure cookies): ask once
+          const check = await sessionAfterLogin();
+          if (check.session) { login_password.value = ""; await enterApp(check.session); return; }
+          loginProblem(check.problem, false);
+          return;
+        }
+        if (res.status === 429 && payload && payload.busy) { loginProblem(payload.detail || "Server je zaneprázdnený, skús to za chvíľu.", false); return; }   // the hash queue is full: a plain message, retry at once
         if (res.status === 429) {
           const header = res.headers && typeof res.headers.get === "function" ? Number(res.headers.get("Retry-After")) : 0;
           startLoginWait(Number(payload && payload.retry_after) || header || 60);
@@ -3775,6 +3809,16 @@
         }
         const detail = payload && typeof payload.detail === "string" ? payload.detail : "Prihlásenie sa nepodarilo.";
         loginProblem(detail, res.status === 401);
+      }
+
+      // One GET /auth/session right after a successful login: { session } when the cookie works, otherwise { problem } for the card (no second try, no loop).
+      async function sessionAfterLogin() {
+        try {
+          const res = await fetch("/auth/session");
+          if (res.status === 200) return { session: await readApiPayload(res) };
+          if (res.status === 401) return { problem: "Prihlásenie sa nepodarilo uložiť. Otvor aplikáciu cez https://… alebo cez adresu servera s portom." };
+        } catch (_) { /* falls through */ }
+        return { problem: "Server neodpovedá. Skús to znova." };
       }
 
       // The lock after too many wrong passwords: a ring and digits with the server's seconds. The sentence is announced once, not every second.
@@ -3892,12 +3936,22 @@
         if (res.status === 204) return null;
         const payload = await readApiPayload(res);
         if (res.status === 401) return "Platnosť prihlásenia vypršala.";
+        if (res.status === 429 && !(payload && payload.busy)) auth.retryAfter = Number(payload && payload.retry_after) || Number(res.headers && res.headers.get && res.headers.get("Retry-After")) || 0;   // the same per-name wait as the login
         return payload && typeof payload.detail === "string" ? payload.detail : "Heslo sa nepodarilo zmeniť.";
+      }
+
+      // After a 429 of the password change the button waits as long as the server says (the sentence under the form carries the seconds).
+      function lockAfterWait(button, setT = setTimeout) {
+        const seconds = auth.retryAfter;
+        auth.retryAfter = 0;
+        if (!(seconds > 0)) return;
+        button.setAttribute("aria-disabled", "true");
+        setT(() => button.removeAttribute("aria-disabled"), seconds * 1000);
       }
 
       async function submitForcedChange(event) {
         if (event && event.preventDefault) event.preventDefault();
-        if (auth.busy) return;
+        if (auth.busy || change_submit.getAttribute("aria-disabled") === "true") return;
         auth.busy = true;
         change_submit.setAttribute("aria-busy", "true");
         change_submit.textContent = "Mením…";
@@ -3906,7 +3960,7 @@
         auth.busy = false;
         change_submit.removeAttribute("aria-busy");
         change_submit.textContent = "Zmeniť heslo";
-        if (problem) { change_error.textContent = problem; change_current.focus(); return; }
+        if (problem) { change_error.textContent = problem; lockAfterWait(change_submit); change_current.focus(); return; }
         await enterApp({ ...auth.session, must_change_password: false });
       }
 
@@ -3947,7 +4001,7 @@
         const id = Number(user.id);
         const guard = own ? " disabled title='Sám seba nemôžeš vypnúť, zmazať ani zmeniť na bežného používateľa.'" : "";
         return [
-          `<button class='btn-small' onclick='userAction("reset", ${id})'>Nové heslo</button>`,
+          own ? `<button class='btn-small' disabled title='Svoje heslo meň v časti Môj účet.'>Nové heslo</button>` : `<button class='btn-small' onclick='userAction("reset", ${id})'>Nové heslo</button>`,
           Number(user.locked_for_seconds) > 0 ? `<button class='btn-small' onclick='userAction("unlock", ${id})'>Odomknúť</button>` : "",
           `<button class='btn-small'${guard} onclick='userAction("toggle", ${id})'>${user.is_active ? "Vypnúť" : "Zapnúť"}</button>`,
           `<button class='btn-small'${user.role === "admin" ? guard : ""} onclick='userAction("role", ${id})'>${user.role === "admin" ? "Urobiť používateľom" : "Urobiť správcom"}</button>`,
@@ -3958,7 +4012,7 @@
       function usersTableHtml(data, session) {
         const head = "<thead><tr><th>Meno</th><th>Rola</th><th>Stav</th><th>Posledné prihlásenie</th><th class='actions-col'>Akcie</th></tr></thead>";
         const emergency = data.emergency && data.emergency.name
-          ? `<tr><td>${esc(data.emergency.name)}<br><small class='muted'>núdzový účet</small></td><td>správca</td><td>Núdzový účet</td><td>–</td><td class='actions-col'><span class='muted' style='margin:0;white-space:normal;'>Spravuje sa v nastaveniach servera (Portainer). Zostáva ako záložný kľúč.</span></td></tr>`
+          ? `<tr><td>${esc(data.emergency.name)}<br><small class='muted'>núdzový účet</small></td><td data-label='Rola'>správca</td><td data-label='Stav'>Núdzový účet</td><td data-label='Posledné prihlásenie'>–</td><td class='actions-col'><span class='muted' style='margin:0;white-space:normal;'>Spravuje sa v nastaveniach servera (Portainer). Zostáva ako záložný kľúč.</span></td></tr>`
           : "";
         const rows = (data.users || []).map(user => {
           const own = Boolean(session && !session.emergency && session.name === user.name);
@@ -3966,7 +4020,7 @@
           if (Number(user.locked_for_seconds) > 0) state.push(`dočasne zamknutý (${Number(user.locked_for_seconds)} s)`);
           if (user.must_change_password) state.push("musí zmeniť heslo");
           const shown = user.display_name ? `<br><small class='muted'>${esc(user.display_name)}</small>` : "";
-          return `<tr><td>${esc(user.name)}${shown}</td><td>${esc(roleLabel({ role: user.role }))}</td><td>${esc(state.join(", "))}</td><td>${esc(formatLoginTime(user.last_login_at))}</td><td class='actions-col'><div class='actions users-actions'>${userRowActions(user, own)}</div></td></tr>`;
+          return `<tr><td>${esc(user.name)}${shown}</td><td data-label='Rola'>${esc(roleLabel({ role: user.role }))}</td><td data-label='Stav'>${esc(state.join(", "))}</td><td data-label='Posledné prihlásenie'>${esc(formatLoginTime(user.last_login_at))}</td><td class='actions-col'><div class='actions users-actions'>${userRowActions(user, own)}</div></td></tr>`;
         }).join("");
         return `${head}<tbody>${emergency}${rows}</tbody>`;
       }
@@ -4041,7 +4095,7 @@
         const reset = userDialog.mode === "reset";
         const name = u_name.value.trim();
         const password = u_password.value;
-        if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno: 3 až 32 znakov, písmená bez diakritiky, číslice, bodka, podčiarkovník alebo pomlčka.", true); u_name.focus(); return; }
+        if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno môže obsahovať len písmená bez diakritiky, číslice, bodku, podčiarkovník a pomlčku (3 až 32 znakov).", true); u_name.focus(); return; }
         if (password.length < 15) { announce("Heslo musí mať aspoň 15 znakov.", true); u_password.focus(); return; }
         userDialog.busy = true;
         try {
@@ -4086,12 +4140,12 @@
 
       async function submitAccountPassword(event) {
         if (event && event.preventDefault) event.preventDefault();
-        if (auth.busy) return;
+        if (auth.busy || account_submit.getAttribute("aria-disabled") === "true") return;
         auth.busy = true;
         account_error.textContent = "";
         const problem = await changeOwnPassword(account_current.value, account_new.value, account_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
         auth.busy = false;
-        if (problem) { account_error.textContent = problem; account_current.focus(); return; }
+        if (problem) { account_error.textContent = problem; lockAfterWait(account_submit); account_current.focus(); return; }
         account_current.value = ""; account_new.value = ""; account_repeat.value = "";
         announce("Heslo bolo zmenené. Ostatné prihlásenia sa ukončili.");
       }

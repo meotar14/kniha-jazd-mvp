@@ -21,7 +21,7 @@ async function fetch(path, cfg) { calls.push(path); const s = nextStatus, b = ne
 function showLoginCard(opts) { promptCount += 1; }
 const document = { getElementById: () => null, activeElement: null };
 """
-API_FUNCS = ["auth", "apiFetch", "onAuthLost", "readApiPayload", "apiErrorText", "apiFailure", "validationDetailText", "callApi"]
+API_FUNCS = ["auth", "apiFetch", "onAuthLost", "onMustChange", "readApiPayload", "apiErrorText", "apiFailure", "validationDetailText", "callApi"]
 
 
 def enclosing_function(text, pos):
@@ -32,7 +32,7 @@ def enclosing_function(text, pos):
 
 def test_every_raw_fetch_sits_in_one_of_the_allowed_functions():
     # callApi and the three uploads go through apiFetch; only the wrapper, the session check, the login, the logout and the download guard fetch directly
-    allowed = {"apiFetch", "startPage", "submitLogin", "signOut", "sessionState"}
+    allowed = {"apiFetch", "startPage", "submitLogin", "sessionAfterLogin", "signOut", "sessionState"}
     found = {enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"(?<![\w.])fetch\(", SCRIPT)}
     assert found <= allowed, found - allowed
     assert "apiFetch" in found
@@ -127,10 +127,12 @@ def test_the_page_starts_with_startPage_and_bootstrap_stays_for_the_tests():
     assert not re.search(r"^\s*bootstrap\(\);", SCRIPT, re.M)
 
 
-LOGIN_FUNCS = ["auth", "LOGIN_LIMITS", "readApiPayload", "loginProblem", "setLoginBusy", "startLoginWait", "stopLoginWait", "tickLoginWait", "submitLogin"]
+LOGIN_FUNCS = ["auth", "LOGIN_LIMITS", "readApiPayload", "loginProblem", "sessionAfterLogin", "setLoginBusy", "startLoginWait", "stopLoginWait", "tickLoginWait", "submitLogin"]
 LOGIN_STUBS = DOM + """
-let reply = null, hang = false, enterCalls = [], fetchCalls = [];
+let reply = null, hang = false, enterCalls = [], fetchCalls = [], sessionCalls = [];
+let sessionStatus = 200, sessionBody = null;
 async function fetch(path, cfg) {
+  if (path === "/auth/session") { sessionCalls.push(1); return { ok: sessionStatus < 400, status: sessionStatus, text: async () => JSON.stringify(sessionBody || reply.body || {}) }; }
   fetchCalls.push({ path, body: JSON.parse(cfg.body), method: cfg.method });
   if (hang) return new Promise((_, rej) => cfg.signal.addEventListener("abort", () => rej(new Error("aborted"))));
   return { ok: reply.status < 400, status: reply.status, text: async () => JSON.stringify(reply.body || {}), headers: { get: () => null } };
@@ -265,7 +267,7 @@ def test_login_card_sits_outside_the_app_and_the_shake_respects_reduced_motion()
     assert re.search(r"\.login-card\.shake\s*\{[^}]*animation:[^;]*450ms", style)
 
 
-FORCED_FUNCS = ["auth", "readApiPayload", "apiFetch", "changeOwnPassword", "submitForcedChange"]
+FORCED_FUNCS = ["auth", "readApiPayload", "apiFetch", "changeOwnPassword", "lockAfterWait", "submitForcedChange"]
 FORCED_STUBS = DOM + """
 let reply = null, sent = [], enterCalls = [];
 async function fetch(path, cfg) { sent.push({ path, body: JSON.parse(cfg.body) }); return { ok: reply.status < 400, status: reply.status, text: async () => JSON.stringify(reply.body || {}) }; }
@@ -408,9 +410,9 @@ def test_users_table_escapes_values_marks_the_emergency_row_read_only_and_guards
     emergency_row = html[html.index("root"):html.index("anna")]
     assert "<button" not in emergency_row                                                  # read-only
     own_row = re.search(r"<tr>(?:(?!</tr>).)*>boss<(?:(?!</tr>).)*</tr>", html, re.S).group(0)
-    assert own_row.count("disabled") == 3                                                 # not off, not demote, not delete
+    assert own_row.count("disabled") == 4 and "Svoje heslo meň v časti Môj účet." in own_row   # no new password (Môj účet), not off, not demote, not delete
     assert "Odomknúť" in html[html.index("off"):] and "Zapnúť" in html[html.index("off"):] and "Odomknúť" not in html[:html.index("off")]
-    assert "musí zmeniť heslo" in html and 'userAction("reset", 1)' in html
+    assert "musí zmeniť heslo" in html and 'userAction("reset", 1)' in html and 'userAction("reset", 2)' not in html
 
 
 @needs_node
@@ -463,7 +465,7 @@ def test_add_user_dialog_checks_the_input_then_creates_and_shows_the_password_on
       await submitUserDialog({ preventDefault() {} });
       console.log(JSON.stringify({ msgs, none, calls, loaded: usersLoaded, result: user_result.cls.has("is-hidden"), pw: user_result_pw.textContent, form: user_form.cls.has("is-hidden"), focus: focusLog.slice() }));
     """)
-    assert out["msgs"][0].startswith("Meno: 3 až 32 znakov") and out["msgs"][1] == "Heslo musí mať aspoň 15 znakov." and out["none"] == 0
+    assert out["msgs"][0] == "Meno môže obsahovať len písmená bez diakritiky, číslice, bodku, podčiarkovník a pomlčku (3 až 32 znakov)." and out["msgs"][1] == "Heslo musí mať aspoň 15 znakov." and out["none"] == 0
     assert out["calls"] == [["POST", "/users", {"name": "anna.n", "display_name": None, "role": "user", "password": "Abcdefghjkmnpqrs"}]]
     assert out["loaded"] == 1 and out["result"] is False and out["pw"] == "Abcdefghjkmnpqrs" and out["form"] is True
     assert out["focus"][-1] == "user_result_done"   # the focus stays in the dialog (Escape then wipes the password)
@@ -494,7 +496,7 @@ async function changeOwnPassword() { return problem; }
 function announce(t) { said.push(t); }
 function roleLabel(s) { return s.emergency ? "núdzový účet" : "správca"; }
 """
-    out = run_node(stubs, ["auth", "renderAccount", "submitAccountPassword"], """
+    out = run_node(stubs, ["auth", "renderAccount", "lockAfterWait", "submitAccountPassword"], """
       renderAccount({ name: "root", display_name: "root", role: "admin", emergency: true });
       const emergency = { form: account_form.cls.has("is-hidden"), note: account_emergency_note.cls.has("is-hidden") };
       renderAccount({ name: "anna", display_name: "Anna", role: "admin", emergency: false });
@@ -535,7 +537,7 @@ function openModalById(id, focus) { opened.push([id, focus]); } function closeMo
 def test_account_and_users_cards_live_in_the_one_settings_grid_with_unique_ids_and_password_manager_attributes():
     nastavenia = HTML[HTML.index('<section id="tab-nastavenia"'):HTML.index('<div class="modal" id="modal_trip"')]
     assert nastavenia.count('<div class="grid">') == 1
-    account = re.search(r'<div class="card" id="account_card">.*?</form>', nastavenia, re.S).group(0)
+    account = re.search(r'<div class="card card-account" id="account_card">.*?</form>', nastavenia, re.S).group(0)
     assert 'id="account_title" tabindex="-1">Môj účet</h2>' in account and 'autocomplete="current-password"' in account and account.count('autocomplete="new-password"') == 2
     assert re.search(r'<input[^>]*id="account_name"[^>]*autocomplete="username"', account)
     users = re.search(r'<div class="card card-wide admin-only" id="users_card">.*?</table>', nastavenia, re.S).group(0)
@@ -581,9 +583,8 @@ def test_admin_only_controls_carry_the_class_and_the_stylesheet_hides_them_unles
 
 DOWNLOAD_FUNCTIONS = ["downloadBackupJson", "downloadTripsCsv", "downloadTripsXlsx", "downloadMonthPlanFullXlsx", "downloadFilteredTripsCsv", "downloadFilteredTripsXlsx", "downloadReportCsv"]
 DOWNLOAD_STUBS = """
-const events = []; let status = 200, openReturnsNull = false, fetchThrows = false, prompts = 0;
-const blank = { location: { set href(v) { events.push("go:" + v); } }, close() { events.push("close"); } };
-const window = { open(url, target) { events.push("open:" + url); return openReturnsNull ? null : blank; } };
+const events = []; let status = 200, fetchThrows = false, prompts = 0;
+const window = { open(url, target) { events.push("open:" + url); } };
 async function fetch(path) { events.push("fetch:" + path); if (fetchThrows) throw new Error("net"); return { status }; }
 function onAuthLost() { prompts += 1; }
 function showError(m) { events.push("error:" + m); }
@@ -607,18 +608,15 @@ def test_download_goes_through_only_after_a_200_session_check():
         await openDownload("/trips.csv?x=1");
         runs[label] = events.slice();
       }
-      events.length = 0; status = 200; openReturnsNull = true;      // a popup blocker: the file is opened the plain way once the check passed
-      await openDownload("/a.xlsx"); runs.blocked = events.slice();
-      events.length = 0; openReturnsNull = false; fetchThrows = true;
+      events.length = 0; status = 200; fetchThrows = true;
       await openDownload("/a.xlsx"); runs.net = events.slice();
       console.log(JSON.stringify({ runs, prompts }));
     """)
     runs = out["runs"]
-    assert runs["ok"] == ["open:", "fetch:/auth/session", "go:/trips.csv?x=1"]           # a tab opened inside the click (Safari blocks one opened after an await), loaded only on 200
-    assert runs["expired"] == ["open:", "fetch:/auth/session", "close"] and out["prompts"] == 1   # 401: the file is never requested, the login card appears
-    assert runs["down"][:3] == ["open:", "fetch:/auth/session", "close"] and runs["down"][3].startswith("error:") and not any(e.startswith("go:") for e in runs["down"])
-    assert runs["blocked"] == ["open:", "fetch:/auth/session", "open:/a.xlsx"]
-    assert runs["net"][-1].startswith("error:") and not any(e.startswith("go:") or e.startswith("open:/") for e in runs["net"])
+    assert runs["ok"] == ["fetch:/auth/session", "open:/trips.csv?x=1"]                      # the check first, then the file
+    assert runs["expired"] == ["fetch:/auth/session"] and out["prompts"] == 1                 # 401: the file is never requested, the login card appears
+    assert runs["down"][0] == "fetch:/auth/session" and runs["down"][1].startswith("error:") and len(runs["down"]) == 2
+    assert runs["net"][0] == "fetch:/auth/session" and runs["net"][1].startswith("error:") and len(runs["net"]) == 2
 
 
 # ---------------------------------------------------------------- P7: the Sviatky list scrolls inside a fixed height
@@ -712,3 +710,112 @@ def test_user_text_is_only_ever_written_with_textContent_in_the_chip_dialogs_and
                           "askConfirm": ["confirm_title.textContent", "confirm_text.textContent"]}.items():
         code = extract_function(SCRIPT, name)
         assert all(n in code for n in needles), name
+
+
+@needs_node
+def test_a_401_during_the_forced_change_leaves_the_change_pane_but_parallel_401s_still_prompt_once():
+    out = run_node(API_STUBS + "const login_card = { setAttribute() {} };", ["auth", "apiFetch", "onAuthLost", "setLoginMode"], """
+      nextStatus = 401;
+      setLoginMode("change"); auth.prompting = true;          // the forced change is open and its session is gone
+      await apiFetch("/auth/password");
+      const afterChange = promptCount;
+      setLoginMode("login");                                  // showLoginCard (stubbed here) would have done this: now an ordinary card
+      await Promise.all([apiFetch("/a"), apiFetch("/b")]);
+      console.log(JSON.stringify({ afterChange, later: promptCount }));
+    """)
+    assert out == {"afterChange": 1, "later": 1}
+
+
+@needs_node
+def test_a_plain_user_is_not_sent_to_a_form_he_cannot_see():
+    stubs = "const esc = v => String(v); let auth = { session: null };"
+    out = run_node(stubs, ["contextStateHtml"], """
+      const cases = {};
+      for (const [label, session] of [["unknown", null], ["admin", { role: "admin" }], ["user", { role: "user" }]]) {
+        auth.session = session;
+        cases[label] = [contextStateHtml("missing", false, false), contextStateHtml("missing", true, false), contextStateHtml("missing", true, true)];
+      }
+      console.log(JSON.stringify(cases));
+    """)
+    for label in ("unknown", "admin"):
+        assert "goToEvidence('auta')" in out[label][0] and "goToEvidence('vodici')" in out[label][1] and "startNewPlanFromContext" in out[label][2]
+    assert "<button" not in out["user"][0] and "Požiadaj správcu" in out["user"][0] and "<button" not in out["user"][1] and "Požiadaj správcu" in out["user"][1]
+    assert "startNewPlanFromContext" in out["user"][2]       # a plan is the user's own work
+
+
+ADDENDUM_STUBS = API_STUBS + """
+function onMustChangeSeen() {}
+const login_card = { setAttribute() {} };
+"""
+
+
+@needs_node
+def test_429_anywhere_is_a_plain_error_and_the_forced_change_403_opens_the_change_step_without_an_error_line():
+    stubs = ADDENDUM_STUBS.replace("function showLoginCard(opts) { promptCount += 1; }", "const cards = []; function showLoginCard(opts) { promptCount += 1; cards.push(opts); }")
+    stubs = stubs.replace("return { ok: s < 400, status: s, text: async () => JSON.stringify(b) };", "const r = { ok: s < 400, status: s, text: async () => JSON.stringify(b) }; r.clone = () => ({ text: async () => JSON.stringify(b) }); return r;")
+    stubs += "const out = { textContent: '' }; const announced = []; function announce(t, e) { announced.push(t); }\nfunction showFieldErrors() {}\n"
+    out = run_node(stubs, API_FUNCS + ["showError"], """
+      nextStatus = 429; nextBody = { detail: "Príliš veľa neúspešných pokusov, skús o chvíľu.", retry_after: 1 };
+      try { await callApi("/trips"); } catch (e) { showError(e); }
+      const afterRate = { prompts: promptCount, announced: announced.slice() };
+      nextStatus = 403; nextBody = { detail: "Najprv si zmeň heslo." };
+      let e403 = null; try { await callApi("/users"); } catch (e) { e403 = e; showError(e); }
+      nextBody = { detail: "Na túto akciu treba oprávnenie správcu." };
+      auth.prompting = false; auth.mode = "login"; let eAdmin = null; try { await callApi("/vehicles", "POST", {}); } catch (e) { eAdmin = e; showError(e); }
+      console.log(JSON.stringify({ afterRate, cards, announced, mustChange: e403.mustChange === true, session: auth.session, adminMust: eAdmin.mustChange === true }));
+    """)
+    assert out["afterRate"] == {"prompts": 0, "announced": ["Chyba 429: Príliš veľa neúspešných pokusov, skús o chvíľu."]}      # a rate limit is no login state
+    assert out["cards"] == [{"mustChange": True}] and out["mustChange"] is True and out["session"] == {"must_change_password": True}
+    assert out["announced"] == ["Chyba 429: Príliš veľa neúspešných pokusov, skús o chvíľu.", "Chyba 403: Na túto akciu treba oprávnenie správcu."]   # the forced-change 403 itself says nothing; a role 403 does
+    assert out["adminMust"] is False
+
+
+@needs_node
+def test_a_429_of_the_password_change_shows_the_sentence_and_keeps_the_button_waiting_for_the_seconds():
+    out = run_node(FORCED_STUBS + "function setTimeout(fn, ms) { return 1; }\n", FORCED_FUNCS, """
+      auth.session = { name: "anna", must_change_password: true };
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      change_current.value = "old"; change_new.value = "n".repeat(16); change_repeat.value = "n".repeat(16);
+      const timers = [];
+      await submitForcedChange({ preventDefault() {} });
+      const first = { text: change_error.textContent, aria: change_submit.getAttribute("aria-disabled"), retry: auth.retryAfter, sent: sent.length };
+      await submitForcedChange({ preventDefault() {} });            // a second Enter while the wait runs: nothing is sent
+      console.log(JSON.stringify({ first, sentAfter: sent.length }));
+    """)
+    assert out["first"] == {"text": "Prihlásenie je dočasne zamknuté, skús o 30 s.", "aria": "true", "retry": 0, "sent": 1} and out["sentAfter"] == 1
+
+
+@needs_node
+def test_after_a_login_the_cookie_is_checked_once_before_the_card_goes_away():
+    out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
+      const runs = {};
+      login_name.value = "anna"; login_password.value = "x"; reply = { status: 200, body: { name: "anna", role: "user", must_change_password: false } };
+      sessionStatus = 200; sessionBody = { name: "anna", role: "user", must_change_password: false, display_name: "Anna" };
+      await submitLogin({ preventDefault() {} });
+      runs.ok = { enter: enterCalls.slice(), sessions: sessionCalls.length, pw: login_password.value };
+      enterCalls.length = 0; sessionCalls.length = 0; login_password.value = "x"; sessionStatus = 401;        // the cookie was not stored
+      await submitLogin({ preventDefault() {} });
+      runs.nocookie = { enter: enterCalls.slice(), sessions: sessionCalls.length, err: login_error.textContent, pw: login_password.value, shake: login_card.cls.has("shake") };
+      sessionStatus = 503; sessionCalls.length = 0;
+      await submitLogin({ preventDefault() {} });
+      runs.down = { enter: enterCalls.slice(), sessions: sessionCalls.length, err: login_error.textContent };
+      console.log(JSON.stringify(runs));
+    """)
+    assert out["ok"] == {"enter": ["anna"], "sessions": 1, "pw": ""}
+    assert out["nocookie"] == {"enter": [], "sessions": 1, "err": "Prihlásenie sa nepodarilo uložiť. Otvor aplikáciu cez https://… alebo cez adresu servera s portom.", "pw": "x", "shake": False}
+    assert out["down"] == {"enter": [], "sessions": 1, "err": "Server neodpovedá. Skús to znova."}      # one check per login, never a loop
+
+
+@needs_node
+def test_a_busy_server_is_a_plain_message_and_the_lock_keeps_its_ring():
+    out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
+      login_name.value = "anna"; login_password.value = "x";
+      reply = { status: 429, body: { detail: "Server je zaneprázdnený, skús to za chvíľu.", retry_after: 2, busy: true } };
+      await submitLogin({ preventDefault() {} });
+      const busy = { err: login_error.textContent, ring: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled"), wait: auth.wait };
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      await submitLogin({ preventDefault() {} });                  // the next try goes out at once and now meets the lock
+      console.log(JSON.stringify({ busy, ringAfterLock: login_wait.cls.has("show"), calls: fetchCalls.length }));
+    """)
+    assert out["busy"] == {"err": "Server je zaneprázdnený, skús to za chvíľu.", "ring": False, "aria": None, "wait": None}
+    assert out["ringAfterLock"] is True and out["calls"] == 2
