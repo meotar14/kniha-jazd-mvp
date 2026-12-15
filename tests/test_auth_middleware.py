@@ -208,7 +208,7 @@ def test_exempt_head_and_ui_query(method, path):
 
 
 @pytest.mark.parametrize("method,url", [
-    ("GET", "/health?x=1"), ("GET", "/meta?x=1"), ("GET", "/health/"), ("GET", "/ui/"), ("GET", "/uix"), ("GET", "/UI"), ("POST", "/ui"),
+    ("GET", "/health?x=1"), ("GET", "/meta?x=1"), ("GET", "/health/"), ("GET", "/uix"), ("GET", "/UI"), ("POST", "/ui"),
     ("POST", "/health"), ("GET", "/auth/login"), ("POST", "/auth/session"), ("GET", "/auth/logout"), ("GET", "/assets/x.png"),
     ("GET", "/auth/session/"), ("GET", "/auth/password"), ("POST", "/auth/password"), ("GET", "/users"),
 ])
@@ -274,10 +274,11 @@ def test_failed_basic_budget_gives_429_without_sleep_and_a_correct_password_stil
     monkeypatch.setattr(auth, "monotonic", lambda: now[0])
     c = mini_app()
     bad = basic_header("zly", "zle-heslo-123456")
-    assert [c.get("/who", headers=bad).status_code for _ in range(5)] == [401] * 5
-    assert calls == [1.0] * 5
+    # round 1 (R2): the budget is now 1 per second sustained (was 5 per second); same guarantees, tighter number
+    assert c.get("/who", headers=bad).status_code == 401
+    assert calls == [1.0]
     r = c.get("/who", headers=bad)
-    assert r.status_code == 429 and r.headers["retry-after"] == "1" and calls == [1.0] * 5  # no sleep
+    assert r.status_code == 429 and r.headers["retry-after"] == "1" and calls == [1.0]  # no sleep
     assert "detail" in r.json() and "www-authenticate" not in r.headers
     assert c.get("/who", headers=GOOD).status_code == 200  # never locks the account
     now[0] += 1.01

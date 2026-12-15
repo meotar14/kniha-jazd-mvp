@@ -84,8 +84,23 @@ async def _hash(password: str) -> str:
     except passwords.PasswordTooLong:
         raise _bad("Heslo je príliš dlhé.") from None
     except passwords.HashBusy:
-        raise HTTPException(status_code=429, detail="Server je zaneprázdnený, skús to o chvíľu znova.",
+        raise HTTPException(status_code=429, detail="Server je zaneprázdnený, skús to za chvíľu.",
                             headers={"Retry-After": str(QUEUE_RETRY_SECONDS)}) from None
+
+
+def warn_emergency_name_collision(factory) -> None:
+    """Start-up check, best effort: a web user whose name equals the emergency name (after casefold) is confusing
+    (the emergency account wins at login). Logs a WARNING without the name; any error is ignored, start is never blocked."""
+    try:
+        db = factory()
+        try:
+            clash = db.execute(select(models.User.id).where(models.User.name_key == settings.app_username.casefold())).first()
+        finally:
+            db.close()
+        if clash:
+            log.warning("Existuje používateľ s rovnakým menom ako núdzový účet. Núdzový účet má pri prihlásení prednosť; premenuj alebo zmaž toho používateľa.")
+    except Exception:  # noqa: BLE001 - must never block the start
+        pass
 
 
 def _get(db: Session, user_id: int) -> models.User:
@@ -187,6 +202,8 @@ def _set_password(db: Session, user_id: int, pw_hash: str) -> str:
 @router.put("/{user_id}/password", status_code=204)
 async def reset_password(user_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
     data = await _body(request)
+    if request.scope["auth"].user_id == user_id:
+        raise _bad("Svoje heslo meň v časti Môj účet.")
     await run_in_threadpool(_get, db, user_id)  # 404 before any hashing
     password = _check_password(data.get("password"))
     pw_hash = await _hash(password)

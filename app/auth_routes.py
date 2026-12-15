@@ -151,6 +151,12 @@ async def _db(request: Request, fn: Callable[..., Any], *args: Any) -> Any:
     return await anyio.to_thread.run_sync(job)
 
 
+def _busy_reply() -> JSONResponse:
+    """The hash queue is full: not a lock, so a different body (the page must not show a lock countdown)."""
+    return JSONResponse({"detail": "Server je zaneprázdnený, skús to za chvíľu.", "retry_after": QUEUE_RETRY_SECONDS, "busy": True},
+                        status_code=429, headers={"Retry-After": str(QUEUE_RETRY_SECONDS)})
+
+
 def _wait_reply(seconds: int) -> JSONResponse:
     seconds = max(1, int(seconds))
     return JSONResponse({"detail": f"Prihlásenie je dočasne zamknuté, skús o {seconds} s.", "retry_after": seconds},
@@ -215,7 +221,7 @@ async def login(request: Request) -> Response:
         try:
             ok = await passwords.verify_password(password, stored)  # exactly one scrypt, real or dummy
         except passwords.HashBusy:
-            return _wait_reply(QUEUE_RETRY_SECONDS)
+            return _busy_reply()
         if ok and account is not None:
             token = await _db(request, _open_session, account.user_id)
             throttle.clear(key)
@@ -238,13 +244,14 @@ async def _login_emergency(request: Request, password: str) -> Response:
         log.info("login ok: emergency account")
         return _login_ok(request, token, {"name": settings.app_username, "display_name": settings.app_username, "role": "admin",
                                           "emergency": True, "must_change_password": False})
-    if auth.BasicAuthMiddleware._failed_budget_spent():
-        return _wait_reply(1)
+    budget_wait = auth.BasicAuthMiddleware._failed_budget_wait()
+    if budget_wait:
+        return _wait_reply(budget_wait)
     auth.record_failed_basic()
     try:
         await passwords.verify_password(password, passwords.dummy_hash())  # same cost as any other failure
     except passwords.HashBusy:
-        return _wait_reply(QUEUE_RETRY_SECONDS)
+        return _busy_reply()
     log.info("login failed: emergency account")
     await _failure_delay()
     return JSONResponse(GENERIC_FAILURE, status_code=401)
@@ -320,7 +327,7 @@ async def change_password(request: Request) -> Response:
         try:
             ok = await passwords.verify_password(current, loaded[0])
         except passwords.HashBusy:
-            return _wait_reply(QUEUE_RETRY_SECONDS)
+            return _busy_reply()
         if not ok:
             throttle.failed(key)
             log.info("password change refused: wrong current password: %s", ctx.name)
@@ -335,7 +342,7 @@ async def change_password(request: Request) -> Response:
         except passwords.PasswordTooLong:
             return JSONResponse({"detail": "Nové heslo je príliš dlhé."}, status_code=400)
         except passwords.HashBusy:
-            return _wait_reply(QUEUE_RETRY_SECONDS)
+            return _busy_reply()
         await _db(request, _store_new_password, ctx.user_id, new_hash, _own_token(request))
         log.info("password changed: %s", ctx.name)
         return Response(status_code=204)

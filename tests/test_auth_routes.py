@@ -241,8 +241,9 @@ def test_emergency_account_is_never_locked(client, db, clockless):
 
 def test_emergency_login_failures_spend_the_global_budget_but_a_correct_password_passes(client, db, clockless):
     c = anon_client()
-    codes = [login(c, TEST_USERNAME, "ine-heslo-1234567").status_code for _ in range(8)]
-    assert codes[:5] == [401] * 5 and codes[5:] == [429] * 3
+    # round 1 (R2): 1 failure per second sustained (was 5 per second)
+    codes = [login(c, TEST_USERNAME, "ine-heslo-1234567").status_code for _ in range(4)]
+    assert codes == [401, 429, 429, 429]
     assert login(c, TEST_USERNAME, TEST_PASSWORD).status_code == 200
 
 

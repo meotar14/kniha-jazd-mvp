@@ -12,6 +12,7 @@ import asyncio
 import base64
 import binascii
 import logging
+import math
 import secrets
 from collections import deque
 from time import monotonic
@@ -31,10 +32,12 @@ log = logging.getLogger("kniha_jazd.auth")
 # A wrong login (credentials were sent) waits this long before the 401 (slows down guessing). Tests set it to 0.
 # Nothing sent at all is answered at once.
 AUTH_FAILURE_DELAY_SECONDS = 1.0
-# Global budget for FAILED Basic attempts: at most this many per window; beyond it an immediate 429 (no sleep).
-# Never locks the account: a correct password always passes.
-FAILED_BASIC_BUDGET = 5
-FAILED_BASIC_WINDOW_SECONDS = 1.0
+# Global budget for FAILED emergency attempts (HTTP Basic AND /auth/login): sustained 1 per second and at most 30 per
+# minute across everyone. The emergency account is the weakest one (always admin, its name is discoverable), so this
+# caps guessing at ~1800 tries an hour whatever the attacker does. Beyond the budget: an immediate 429 with
+# Retry-After and no sleep. Refusals are not counted. It never locks the account: a correct password always passes.
+FAILED_BUDGET_PER_SECOND = 1
+FAILED_BUDGET_PER_MINUTE = 30
 
 COOKIE_NAME = "kj_session"
 MAX_TOKEN_LENGTH = 128
@@ -42,14 +45,18 @@ UNAUTHORIZED_BODY = {"detail": "Treba sa prihlásiť."}
 CROSS_SITE_BODY = {"detail": "Požiadavka z inej stránky sa nepovolila."}
 UNAVAILABLE_BODY = {"detail": "Server je dočasne nedostupný, skús to znova."}
 MUST_CHANGE_BODY = {"detail": "Najprv si zmeň heslo."}
-TOO_MANY_BODY = {"detail": "Príliš veľa neúspešných pokusov, skús o chvíľu.", "retry_after": 1}
+
+
+def too_many_body(seconds: int) -> dict:
+    return {"detail": "Príliš veľa neúspešných pokusov, skús o chvíľu.", "retry_after": seconds}
+
 
 # Open without login, exactly these and nothing else. GET/HEAD /health and /meta (no query string allowed), GET/HEAD
 # /ui (static shell, a query string is fine) and / (302 to /ui), plus the three auth routes that must work without
 # a session. Matching is exact: no prefix, no trailing slash.
 SAFE_READ = frozenset({"GET", "HEAD"})
 EXEMPT_NO_QUERY = frozenset({"/health", "/meta"})
-EXEMPT_ANY_QUERY = frozenset({"/ui", "/"})
+EXEMPT_ANY_QUERY = frozenset({"/ui", "/ui/", "/"})
 EXEMPT_AUTH = frozenset({("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session")})
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -188,11 +195,21 @@ class BasicAuthMiddleware:
         return origin_host != host
 
     @staticmethod
-    def _failed_budget_spent() -> bool:
+    def _failed_budget_wait() -> int:
+        """0 when another failed attempt may be processed, else the seconds until it may."""
         moment = monotonic()
-        while _failed_basic and moment - _failed_basic[0] >= FAILED_BASIC_WINDOW_SECONDS:
+        while _failed_basic and moment - _failed_basic[0] >= 60.0:
             _failed_basic.popleft()
-        return len(_failed_basic) >= FAILED_BASIC_BUDGET
+        wait = 0
+        if sum(1 for t in _failed_basic if moment - t < 1.0) >= FAILED_BUDGET_PER_SECOND:
+            wait = 1
+        if len(_failed_basic) >= FAILED_BUDGET_PER_MINUTE:
+            wait = max(wait, math.ceil(60.0 - (moment - _failed_basic[0])))
+        return max(wait, 1) if wait else 0
+
+    @classmethod
+    def _failed_budget_spent(cls) -> bool:
+        return cls._failed_budget_wait() > 0
 
     @staticmethod
     async def _reply(scope: Scope, receive: Receive, send: Send, status: int, body: dict, headers: dict | None = None) -> None:
@@ -237,7 +254,7 @@ class BasicAuthMiddleware:
             sent = _header(scope, b"authorization") is not None
             if sent and self._emergency_basic_ok(scope):
                 context = sessions.emergency_context("")
-                log.info("emergency account used HTTP Basic: %s %s", scope["method"], scope["path"])
+                log.info("emergency account used HTTP Basic: %s %r", scope["method"], scope["path"])
             elif db_error:
                 await self._reply(scope, receive, send, 503, UNAVAILABLE_BODY)
                 return
@@ -245,8 +262,9 @@ class BasicAuthMiddleware:
                 await self._reply(scope, receive, send, 401, UNAUTHORIZED_BODY)  # nothing sent: no delay
                 return
             else:
-                if self._failed_budget_spent():
-                    await self._reply(scope, receive, send, 429, TOO_MANY_BODY, {"Retry-After": "1"})
+                wait = self._failed_budget_wait()
+                if wait:
+                    await self._reply(scope, receive, send, 429, too_many_body(wait), {"Retry-After": str(wait)})
                     return
                 record_failed_basic()
                 await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)

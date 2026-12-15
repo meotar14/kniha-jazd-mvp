@@ -45,6 +45,11 @@ OPEN_OR_AUTH = {
 }
 
 
+# routes that only exist after the merge with the fixes-backend branch (GET /ui/ is exempt there as well)
+OPTIONAL = {("GET", "/ui/")}
+OPEN_OR_AUTH |= OPTIONAL
+
+
 def _routes():
     out = []
     for route in app.routes:
@@ -65,7 +70,7 @@ def test_no_route_defaults_to_user_every_route_has_an_explicit_decision():
     assert not (ADMIN_ONLY & USER_AND_ADMIN) and not (OPEN_OR_AUTH & (ADMIN_ONLY | USER_AND_ADMIN))
     undecided = sorted(seen - decided)
     assert undecided == [], f"routes without a role decision: {undecided}"
-    stale = sorted(decided - seen)
+    stale = sorted(decided - seen - OPTIONAL)
     assert stale == [], f"decision table lists routes that do not exist: {stale}"
 
 

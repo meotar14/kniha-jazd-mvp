@@ -144,9 +144,12 @@ def test_username_part_with_colon_cannot_authenticate():
 
 
 def test_non_ascii_password_utf8():
+    import app.auth as _auth
+
     c = _mini("žaneta", "Hesielko-čšž-ľščťžýáí")
     assert c.get("/x", headers=basic_header("žaneta", "Hesielko-čšž-ľščťžýáí")).status_code == 200
     assert c.get("/x", headers=basic_header("žaneta", "Hesielko-csz-lsctzyai")).status_code == 401
+    _auth.reset_state()  # round 1 (R2): two WRONG attempts within one second now hit the 1/s failure budget; the test is about encodings
     latin1 = {"Authorization": "Basic " + __import__("base64").b64encode("žaneta:Hesielko-čšž-ľščťžýáí".encode("latin-1", "ignore")).decode()}
     assert c.get("/x", headers=latin1).status_code == 401
 
@@ -432,7 +435,9 @@ def test_inner_space_counts_and_credentials_are_kept_exactly_as_configured():
     s = _settings(app_username="anna", app_password="abcdef ghijkl")  # 12 characters with an inner space
     assert s.app_password == "abcdef ghijkl"
     s = _settings(app_username=" anna ", app_password="  abcdefghij  ")
-    assert (s.app_username, s.app_password) == (" anna ", "  abcdefghij  ")  # no strip at compare time
+    # round 1 (R5): the NAME is stripped once in config (the login form and Basic must compare the same name);
+    # the password is still kept exactly as configured
+    assert (s.app_username, s.app_password) == ("anna", "  abcdefghij  ")
 
 
 def _import_with_env(env_extra, drop=()):

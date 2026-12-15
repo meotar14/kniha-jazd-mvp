@@ -65,7 +65,11 @@ class Settings:
     postgres_host: str = os.getenv("POSTGRES_HOST", "localhost")
     postgres_port: str = os.getenv("POSTGRES_PORT", "5432")
 
-    # Emergency account: one name and password from the environment or from secret files. Required, no default,
+    # Emergency account (permanent, always admin, never stored in the database). It is the weakest account: its name
+    # is discoverable (it is listed in Nastavenia and is the first guess of anyone who knows the app), so the password
+    # is its ONLY protection. Failed attempts share a global budget (1 per second, 30 per minute, see app/auth.py),
+    # a correct password always passes and the account is never locked. Use a long random password (15+ characters;
+    # 10-14 only gives a startup warning). One name and password from the environment or from secret files. Required, no default,
     # no "disabled" mode. The plain variable wins when both are set (an empty one counts as not set).
     app_username: str = os.getenv("APP_USERNAME", "")
     app_password: str = field(default=os.getenv("APP_PASSWORD", ""), repr=False)
@@ -80,6 +84,7 @@ class Settings:
             username = _read_secret_file(self.app_username_file.strip(), "APP_USERNAME_FILE")
         if not password and self.app_password_file.strip():
             password = _read_secret_file(self.app_password_file.strip(), "APP_PASSWORD_FILE")
+        username = username.strip()  # once, here: the login form and Basic must compare the same name
         object.__setattr__(self, "app_username", username)
         object.__setattr__(self, "app_password", password)
         object.__setattr__(self, "app_public_origin", _normalise_origin(self.app_public_origin))
@@ -132,10 +137,12 @@ configure_logging()
 
 def log_startup_warnings(current: Settings | None = None) -> None:
     """A WARNING (never the value) for an emergency password of 10-14 characters: still accepted so existing
-    deployments keep starting, but shorter than the 15 required for web users."""
+    deployments keep starting (never an error: no crash loop), but shorter than the 15 required for web users."""
     current = settings if current is None else current
     if len(current.app_password.strip()) < RECOMMENDED_PASSWORD_LENGTH:
         _log.warning(
-            "Núdzové heslo (APP_PASSWORD) má menej než %d znakov. Predĺž ho; nové heslá používateľov na webe musia mať aspoň %d znakov.",
+            "Núdzové heslo (APP_PASSWORD) má menej než %d znakov. Názov núdzového účtu sa dá zistiť (je v prihlasovacom "
+            "okne a v nastaveniach) a heslo je jediná ochrana tohto správcovského účtu: predĺž ho. "
+            "Nové heslá používateľov na webe musia mať aspoň %d znakov.",
             RECOMMENDED_PASSWORD_LENGTH, RECOMMENDED_PASSWORD_LENGTH,
         )

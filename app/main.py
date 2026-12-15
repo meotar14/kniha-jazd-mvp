@@ -21,7 +21,7 @@ from . import fuel, generator, models, schemas, sessions
 from .auth import BasicAuthMiddleware
 from .auth import require_admin
 from .auth_routes import router as auth_router
-from .users import router as users_router
+from .users import router as users_router, warn_emergency_name_collision
 from .config import log_startup_warnings
 from .db import Base, SessionLocal, engine, get_db
 from .backup import (
@@ -179,6 +179,7 @@ def on_startup() -> None:
     app.state.session_factory = SessionLocal  # set at start, never at import: a missing factory must fail loudly
     sessions.startup_cleanup(SessionLocal)
     log_startup_warnings()
+    warn_emergency_name_collision(SessionLocal)
 
 
 @app.head("/health", include_in_schema=False)
