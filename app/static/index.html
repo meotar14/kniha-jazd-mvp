@@ -4165,9 +4165,11 @@
         if (typeof account_title.scrollIntoView === "function") account_title.scrollIntoView({ block: "start" });
       }
 
-      // Sign out: the server forgets the session and sends a deleting cookie; the page then reloads, so nothing of this user stays in memory.
+      // Sign out: the server forgets the session and sends a deleting cookie; the page then reloads (only after a confirmed 204), so nothing of this user stays in memory.
       async function signOut() {
-        try { await fetch("/auth/logout", { method: "POST" }); } catch (_) { /* the reload shows the login card or the error */ }
+        let confirmed = false;
+        try { const res = await fetch("/auth/logout", { method: "POST" }); confirmed = res.status === 204; } catch (_) { /* not confirmed: said below */ }
+        if (!confirmed) { showError("Odhlásenie sa nepodarilo, skús to znova."); return; }   // the server answers 204 also without a session; anything else means the session may still be alive
         location.reload();
       }
 

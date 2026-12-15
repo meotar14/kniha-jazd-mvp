@@ -345,15 +345,25 @@ def test_escape_closes_the_user_menu_and_returns_focus_and_a_click_outside_close
     assert out == {"stays": True, "closed": True, "focus": ["user_chip"], "insideStays": True, "outside": False}
 
 
+# round 1 (item 3): the page reloads only after a confirmed 204; the old test pinned "reload even when the request fails", which hid a failed sign-out
 @needs_node
-def test_sign_out_posts_the_logout_and_reloads_even_when_the_request_fails():
-    out = run_node(CHIP_STUBS, ["signOut"], """
-      await signOut();
-      const first = { posted: posted.slice(), reloads: reloads.length };
-      logoutFails = true; await signOut();
-      console.log(JSON.stringify({ first, reloads: reloads.length }));
+def test_sign_out_reloads_only_after_a_confirmed_success():
+    out = run_node(CHIP_STUBS + """
+const shown = []; function showError(m) { shown.push(m); }
+let logoutStatus = 204;
+async function fetch(path, cfg) { posted.push(path + " " + cfg.method); if (logoutFails) throw new Error("net"); return { status: logoutStatus, ok: logoutStatus < 400, text: async () => "" }; }
+""", ["signOut"], """
+      const rows = {};
+      await signOut(); rows.ok = { reloads: reloads.length, shown: shown.splice(0) };
+      for (const st of [500, 403]) { logoutStatus = st; const before = reloads.length; await signOut(); rows[st] = { reloaded: reloads.length - before, shown: shown.splice(0) }; }
+      logoutStatus = 204; logoutFails = true; const before = reloads.length; await signOut(); rows.reject = { reloaded: reloads.length - before, shown: shown.splice(0) };
+      console.log(JSON.stringify({ rows, posted: posted.length }));
     """)
-    assert out == {"first": {"posted": ["/auth/logout POST"], "reloads": 1}, "reloads": 2}
+    msg = ["Odhlásenie sa nepodarilo, skús to znova."]
+    assert out["rows"]["ok"] == {"reloads": 1, "shown": []}
+    for k in ("500", "403", "reject"):
+        assert out["rows"][k] == {"reloaded": 0, "shown": msg}, (k, out)
+    assert out["posted"] == 4
 
 
 @needs_node
