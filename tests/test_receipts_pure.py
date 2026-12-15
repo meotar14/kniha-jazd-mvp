@@ -371,9 +371,16 @@ def test_same_country_page_with_two_receipts_keeps_foreign():
     assert d["fields"]["is_foreign"] is True and "country_uncertain" not in [w["code"] for w in d["warnings"]]
 
 
-def test_one_receipt_on_a_mixed_looking_page_keeps_the_old_behaviour():
+def test_a_mixed_country_page_is_uncertain_even_when_the_model_reports_one_receipt():
+    # T6 (round 3): keyed on the page evidence, not on the model's receipt count (it may have merged two receipts)
     d = R.interpret_receipt(dict(BASE, country_printed="AT"), PAGE_TWO_COUNTRIES, TODAY, page_receipts=1)
-    assert d["fields"]["is_foreign"] is True
+    assert d["fields"]["is_foreign"] is None and d["marks"]["country"] == "check"
+    assert "country_uncertain" in [w["code"] for w in d["warnings"]]
+
+
+def test_single_country_page_with_one_receipt_is_unchanged():
+    d = R.interpret_receipt(dict(BASE, country_printed="AT"), "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR", TODAY, page_receipts=1)
+    assert d["fields"]["is_foreign"] is True and "country_uncertain" not in [w["code"] for w in d["warnings"]]
 
 
 # ---- S3 evidence boundaries
@@ -456,17 +463,20 @@ def test_page_text_cut_warning_on_the_draft():
     assert R.interpret_receipt(BASE, TEXT, TODAY)["warnings"] == []
 
 
-# ---- S12 dotted times
-@pytest.mark.parametrize("text", ["03.12.2026 10.12.15", "03.12.2026 10.12.15 Cas", "Datum 03.12.2026  13.12.26", "03.12.2026 a 10.12.15"])
-def test_a_time_with_dots_is_not_a_second_date(text):
+# ---- T4 (round 3, replaces the S12 tests: the time-like heuristic was removed, it silently picked a date)
+@pytest.mark.parametrize("text", ["03.12.2026 a 15.12.26", "Datum 03.12.2026 / Fällig 15.12.26", "01.02.2026 03.02.26", "03.12.2026 10.12.15"])
+def test_a_second_valid_date_makes_the_string_ambiguous(text):
+    assert R.parse_date(text) == (None, "ambiguous")
+
+
+@pytest.mark.parametrize("text", ["03.12.2026 10:12:15", "03.12.2026 10.45.12", "03.12.2026 14.61.15"])
+def test_a_time_or_an_invalid_short_match_stays_a_single_date(text):
     assert R.parse_date(text) == (date(2026, 12, 3), "ok")
 
 
 def test_two_four_digit_dates_and_two_digit_pairs_stay_ambiguous():
     assert R.parse_date("03.12.2026 a 04.12.2026") == (None, "ambiguous")
     assert R.parse_date("03.12.26 a 04.12.26") == (None, "ambiguous")
-    assert R.parse_date("03.12.2026 a 25.12.26") == (None, "ambiguous")      # not whitespace only, not a time (day 25)
-    assert R.parse_date("10.12.15 03.12.2026 a 25.12.26")[1] == "ambiguous"
 
 
 # ---- S13
@@ -479,3 +489,63 @@ def test_no_double_warning_on_a_kwh_receipt():
 def test_number_token_does_not_span_a_newline():
     assert R.number_candidates("27,19\n1,659") == [27.19]
     assert R.number_candidates("1 234,56") == [1234.56]
+
+
+# ================================================================ round 3
+# ---- T1 sign from the OCR text
+@pytest.mark.parametrize("printed,page,expected", [
+    ("27,19", "Storno -27,19 l", True), ("27,19", "Storno −27,19 l", True), ("27,19", "Storno –27,19 l", True),
+    ("45,11", "Summe -€45,11", True), ("45,11", "Summe €-45,11", True), ("45,11", "Summe -EUR 45,11", True), ("45,11", "Summe EUR-45,11", True),
+    ("45,11", "Summe: 45,11-", True), ("45,11", "Summe 45,11-EUR", True), ("45,11", "Summe: (45,11)", True),
+    ("45,11", "Summe: (45,11 EUR)", True), ("45,11", "(45,11)", True), ("45,11", "Betrag:\n(45,11)", True),
+    ("27,19", "27,19 l\nStorno\n-27,19 l", True),                         # ANY occurrence counts
+    ("27,19", "Menge 27,19 l", False), ("41,23", "- 41,23 l", False), ("1,683", "Cena - 1,683", False),
+    ("1,683", "41,23 l (1,683 EUR/l)", False), ("41,23", "41,23 l (1,683 EUR/l)", False), ("27,19", "Diesel-27,19", False),
+    ("27,19", "27,19-30,00", False), ("27,19", "05.03.2026-27,19", False), ("45,11", "Summe 45,11 EUR", False),
+    ("45,11", "Betrag: (Summe 45,11)", False), ("45,11", "Summe (45,11)", False),   # a label without a colon is not enough
+     ("45,11", "Summe 45,11 (inkl. MwSt)", False),
+])
+def test_sign_is_read_from_the_ocr_context(printed, page, expected):
+    assert R.ocr_negative(printed, page) is expected
+
+
+CODEX_PAGE = "05.03.2026 Storno -27,19 l -1,659 -45,11 EUR"
+
+
+def test_the_model_dropping_the_sign_does_not_make_a_refund_a_purchase():
+    d = R.interpret_receipt(dict(BASE, quantity_text="27,19", unit_price_text="1,659", total_text="45,11"), CODEX_PAGE, TODAY)
+    assert d["fields"]["liters"] is None and d["fields"]["total_price_eur"] is None
+    assert [d["marks"][k] for k in ("liters", "unit_price", "total")] == ["check"] * 3
+    assert [w["code"] for w in d["warnings"]] == ["negative_amount"]
+
+
+@pytest.mark.parametrize("total_layout", ["-€45,11", "€-45,11", "-EUR 45,11", "EUR-45,11", "45,11-", "45,11-EUR", "(45,11)", "(45,11 EUR)"])
+def test_every_sign_layout_in_the_text_blocks_the_prefill(total_layout):
+    page = f"05.03.2026 27,19 l 1,659 EUR/l Summe: {total_layout} EUR"
+    d = R.interpret_receipt(dict(BASE), page, TODAY)
+    assert d["fields"]["total_price_eur"] is None and d["marks"]["total"] == "check"
+    assert "negative_amount" in [w["code"] for w in d["warnings"]]
+
+
+@pytest.mark.parametrize("line", ["- 27,19 l 1,659 45,11 EUR", "Diesel-27,19 l 1,659 45,11 EUR", "27,19 l (1,659 EUR/l) 45,11 EUR"])
+def test_false_positives_stay_positive(line):
+    d = R.interpret_receipt(dict(BASE), "05.03.2026 " + line, TODAY)
+    assert d["fields"]["liters"] == 27.19 and d["marks"]["liters"] == "ok" and d["warnings"] == []
+
+
+# ---- T2 country uncertainty also for SK
+MIXED = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n---\nSlovensko Bratislava 06.03.2026 30,00 l 1,700 51,00 EUR"
+
+
+@pytest.mark.parametrize("country", ["SK", "AT", None, "DE"])
+def test_uncertain_page_marks_every_draft_whatever_the_model_country(country):
+    d = R.interpret_receipt(dict(BASE, country_printed=country), MIXED, TODAY, page_receipts=2)
+    assert d["fields"]["is_foreign"] is None and d["marks"]["country"] == "check"
+    assert "country_uncertain" in [w["code"] for w in d["warnings"]]
+
+
+def test_one_country_page_or_one_receipt_is_not_uncertain():
+    d = R.interpret_receipt(dict(BASE, country_printed="SK"), "Slovensko 05.03.2026 27,19 l 1,659 45,11 EUR", TODAY, page_receipts=2)
+    assert d["marks"]["country"] == "ok" and d["warnings"] == []
+    d = R.interpret_receipt(dict(BASE, country_printed="SK"), MIXED, TODAY, page_receipts=1)
+    assert d["marks"]["country"] == "check"        # T6: one reported receipt does not make a mixed page certain

@@ -117,32 +117,21 @@ def parse_date(text):
     if not isinstance(text, str) or not text.strip():
         return None, "none"
     found, bad, spans = [], False, []
-    long_ends = []                                          # end positions of dates with a 4-digit year
     for m in _ISO.finditer(text):
         spans.append(m.span())
-        long_ends.append(m.end())
         try:
             found.append(date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
         except ValueError:
             bad = True
-    matches = [m for m in _DMY.finditer(text) if not any(a <= m.start() < b for a, b in spans)]
-    distinct_long = {(m.group(1), m.group(3), m.group(4)) for m in matches if len(m.group(4)) == 4}
-    long_ends += [m.end() for m in matches if len(m.group(4)) == 4]
-    only_one_long = len(distinct_long) + len(spans) == 1
-    for m in matches:
+    for m in _DMY.finditer(text):
+        if any(a <= m.start() < b for a, b in spans):
+            continue
         day, month, year = int(m.group(1)), int(m.group(3)), m.group(4)
-        if only_one_long and len(year) == 2:
-            # a two-digit-year match after the single full date, separated by whitespace only, or shaped like a time
-            # h.mm.ss, is a time of day and not a second date
-            after_long = any(end <= m.start() and text[end:m.start()].strip() == "" for end in long_ends)
-            time_like = m.group(2) == "." and day <= 23 and month <= 59 and int(year) <= 59
-            if after_long or time_like:
-                continue
         year = 2000 + int(year) if len(year) == 2 else int(year)
         try:
             found.append(date(year, month, day))
         except ValueError:
-            bad = True
+            bad = True          # not a valid date (a time such as 10.45.12): ignored; a VALID second date makes it ambiguous
     found = [d for d in found if 2000 <= d.year <= 2099]
     unique = sorted(set(found))
     if len(unique) == 1:
@@ -174,6 +163,44 @@ def is_negative(text) -> bool:
     if re.match(rf"\s?(?:[^\W\d_]{{1,4}}\.?\s?)?[{_MINUS}]\s*$", after):
         return True
     return before.rstrip().endswith("(") and ")" in after[:10]
+
+
+_HWS = re.compile(r"[ \t\u00a0\u2007\u2009\u202f]+")
+_CUR_WORD = r"(?:EUR|CZK|HUF|PLN|CHF|RON|HRK|GBP|USD)"
+
+
+def ocr_negative(printed, ocr_text) -> bool:
+    """The sign as PRINTED in the OCR text. The model may return the bare value `27,19` for a refund line `-27,19 l`, so
+    EVERY occurrence of the printed string on the page is looked at. An occurrence is negative when a minus is attached
+    directly before the number (or before a currency symbol/code that directly precedes it, or after a currency that
+    precedes it: `-45,11`, `-EUR 45,11`, `-EUR45,11`, `EUR-45,11`), attached directly after it (`45,11-`, `45,11-EUR`, not before another digit),
+    or when round brackets enclose exactly the number with an optional unit or currency and only whitespace or a label
+    ending in a colon stands before the bracket on its line (`(45,11)`, `Summe: (45,11 EUR)`). Not negative: a dash
+    followed by whitespace, a hyphen glued to a word (`Diesel-27,19`), a bracket after another number
+    (`41,23 l (1,683 EUR/l)`)."""
+    if not isinstance(printed, str) or not isinstance(ocr_text, str) or not printed.strip():
+        return False
+    needle = _HWS.sub(" ", re.sub(r"\s*\n\s*", " ", printed).strip())
+    inner = _NUMTOK.search(needle)
+    if not inner:
+        return False
+    text = _HWS.sub(" ", ocr_text)
+    pattern = re.escape(needle).replace("\\ ", "[ \\n]+")
+    pattern = (r"(?<!\d)" if needle[0].isdigit() else "") + pattern + (r"(?!\d)" if needle[-1].isdigit() else "")
+    for occurrence in re.finditer(pattern, text):
+        start, end = occurrence.start() + inner.start(), occurrence.start() + inner.end()
+        before, after = text[:start], text[end:]
+        if re.search(rf"(?:^|[\s(:=]|[€$£]|{_CUR_WORD})[{_MINUS}]$", before, re.IGNORECASE):
+            return True
+        if re.search(rf"(?:^|[\s(:=])[{_MINUS}](?:(?:[€$£]|[A-Za-z]{{3}})\s?)?$", before):
+            return True
+        if re.match(rf"[{_MINUS}](?!\d)", after):
+            return True
+        if before.endswith("(") and re.match(r"\s?[^\d()\n]{0,8}\)", after):
+            line = before[:-1].rsplit("\n", 1)[-1]
+            if re.fullmatch(r"\s*(?:[^\n():]*:)?\s*", line):
+                return True
+    return False
 
 
 def number_candidates(text) -> list[float]:
@@ -225,13 +252,13 @@ def _tolerance(total: float) -> float:
     return max(0.05, 0.003 * total)
 
 
-def resolve_numbers(q_text, p_text, t_text, bands: bool = True) -> dict:
+def resolve_numbers(q_text, p_text, t_text, bands: bool = True, negative: bool = False) -> dict:
     """Quantity x unit price = total within max(0.05, 0.3 %), inside the bands (unit price PRICE_MIN..PRICE_MAX per litre,
     litres 0..LITRES_MAX; bands=False for a non-EUR currency or kWh/kg: only positivity is required).
     status: 'fit' (exactly one combination), 'ambiguous' (several distinct fits: values None, never a silent pick),
     'nofit' (computable, nothing fits: the plain readings are kept to be marked 'check'), 'incomplete' (a string is
     missing or unreadable: the arithmetic cannot be computed)."""
-    if any(is_negative(x) for x in (q_text, p_text, t_text)):
+    if negative or any(is_negative(x) for x in (q_text, p_text, t_text)):
         return {"q": None, "p": None, "t": None, "status": "negative", "fits": 0}
     qs, ps, ts = number_candidates(q_text), number_candidates(p_text), number_candidates(t_text)
 
@@ -447,8 +474,9 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     if currency_known and currency is not None and not currency_in_text(currency, ocr_text):
         currency = None                       # printed means: an alias of it really occurs in the OCR text of that page
     # numbers (the EUR-per-litre bands only apply to litres in EUR)
+    printed_negative = any(ocr_negative(texts[k], ocr_text) for k in ("quantity_text", "unit_price_text", "total_text") if texts[k])
     r = resolve_numbers(texts["quantity_text"], texts["unit_price_text"], texts["total_text"],
-                        bands=(unit in ("l", None)) and currency in ("EUR", None) and currency_known)
+                        bands=(unit in ("l", None)) and currency in ("EUR", None) and currency_known, negative=printed_negative)
     q, p, t = r["q"], r["p"], r["t"]
     arith = r["status"] == "fit"
     for name, value, txt in (("liters", q, texts["quantity_text"]), ("unit_price", p, texts["unit_price_text"]),
@@ -502,22 +530,29 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         if key in dropped:
             marks[name], cause[name] = "check", "not_in_text"
     # country: a country other than SK counts only when its name, code or VAT prefix really occurs in the OCR text
-    # LIMIT (same as for dates and amounts): the evidence is the text of the whole page. With several receipts on the page
-    # and evidence for several countries, the server cannot tell which receipt the country belongs to: it prefills nothing.
+    # LIMIT (same as for dates and amounts): the evidence is the text of the whole page. With evidence for several
+    # countries (SK counts) on the page the server cannot tell which receipt a country belongs to (and the model's own
+    # receipt count cannot be trusted: it may have merged two receipts), so EVERY draft of that page gets
+    # `country_uncertain` and nothing is prefilled, whatever country the model named and however many receipts it found.
+    # Known limit, deliberately accepted: with evidence for ONE country only, `is_foreign=true` can still be prefilled
+    # for a receipt that really is Slovak (for example when it prints no SK token and the page shows an Austrian one);
+    # it is always amber (`check`, `foreign_receipt`) and the human decides. Standalone capital ISO tokens (IT, BE, SI,
+    # HR, ...) count as evidence for the same reason: fail-safe, only a usability loss.
     country = norm_country(raw.get("country_printed"))
     is_foreign = None
     seen_country = None
     country_cause = None
-    if country is not None:
-        if country_in_text(country, ocr_text):
-            seen_country = country
+    evidenced = country is not None and country_in_text(country, ocr_text)
+    if evidenced:
+        seen_country = country
+    if len(countries_in_text(ocr_text) | ({country} if evidenced else set())) > 1:
+        country_cause = "country_uncertain"
+        codes.append("country_uncertain")
+    elif country is not None:
+        if evidenced:
             if country != "SK":
-                if page_receipts > 1 and len(countries_in_text(ocr_text) | {country}) > 1:
-                    country_cause = "country_uncertain"
-                    codes.append("country_uncertain")
-                else:
-                    is_foreign, country_cause = True, "foreign"
-                    codes.append("foreign_receipt")
+                is_foreign, country_cause = True, "foreign"
+                codes.append("foreign_receipt")
         elif country != "SK":
             codes.append("country_not_in_text")
             country_cause = "country_not_in_text"

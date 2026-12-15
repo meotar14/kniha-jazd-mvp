@@ -772,7 +772,8 @@ def test_magic_bytes_are_checked_on_the_first_bytes_before_the_rest_is_read(clie
 
     r = asyncio.run(run())
     assert r.status_code == 415 and len(read) <= 1
-    assert post(client, PDF[:5] + b"x" * 3, "application/pdf").status_code == 415 or True     # shorter than 12 bytes: the full check still runs
+    r = post(client, b"GIF89a-short", "application/pdf")          # exactly 12 bytes, wrong magic
+    assert r.status_code == 415 and r.json() == {"detail": "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF."}
 
 
 def test_a_short_wrong_body_is_still_refused_by_the_full_check(client, scan_on):
@@ -887,8 +888,8 @@ def test_a_mixed_country_page_through_the_route(client, scan_on):
     scan_on(Fake([(page, [receipt(country_printed="AT"), r2], 0)]))
     a, b = post(client).json()["drafts"]
     assert a["fields"]["is_foreign"] is None and a["marks"]["country"] == "check" and "country_uncertain" in [w["code"] for w in a["warnings"]]
-    scan_on(Fake([(page, [receipt(country_printed="AT")], 0)]))
-    assert post(client).json()["drafts"][0]["fields"]["is_foreign"] is True
+    scan_on(Fake([(page, [receipt(country_printed="AT")], 0)]))      # T6: one merged object on a mixed page is uncertain too
+    assert post(client).json()["drafts"][0]["fields"]["is_foreign"] is None
 
 
 def test_negative_amount_through_the_route(client, scan_on):
@@ -938,3 +939,46 @@ def test_the_delimiter_word_is_defused_in_any_case(client, scan_on, word):
     assert post(client).status_code == 200
     user = fake.chat_calls()[0][2]["messages"][1]["content"]
     assert user.lower().count("ocr_text>>>") == 1 and user.lower().count("<<<ocr_text") == 1
+
+
+def test_refund_line_with_the_sign_dropped_by_the_model_through_the_route(client, scan_on):
+    page = "05.03.2026 Storno -27,19 l -1,659 -45,11 EUR"
+    scan_on(Fake([(page, [receipt(quantity_text="27,19", unit_price_text="1,659", total_text="45,11")], 0)]))
+    d = post(client).json()["drafts"][0]
+    assert d["fields"]["liters"] is None and d["fields"]["total_price_eur"] is None and "negative_amount" in [w["code"] for w in d["warnings"]]
+
+
+def test_both_drafts_of_a_mixed_country_page_are_uncertain_even_the_slovak_one(client, scan_on):
+    page = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n---\nSlovensko 06.03.2026 30,00 l 1,700 51,00 EUR"
+    r2 = receipt(date_text="06.03.2026", quantity_text="30,00", unit_price_text="1,700", total_text="51,00", country_printed="SK")
+    scan_on(Fake([(page, [receipt(country_printed="AT"), r2], 0)]))
+    a, b = post(client).json()["drafts"]
+    for d in (a, b):
+        assert d["fields"]["is_foreign"] is None and d["marks"]["country"] == "check" and "country_uncertain" in [w["code"] for w in d["warnings"]]
+
+
+def test_a_mixed_page_with_one_merged_object_is_uncertain_and_single_country_pages_are_unchanged(client, scan_on):
+    mixed = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n---\nSlovensko 06.03.2026 30,00 l 1,700 51,00 EUR"
+    scan_on(Fake([(mixed, [receipt(country_printed="AT")], 0)]))
+    d = post(client).json()["drafts"][0]
+    assert d["fields"]["is_foreign"] is None and "country_uncertain" in [w["code"] for w in d["warnings"]]
+    one = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR"
+    scan_on(Fake([(one, [receipt(country_printed="AT")], 0)]))
+    assert post(client).json()["drafts"][0]["fields"]["is_foreign"] is True
+    two = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n---\nGraz AT 06.03.2026 30,00 l 1,700 51,00 EUR"
+    r2 = receipt(date_text="06.03.2026", quantity_text="30,00", unit_price_text="1,700", total_text="51,00", country_printed="AT")
+    scan_on(Fake([(two, [receipt(country_printed="AT"), r2], 0)]))
+    assert [d["fields"]["is_foreign"] for d in post(client).json()["drafts"]] == [True, True]
+
+
+def test_scan_finishes_while_the_client_stays_connected(client, scan_on, monkeypatch):
+    monkeypatch.setattr(receipts, "DISCONNECT_POLL_SECONDS", 0.05)
+    scan_on(Fake(delay=0.3))
+
+    async def go():
+        stay = asyncio.Event()                     # the client never disconnects until the answer is out
+        return await asyncio.wait_for(_raw_call([PDF], stay, after_body=asyncio.Event()), 5)
+
+    sent = asyncio.run(go())
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    assert start["status"] == 200 and receipts.admission.running == 0
