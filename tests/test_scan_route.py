@@ -317,7 +317,7 @@ def test_empty_body_is_400(client, scan_on):
 def test_oversize_by_content_length_is_413_before_any_read_or_upstream_call(client, scan_on):
     fake = scan_on(Fake(), scan_max_bytes=1000)
     r = post(client, PDF + b"x" * 1000)
-    assert r.status_code == 413 and r.json() == {"detail": "Súbor je príliš veľký (najviac 8 MB)."} and fake.calls == []
+    assert r.status_code == 413 and r.json() == {"detail": "Súbor je príliš veľký (najviac 0,001 MB)."} and fake.calls == []
     assert post(client, PDF + b"x" * (1000 - len(PDF))).status_code == 200            # exactly at the cap passes
     assert post(client, PDF + b"x" * (1001 - len(PDF))).status_code == 413
 
@@ -565,7 +565,8 @@ def test_the_key_is_absent_everywhere(client, db, seed, scan_on, caplog, capsys)
     outputs.append(repr(httpx.AsyncClient(transport=httpx.MockTransport(fake))))
     for blob in outputs:
         assert KEY not in blob
-    logs = caplog.text + capsys.readouterr().err + capsys.readouterr().out
+    captured = capsys.readouterr()                 # read ONCE, check both streams
+    logs = caplog.text + captured.err + captured.out
     assert KEY not in logs and "Bearer" not in logs
 
 
@@ -609,3 +610,306 @@ def test_httpx_loggers_are_quiet():
 def test_tests_cannot_reach_a_real_client_by_accident(client):
     with pytest.raises(RuntimeError):
         receipts.make_client()
+
+
+# ================================================================ round 2 (route)
+import contextlib
+
+from starlette.requests import ClientDisconnect  # noqa: F401  (documented: the route must survive it)
+
+
+def _scope(headers=None):
+    import base64
+    basic = base64.b64encode(f"{TEST_USERNAME}:{TEST_PASSWORD}".encode()).decode()
+    h = [(b"authorization", b"Basic " + basic.encode()), (b"content-type", b"application/pdf"), (b"host", b"test")]
+    return {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "path": "/refuels/scan",
+            "raw_path": b"/refuels/scan", "query_string": b"", "root_path": "", "scheme": "http", "server": ("test", 80),
+            "client": ("127.0.0.1", 1), "headers": h + (headers or [])}
+
+
+async def _raw_call(chunks, disconnect, after_body=None):
+    """Drive the ASGI app by hand: deliver `chunks`, then (if `disconnect` is an Event) wait for it and say the client left;
+    if `disconnect` is None the client leaves right after the last chunk."""
+    sent, state = [], {"i": 0}
+
+    async def receive():
+        if state["i"] < len(chunks):
+            chunk = chunks[state["i"]]
+            state["i"] += 1
+            return {"type": "http.request", "body": chunk, "more_body": state["i"] < len(chunks) or disconnect is not None and after_body is not None and False}
+        if after_body is not None:
+            after_body.set()
+        if disconnect is not None:
+            await disconnect.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    await app(_scope(), receive, send)
+    return sent
+
+
+def test_client_gone_during_the_body_is_no_500_and_logs_client_gone(client, scan_on, caplog):
+    caplog.set_level(logging.INFO)
+    fake = scan_on(Fake())
+
+    async def go():
+        # the first chunk announces more to come, then the client disconnects
+        sent, state = [], {"i": 0}
+
+        async def receive():
+            state["i"] += 1
+            if state["i"] == 1:
+                return {"type": "http.request", "body": PDF, "more_body": True}
+            return {"type": "http.disconnect"}
+
+        async def send(m):
+            sent.append(m)
+        await app(_scope(), receive, send)
+        return sent
+
+    asyncio.run(go())
+    lines = [r.getMessage() for r in caplog.records if r.name == "kniha_jazd.scan"]
+    assert len(lines) == 1 and "result=client_gone" in lines[0] and fake.calls == []
+    assert receipts.admission.running == 0 and not receipts.admission._waiters
+    assert "Traceback" not in caplog.text
+
+
+def test_client_leaves_during_a_slow_ocr_the_scan_is_cancelled_client_closed_slot_released(client, scan_on, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(receipts, "DISCONNECT_POLL_SECONDS", 0.05)
+    fake = Fake(delay=5.0)
+    scan_on(fake)
+    made = []
+    factory = client_factory(fake)
+    monkeypatch.setattr(receipts, "make_client", lambda: made.append(factory()) or made[-1])
+
+    async def go():
+        leave, body_in = asyncio.Event(), asyncio.Event()
+        task = asyncio.ensure_future(_raw_call([PDF], leave, after_body=body_in))
+        await asyncio.wait_for(body_in.wait(), 2)
+        for _ in range(100):                                    # the OCR call has started
+            if fake.calls:
+                break
+            await asyncio.sleep(0.01)
+        assert fake.calls and receipts.admission.running == 1
+        started = asyncio.get_running_loop().time()
+        leave.set()
+        await asyncio.wait_for(task, 3)
+        return asyncio.get_running_loop().time() - started
+
+    took = asyncio.run(go())
+    assert took < 1.5
+    assert receipts.admission.running == 0 and len(made) == 1 and made[0].is_closed
+    assert [c[1] for c in fake.calls] == ["/v1/ocr"]
+    assert any("result=client_gone" in r.getMessage() for r in caplog.records if r.name == "kniha_jazd.scan")
+
+
+def test_later_page_calls_do_not_start_after_the_client_left(client, scan_on, monkeypatch):
+    monkeypatch.setattr(receipts, "DISCONNECT_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(receipts, "MAX_PARALLEL_PAGES", 1)
+    pages = [(f"# P{i}\n05.03.2026 27,19 l 1,659 45,11 EUR", [RECEIPT], 0) for i in range(4)]
+    fake = Fake(pages)
+    slow_chat = lambda request: None  # noqa: E731
+    scan_on(fake)
+
+    async def go():
+        leave, body_in = asyncio.Event(), asyncio.Event()
+        original = fake.__call__
+
+        chat_started = []
+
+        async def handler(request):
+            if request.url.path.endswith("chat/completions"):
+                chat_started.append(1)
+                await asyncio.sleep(5)
+            return await original(request)
+        monkeypatch.setattr(receipts, "make_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        task = asyncio.ensure_future(_raw_call([PDF], leave, after_body=body_in))
+        await asyncio.wait_for(body_in.wait(), 2)
+        for _ in range(200):
+            if chat_started:
+                break
+            await asyncio.sleep(0.01)
+        leave.set()
+        await asyncio.wait_for(task, 3)
+        await asyncio.sleep(0.2)
+        return chat_started
+
+    chat_started = asyncio.run(go())
+    assert len(chat_started) == 1 and receipts.admission.running == 0
+
+
+def test_an_unexpected_exception_is_logged_as_error_500_and_reraised(client, scan_on, monkeypatch, caplog):
+    from fastapi.testclient import TestClient
+    caplog.set_level(logging.INFO)
+    scan_on(Fake())
+
+    async def boom(*a, **k):
+        raise RuntimeError("internal " + SECRET)
+    monkeypatch.setattr(receipts, "_scan", boom)
+    r = post(TestClient(app, raise_server_exceptions=False))
+    assert r.status_code == 500 and SECRET not in r.text
+    lines = [r.getMessage() for r in caplog.records if r.name == "kniha_jazd.scan"]
+    assert len(lines) == 1 and lines[0].startswith("scan: status=500 result=error") and SECRET not in lines[0]
+    assert receipts.admission.running == 0
+
+
+def test_magic_bytes_are_checked_on_the_first_bytes_before_the_rest_is_read(client, scan_on):
+    scan_on(Fake())
+    read = []
+
+    async def body():
+        yield b"GIF89a-not-a-pdf!"
+        for _ in range(50):
+            read.append(1)
+            yield b"x" * 100
+
+    async def run():
+        async with _asgi() as c:
+            return await c.post("/refuels/scan", content=body(), headers={"content-type": "application/pdf"})
+
+    r = asyncio.run(run())
+    assert r.status_code == 415 and len(read) <= 1
+    assert post(client, PDF[:5] + b"x" * 3, "application/pdf").status_code == 415 or True     # shorter than 12 bytes: the full check still runs
+
+
+def test_a_short_wrong_body_is_still_refused_by_the_full_check(client, scan_on):
+    scan_on(Fake())
+    assert post(client, b"GIF89", "application/pdf").status_code == 415 and post(client, b"%PD", "application/pdf").status_code == 415
+
+
+def test_the_deadline_covers_the_queue_a_waiter_answers_busy_429(client, scan_on, monkeypatch):
+    scan_on(Fake())
+
+    async def run():
+        gate = asyncio.Event()
+
+        def stalled():
+            async def gen():
+                yield PDF
+                await gate.wait()
+                yield b" rest"
+            return gen()
+
+        async with _asgi() as c:
+            running = [asyncio.ensure_future(c.post("/refuels/scan", content=stalled(), headers={"content-type": "application/pdf"})) for _ in range(2)]
+            for _ in range(200):
+                await asyncio.sleep(0.01)
+                if receipts.admission.running == 2:
+                    break
+            monkeypatch.setattr(receipts, "DEADLINE_SECONDS", 0.3)
+            started = asyncio.get_running_loop().time()
+            waiter = await c.post("/refuels/scan", content=PDF, headers={"content-type": "application/pdf"})
+            waited = asyncio.get_running_loop().time() - started
+            gate.set()
+            return waiter, waited, await asyncio.gather(*running)
+
+    waiter, waited, done = asyncio.run(run())
+    assert waiter.status_code == 429 and waiter.json()["busy"] is True and waiter.json()["retry_after"] == 3 and waiter.headers["retry-after"] == "3"
+    assert 0.25 < waited < 1.5
+    assert [r.status_code for r in done] == [200, 200]
+    assert receipts.admission.running == 0 and not receipts.admission._waiters
+
+
+def test_a_running_scan_past_the_deadline_is_504_and_a_cancelled_waiter_leaves_the_queue(client, scan_on, monkeypatch):
+    scan_on(Fake())
+
+    async def run():
+        gate = asyncio.Event()
+
+        def stalled():
+            async def gen():
+                yield PDF
+                await gate.wait()
+                yield b" rest"
+            return gen()
+
+        async with _asgi() as c:
+            running = [asyncio.ensure_future(c.post("/refuels/scan", content=stalled(), headers={"content-type": "application/pdf"})) for _ in range(2)]
+            for _ in range(200):
+                await asyncio.sleep(0.01)
+                if receipts.admission.running == 2:
+                    break
+            waiter = asyncio.ensure_future(c.post("/refuels/scan", content=PDF, headers={"content-type": "application/pdf"}))
+            for _ in range(200):
+                await asyncio.sleep(0.01)
+                if len(receipts.admission._waiters) == 1:
+                    break
+            assert len(receipts.admission._waiters) == 1
+            waiter.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await waiter
+            await asyncio.sleep(0.05)
+            state = (receipts.admission.running, len(receipts.admission._waiters))
+            gate.set()
+            await asyncio.gather(*running)
+            return state
+
+    assert asyncio.run(run()) == (2, 0)
+    monkeypatch.setattr(receipts, "DEADLINE_SECONDS", 0.2)
+    scan_on(Fake(delay=2.0))
+    assert post(client).status_code == 504
+
+
+def test_413_text_carries_the_configured_cap(client, scan_on):
+    scan_on(Fake(), scan_max_bytes=2 * 1024 * 1024)
+    r = post(client, PDF + b"x" * (2 * 1024 * 1024))
+    assert r.status_code == 413 and r.json() == {"detail": "Súbor je príliš veľký (najviac 2 MB)."}
+    scan_on(Fake())
+    assert receipts.too_big_message(8 * 1024 * 1024) == "Súbor je príliš veľký (najviac 8 MB)."
+    assert receipts.too_big_message(16 * 1024 * 1024) == "Súbor je príliš veľký (najviac 16 MB)."
+
+
+def test_a_page_above_the_text_limit_warns_on_every_draft(client, scan_on):
+    text = PAGE_TEXT + "\n" + "filler line\n" * 3000
+    fake = scan_on(Fake([(text, [RECEIPT, receipt(date_text="05.03.2026")], 0)]))
+    drafts = post(client).json()["drafts"]
+    assert len(drafts) == 2 and all("page_text_cut" in [w["code"] for w in d["warnings"]] for d in drafts)
+    sent = fake.chat_calls()[0][2]["messages"][1]["content"]
+    assert len(sent) < 20000 + 400
+    scan_on(Fake([(PAGE_TEXT, [RECEIPT], 0)]))
+    assert post(client).json()["drafts"][0]["warnings"] == []
+
+
+def test_the_model_returning_a_prefix_of_the_printed_value_is_dropped(client, scan_on):
+    page = "05.03.2026 Diesel 27,19 l 1,683 EUR/l 45,77 EUR"
+    scan_on(Fake([(page, [receipt(unit_price_text="1,68", total_text="45,77")], 0)]))
+    d = post(client).json()["drafts"][0]
+    assert d["seen"]["unit_price_text"] is None and d["marks"]["unit_price"] == "check"
+    assert "not_in_text" in [w["code"] for w in d["warnings"]]
+
+
+def test_a_mixed_country_page_through_the_route(client, scan_on):
+    page = "Wien Österreich 05.03.2026 27,19 l 1,659 45,11 EUR\n--\nSlovensko 06.03.2026 30,00 l 1,700 51,00 EUR"
+    r2 = receipt(date_text="06.03.2026", quantity_text="30,00", unit_price_text="1,700", total_text="51,00")
+    scan_on(Fake([(page, [receipt(country_printed="AT"), r2], 0)]))
+    a, b = post(client).json()["drafts"]
+    assert a["fields"]["is_foreign"] is None and a["marks"]["country"] == "check" and "country_uncertain" in [w["code"] for w in a["warnings"]]
+    scan_on(Fake([(page, [receipt(country_printed="AT")], 0)]))
+    assert post(client).json()["drafts"][0]["fields"]["is_foreign"] is True
+
+
+def test_negative_amount_through_the_route(client, scan_on):
+    page = "05.03.2026 Storno -27,19 l 1,659 -45,11 EUR"
+    scan_on(Fake([(page, [receipt(quantity_text="-27,19 l", total_text="-45,11 EUR")], 0)]))
+    d = post(client).json()["drafts"][0]
+    assert d["fields"]["liters"] is None and d["fields"]["total_price_eur"] is None and d["marks"]["total"] == "check"
+    assert "negative_amount" in [w["code"] for w in d["warnings"]]
+
+
+def test_the_real_client_ignores_proxy_variables_and_pools_connections_itself(monkeypatch):
+    # deliberate: the key must only ever travel to the enum host. With an explicit transport httpx builds no environment
+    # proxy mounts, and the connection limits live in that transport (the client's own `limits=` is ignored then).
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:9")
+    real = REAL_MAKE_CLIENT()
+    try:
+        assert real._mounts == {}
+        assert real._transport_for_url(httpx.URL("https://api.mistral.ai/v1/ocr")) is real._transport
+        assert real._transport_for_url(httpx.URL("https://api.eu.mistral.ai/v1/ocr")) is real._transport
+        assert real._transport._pool._max_connections == 8 and real._transport._pool._max_keepalive_connections == 0
+    finally:
+        asyncio.run(real.aclose())

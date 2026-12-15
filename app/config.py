@@ -22,7 +22,7 @@ def hash_concurrency_from_env(value: str | None = None) -> int:
 DEFAULT_OCR_MODEL = "mistral-ocr-4-1"
 DEFAULT_EXTRACT_MODEL = "mistral-small-2603"
 DEFAULT_SCAN_MAX_BYTES = 8 * 1024 * 1024
-MAX_SCAN_MAX_BYTES = 50 * 1024 * 1024  # the OCR service accepts 50 MB at most
+MAX_SCAN_MAX_BYTES = 16 * 1024 * 1024  # memory: about 4 copies of the body per running scan, two scans at once
 MISTRAL_HOSTS = {"global": "api.mistral.ai", "eu": "api.eu.mistral.ai"}  # the ONLY two hosts the key can ever go to
 _KEY_SHAPE = re.compile(r"[\x21-\x7e]{8,256}")  # printable ASCII, no whitespace: an illegal header value could be echoed by the HTTP stack
 _MODEL_SHAPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -142,12 +142,13 @@ class Settings:
             if not _MODEL_SHAPE.fullmatch(value):
                 raise ConfigError(f"Aplikácia sa nespustí: premenná {variable} má neplatný tvar.")
             models.append(value)
+        raw_max = str(self.scan_max_bytes if self.scan_max_bytes is not None else "").strip()
         try:
-            max_bytes = int(str(self.scan_max_bytes).strip())
+            max_bytes = int(raw_max) if raw_max else DEFAULT_SCAN_MAX_BYTES
         except ValueError:
-            max_bytes = DEFAULT_SCAN_MAX_BYTES
+            max_bytes = 0
         if not 1 <= max_bytes <= MAX_SCAN_MAX_BYTES:
-            max_bytes = DEFAULT_SCAN_MAX_BYTES
+            raise ConfigError("Aplikácia sa nespustí: premenná SCAN_MAX_BYTES musí byť celé číslo od 1 do 16777216 (16 MB).")
         for name, value in (("mistral_api_key", key), ("mistral_api_key_file", key_file), ("scan_zdr_confirmed", (self.scan_zdr_confirmed or "").strip()),
                             ("mistral_region", region), ("scan_ocr_model", models[0]), ("scan_extract_model", models[1]),
                             ("scan_max_bytes", max_bytes)):

@@ -2,6 +2,7 @@
 No network: tests replace app.receipts.make_client with `client_factory(fake)`."""
 import asyncio
 import json
+import re
 
 import httpx
 
@@ -53,7 +54,7 @@ class Fake:
         assert request.url.path == "/v1/chat/completions", request.url.path
         user = body["messages"][1]["content"]
         for index, (markdown, receipts, non_fuel) in enumerate(self.pages):
-            if markdown.replace("OCR_TEXT", "OCR-TEXT") in user:
+            if re.sub("(?i)ocr_text", "OCR-TEXT", markdown[:20000]) in user:
                 override = self.chat.get(index)
                 if override is not None:
                     return override(request) if callable(override) else override

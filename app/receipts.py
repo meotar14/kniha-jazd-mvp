@@ -567,7 +567,8 @@ import httpx
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from starlette.responses import JSONResponse
+from starlette.requests import ClientDisconnect
+from starlette.responses import JSONResponse, Response
 
 from . import config, models
 
@@ -576,6 +577,7 @@ log = logging.getLogger("kniha_jazd.scan")
 for _name in ("httpx", "httpcore"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
+DISCONNECT_POLL_SECONDS = 1.0   # how often a running scan looks whether the client is still there
 DEADLINE_SECONDS = 90          # the whole scan (body read, OCR, extraction), httpx has no total deadline
 MAX_PDF_PAGES = 8
 MAX_PARALLEL_PAGES = 4
@@ -588,7 +590,6 @@ DUPLICATE_TOLERANCE_L = 0.01
 MSG = {
     "disabled": "Čítanie bločkov nie je zapnuté.",
     "empty": "Súbor je prázdny.",
-    "too_big": "Súbor je príliš veľký (najviac 8 MB).",
     "type": "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.",
     "pages": "PDF má viac ako 8 strán.",
     "too_many": "Bločkov je príliš veľa, rozdeľ sken.",
@@ -599,6 +600,11 @@ MSG = {
     "overloaded": "Služba čítania bločkov je preťažená, skús to neskôr.",
     "timeout": "Čítanie bločku trvalo príliš dlho, skús to znova.",
 }
+def too_big_message(cap: int) -> str:
+    megabytes = max(round(cap / (1024 * 1024), 3), 0.001)
+    return f"Súbor je príliš veľký (najviac {megabytes:g} MB).".replace(".", ",", 1) if megabytes != int(megabytes) else f"Súbor je príliš veľký (najviac {int(megabytes)} MB)."
+
+
 ALLOWED_TYPES = ("image/jpeg", "image/png", "image/webp", "application/pdf")
 
 
@@ -700,7 +706,10 @@ def make_client() -> httpx.AsyncClient:
     sent per request), so nothing printable about this object can hold it."""
     return httpx.AsyncClient(
         timeout=httpx.Timeout(connect=5.0, read=60.0, write=30.0, pool=5.0), follow_redirects=False,
-        transport=httpx.AsyncHTTPTransport(retries=0), limits=httpx.Limits(max_connections=8, max_keepalive_connections=0))
+        # DELIBERATE: with an explicit transport httpx builds no environment-proxy mounts (HTTPS_PROXY & co. are not read), so
+        # the key can only travel to the enum host; for the same reason the connection limits live in the transport
+        # (the client's own `limits=` is ignored when `transport=` is given in httpx 0.27).
+        transport=httpx.AsyncHTTPTransport(retries=0, limits=httpx.Limits(max_connections=8, max_keepalive_connections=0)), trust_env=False)
 
 
 def _retry_after(response: httpx.Response) -> int:
@@ -828,13 +837,17 @@ def _magic_ok(mime: str, body: bytes) -> bool:
     return False
 
 
-async def _read_body(request: Request, cap: int) -> bytes:
-    chunks, size = [], 0
+async def _read_body(request: Request, cap: int, mime: str) -> bytes:
+    chunks, size, checked = [], 0, False
     async for chunk in request.stream():
         size += len(chunk)
         if size > cap:
-            raise ScanError(413, MSG["too_big"])
+            raise ScanError(413, too_big_message(cap))
         chunks.append(chunk)
+        if not checked and size >= 12:               # the first 12 bytes decide the type: 415 before the rest is read
+            checked = True
+            if not _magic_ok(mime, b"".join(chunks)[:12]):
+                raise ScanError(415, MSG["type"])
     if size == 0:
         raise ScanError(400, MSG["empty"])
     return b"".join(chunks)
@@ -875,12 +888,13 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
         gate = asyncio.Semaphore(MAX_PARALLEL_PAGES)
 
         async def one(text: str):
+            cut = len(text) > MAX_PAGE_TEXT_CHARS
             text = text[:MAX_PAGE_TEXT_CHARS]
             if not text.strip():
-                return text, [], 0
+                return text, [], 0, cut
             async with gate:
                 receipts, non_fuel = await extract_page(client, cfg, key, text)
-            return text, receipts, non_fuel
+            return text, receipts, non_fuel, cut
 
         results = await asyncio.gather(*(one(t) for t in texts), return_exceptions=True)
     failures = [r for r in results if isinstance(r, BaseException)]
@@ -897,10 +911,10 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
                 log.warning("scan page failed: %s", type(result).__name__)
             page_errors.append({"page": number, "detail": MSG["bad"]})
             continue
-        text, receipts, non_fuel = result
+        text, receipts, non_fuel, cut = result
         non_fuel_total += non_fuel
         for index, raw in enumerate(receipts, start=1):
-            drafts.append(build_draft(raw, text, today, number, index))
+            drafts.append(build_draft(raw, text, today, number, index, len(receipts), cut))
         if len(drafts) > MAX_RECEIPTS_PER_UPLOAD:
             raise ScanError(422, MSG["too_many"])
     if page_errors and len(page_errors) == len(results):
@@ -926,35 +940,64 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
     return {"drafts": drafts, "non_fuel_skipped": non_fuel_total, "pages": len(texts), "page_errors": page_errors}
 
 
-async def handle_scan(request: Request) -> JSONResponse:
+class ClientGone(Exception):
+    """The client left before the answer could be sent."""
+
+
+async def _scan_watched(request: Request, cfg, body: bytes, mime: str, stats: dict) -> dict:
+    """Run the scan as a task and cancel it when the client disconnects: the HTTP client is closed, no further page call
+    starts and the caller's `finally` releases the slot."""
+    task = asyncio.ensure_future(_scan(request, cfg, body, mime, stats))
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=DISCONNECT_POLL_SECONDS)
+            if done:
+                return task.result()
+            if await request.is_disconnected():
+                raise ClientGone()
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+async def handle_scan(request: Request) -> Response:
     """POST /refuels/scan. Nothing is stored; the answer holds drafts only. Counts and milliseconds are logged, never values."""
     cfg = config.settings
     if not cfg.scan_enabled:
         return ScanError(404, MSG["disabled"]).response()
     started = monotonic()
     stats = {"pages": 0, "drafts": 0, "non_fuel": 0, "check": 0, "missing": 0, "page_errors": 0}
-    outcome, status = "ok", 200
+    outcome, status = "error", 500                        # what the log says unless a branch below sets the real result
     try:
         mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
         if mime not in ALLOWED_TYPES:
             raise ScanError(415, MSG["type"])
         declared = request.headers.get("content-length", "")
         if declared.isascii() and declared.isdigit() and int(declared) > cfg.scan_max_bytes:
-            raise ScanError(413, MSG["too_big"])
+            raise ScanError(413, too_big_message(cfg.scan_max_bytes))
+        running = False
         try:
-            admission_slot = admission.slot()
-            async with admission_slot:                                   # taken BEFORE the body is read
-                async with asyncio.timeout(DEADLINE_SECONDS):
-                    body = await _read_body(request, cfg.scan_max_bytes)
+            async with asyncio.timeout(DEADLINE_SECONDS):                # covers the queue, the body and the calls
+                async with admission.slot():                             # taken BEFORE the body is read
+                    running = True
+                    body = await _read_body(request, cfg.scan_max_bytes, mime)
                     if not _magic_ok(mime, body):
                         raise ScanError(415, MSG["type"])
-                    payload = await _scan(request, cfg, body, mime, stats)
+                    payload = await _scan_watched(request, cfg, body, mime, stats)
         except Busy:
             raise ScanError(429, MSG["busy"], {"Retry-After": str(BUSY_RETRY_SECONDS)},
                             {"retry_after": BUSY_RETRY_SECONDS, "busy": True}) from None
         except TimeoutError:
+            if not running:                                              # still queued when the deadline hit
+                raise ScanError(429, MSG["busy"], {"Retry-After": str(BUSY_RETRY_SECONDS)},
+                                {"retry_after": BUSY_RETRY_SECONDS, "busy": True}) from None
             raise ScanError(504, MSG["timeout"]) from None
+        outcome, status = "ok", 200
         return JSONResponse(payload)
+    except (ClientGone, ClientDisconnect):
+        outcome, status = "client_gone", 499
+        return Response(status_code=499)
     except UpstreamError as err:                                         # not expected outside the page tasks; fixed mapping anyway
         error = upstream_to_scan_error(err)
         outcome, status = err.kind, error.status

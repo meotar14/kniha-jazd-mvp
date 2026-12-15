@@ -88,8 +88,11 @@ def test_region_anything_else_fails_closed(region):
 def test_models_and_max_bytes_overrides_and_bad_values():
     s = _s(scan_ocr_model="mistral-ocr-9-9", scan_extract_model="mistral-small-2701", scan_max_bytes="1000000")
     assert (s.scan_ocr_model, s.scan_extract_model, s.scan_max_bytes) == ("mistral-ocr-9-9", "mistral-small-2701", 1000000)
-    for bad in ("abc", "0", "-5", "999999999999"):
-        assert _s(scan_max_bytes=bad).scan_max_bytes == 8388608
+    for bad in ("abc", "0", "-5", "999999999999", "16777217", "8 MB", "1.5"):      # round 2: fail closed, no silent default
+        with pytest.raises(ConfigError) as e:
+            _s(scan_max_bytes=bad)
+        assert "SCAN_MAX_BYTES" in str(e.value) and bad not in str(e.value)
+    assert _s(scan_max_bytes="16777216").scan_max_bytes == 16 * 1024 * 1024 and _s(scan_max_bytes="").scan_max_bytes == 8388608
     with pytest.raises(ConfigError):
         _s(scan_extract_model="x y")
     with pytest.raises(ConfigError):
