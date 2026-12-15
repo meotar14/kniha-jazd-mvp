@@ -4126,7 +4126,7 @@
       // The session is known: the page below gets its role, the card goes away, the page loads once.
       async function enterApp(session) {
         const previous = auth.session;
-        if (auth.booted && previous && previous.name !== session.name) { location.reload(); return; }   // another person signed in: no data of the first one stays on screen
+        if (auth.booted && previous && (previous.name !== session.name || previous.role !== session.role)) { location.reload(); return; }   // another person, or the same name with another role: no data (users, caches) of the first session stays
         auth.session = session;
         applySession(session);
         if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
