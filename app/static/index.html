@@ -25,6 +25,7 @@
         --warn-bg: #fff3cd;
         --ring: #002d72;
         --btn-line: #c3cad8;
+        --field-line: #7c879f;   /* border of text fields: 3:1 or more against card, panel and page colour */
         --group: #f3f1ea;
         --shadow: 0 2px 14px rgba(0, 45, 114, 0.07);
         /* measured on the reference image (navrh 3, 1487 px wide): title 42, card title 30, body 17-19, labels 15-17, row pitch 55, button 46, top bar 77 */
@@ -59,6 +60,7 @@
         --warn-bg: #33270a;
         --ring: #f9a825;
         --btn-line: #46598a;
+        --field-line: #5f75a8;
         --group: #1a2d52;
         --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
         color-scheme: dark;
@@ -112,7 +114,7 @@
       .tab-btn:hover { background: var(--panel); }
       .tab-btn.active { border-bottom-color: var(--ring); }
       .topnav .ctx-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
-      .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
+      .ctl { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-ctl); background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 45, 114, 0.05); }
       .ctl:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
       .ctl select, .ctl input { min-height: 0; height: 44px; margin: 0; border: 0; background: transparent; padding: 0 22px 0 0; font-size: 17px; font-weight: 700; color: var(--ink); appearance: none; -webkit-appearance: none; border-radius: 6px; width: auto; }
       .ctl select:focus-visible, .ctl input:focus-visible { outline: none; }
@@ -137,9 +139,18 @@
         width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-ctl); border: 1px solid var(--btn-line);
         margin-bottom: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px;
       }
+      input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, textarea { border-color: var(--field-line); }
       input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; padding: 0; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--ink); }
       label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 4px; color: var(--ink); }
-      input[type="file"]::file-selector-button { font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: 8px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
+      /* File picker: the real input stays in the page and focusable (visually hidden); the Slovak label is the button, the span shows the name. */
+      .file-pick { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; min-width: 0; }
+      .file-pick input.file-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; }
+      .file-pick .file-btn { order: 1; display: inline-flex; align-items: center; margin: 0; min-height: 44px; padding: 10px 14px; flex: 0 0 auto; cursor: pointer; font-weight: 700; font-size: 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); }
+      .file-pick .file-btn:hover { background: var(--card); }
+      .file-native:focus-visible ~ .file-btn { outline: 3px solid var(--ring); outline-offset: 2px; }
+      .file-native.field-invalid ~ .file-btn { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+      .file-pick .file-name { order: 2; flex: 1 1 140px; min-width: 0; color: var(--muted); font-size: var(--fs-label); overflow-wrap: anywhere; }
+      .file-pick .field-error { order: 3; flex: 1 1 100%; margin: 0; }
       select { -webkit-appearance: none; appearance: none; padding-right: 38px; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002d72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
       body[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ecd0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
@@ -164,6 +175,13 @@
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
       th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
+      .card-wide { grid-column: 1 / -1; }
+      /* Nastavenia: three normal cards in two columns would leave an empty cell beside the third one (2 columns from 760 px, 3 from 1116 px). */
+      @media (min-width: 760px) and (max-width: 1115px) { .card-holidays { grid-column: 1 / -1; } }
+      h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
+      .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
+      .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
+      td.txt:has(.fuel-est) { min-width: 180px; max-width: 190px; }
       .table-wrap:has(> table:empty) { display: none; }
       table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
@@ -658,14 +676,22 @@
             <label>Adresa sídla / základne</label><input id="s_company_base" />
             <label>URL loga spoločnosti</label><input id="s_company_logo" />
             <button onclick="saveSettings()">Uložiť nastavenia</button>
-            <input id="s_logo_file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" />
+            <div class="file-pick">
+              <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Vybrať súbor: logo" aria-describedby="s_logo_file_name" />
+              <label class="file-btn" for="s_logo_file">Vybrať súbor</label>
+              <span class="file-name" id="s_logo_file_name">Nevybraný súbor</span>
+            </div>
             <button onclick="uploadLogo()">Nahrať logo zo súboru</button>
           </div>
           <div class="card">
             <h2>Import zákazníkov</h2>
             <p class="muted">CSV hlavičky: <code>name</code>/<code>nazov</code>, <code>address</code>/<code>adresa</code>, voliteľne <code>distance_from_base_km</code>.</p>
             <label for="import_customers_file">CSV súbor so zákazníkmi</label>
-            <input id="import_customers_file" type="file" accept=".csv" />
+            <div class="file-pick">
+              <input id="import_customers_file" type="file" class="file-native" accept=".csv" aria-label="Vybrať súbor: CSV so zákazníkmi" aria-describedby="import_customers_file_name" />
+              <label class="file-btn" for="import_customers_file">Vybrať súbor</label>
+              <span class="file-name" id="import_customers_file_name">Nevybraný súbor</span>
+            </div>
             <p class="muted" style="margin:6px 0;">Ak sa stĺpce volajú inak, vyber ich po načítaní súboru; súbor netreba upravovať.</p>
             <label for="import_name_col">Stĺpec s názvom zákazníka</label>
             <select id="import_name_col"><option value="">– najprv vyber CSV súbor –</option></select>
@@ -675,7 +701,7 @@
             <select id="import_dist_col"><option value="">– najprv vyber CSV súbor –</option></select>
             <button onclick="importCustomersCsv()">Importovať CSV</button>
           </div>
-          <div class="card">
+          <div class="card card-holidays">
             <h2>Dni pracovného voľna</h2>
             <div class="toolbar">
               <input id="holiday_year" type="number" placeholder="Rok" />
@@ -688,10 +714,11 @@
             <button onclick="createHoliday()">Pridať deň voľna</button>
             <div class="table-wrap"><table id="holidays_table"></table></div>
           </div>
-          <div class="card">
+          <div class="card card-wide">
             <h2>Záloha a obnova</h2>
             <p class="muted">Vyber, ktoré sekcie chceš exportovať alebo obnoviť.</p>
-            <div class="toolbar" id="backup_sections_export">
+            <h3 class="sub-h">Export</h3>
+            <div class="toolbar checklist" id="backup_sections_export">
               <label><input type="checkbox" value="settings" checked style="width:auto;" /> Nastavenia</label>
               <label><input type="checkbox" value="drivers" checked style="width:auto;" /> Vodiči</label>
               <label><input type="checkbox" value="vehicles" checked style="width:auto;" /> Autá</label>
@@ -702,8 +729,13 @@
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
             <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
-            <input id="backup_import_file" type="file" accept=".json" />
-            <div class="toolbar" id="backup_sections_import">
+            <h3 class="sub-h">Import</h3>
+            <div class="file-pick">
+              <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Vybrať súbor: záloha" aria-describedby="backup_import_file_name" />
+              <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
+              <span class="file-name" id="backup_import_file_name">Nevybraný súbor</span>
+            </div>
+            <div class="toolbar checklist" id="backup_sections_import">
               <label><input type="checkbox" value="settings" checked style="width:auto;" /> Nastavenia</label>
               <label><input type="checkbox" value="drivers" checked style="width:auto;" /> Vodiči</label>
               <label><input type="checkbox" value="vehicles" checked style="width:auto;" /> Autá</label>
@@ -2379,19 +2411,27 @@
       // Options for the CSV column selects. The header names come from the uploaded file: always escaped.
       function csvHeaderOptions(text) {
         const first = (text.split(/\r?\n/)[0] || "").replace(/^\uFEFF/, "");
-        // One level of double quotes: "" inside quotes is a literal quote; delimiters inside quotes do not count.
+        // The rule of Python's csv module (default dialect), which the server uses: a quote opens quoted text only at the very start of a field
+        // (not after spaces, not in the middle), "" inside quotes is a literal quote, delimiters inside quotes do not count, and text after
+        // the closing quote stays in the field.
         const split = delimiter => {
           const cells = [];
           let cell = "";
-          let inQuotes = false;
+          let state = "start";   // start of a field | plain | quoted | quote seen inside quoted text
           for (let i = 0; i < first.length; i++) {
             const ch = first[i];
-            if (ch === '"') {
-              if (inQuotes && first[i + 1] === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
-            } else if (ch === delimiter && !inQuotes) {
-              cells.push(cell); cell = "";
+            if (state === "quoted") {
+              if (ch === '"') state = "quote"; else cell += ch;
+            } else if (state === "quote") {
+              if (ch === '"') { cell += '"'; state = "quoted"; }
+              else if (ch === delimiter) { cells.push(cell); cell = ""; state = "start"; }
+              else { cell += ch; state = "plain"; }
+            } else if (ch === delimiter) {
+              cells.push(cell); cell = ""; state = "start";
+            } else if (ch === '"' && state === "start") {
+              state = "quoted";
             } else {
-              cell += ch;
+              cell += ch; state = "plain";
             }
           }
           cells.push(cell);
@@ -2421,6 +2461,15 @@
       }
 
       document.getElementById("import_customers_file").addEventListener("change", importFileChanged);
+
+      // The name of the chosen file next to the Slovak picker button (the browser's own text is hidden).
+      function showPickedFileName(input) {
+        const target = document.getElementById(`${input.id}_name`);
+        if (!target) return;
+        target.textContent = input.files && input.files.length ? input.files[0].name : "Nevybraný súbor";
+      }
+
+      document.addEventListener("change", event => { if (event.target && event.target.type === "file") showPickedFileName(event.target); });
 
       document.addEventListener("input", onFieldEdited);
       document.addEventListener("change", onFieldEdited);
