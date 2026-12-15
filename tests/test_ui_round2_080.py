@@ -91,3 +91,29 @@ def test_reopened_user_dialog_cannot_send_a_second_request_while_the_first_is_on
       console.log(JSON.stringify({ during, after: calls.length }));
     """)
     assert out == {"during": 1, "after": 2}, out
+
+
+# ---------------------------------------------------------------- V1: the emergency account is never held back by the page
+
+@needs_node
+def test_emergency_name_gets_the_server_text_once_and_a_usable_form_other_names_keep_the_countdown():
+    from test_ui_auth080 import LOGIN_STUBS, LOGIN_FUNCS
+    out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      login_name.value = "Nudzovy"; login_password.value = "wrong";
+      await submitLogin({ preventDefault() {} });
+      const emergency = { wait: auth.wait, ring: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled"), err: login_error.textContent };
+      login_password.value = "right";
+      reply = { status: 200, body: { name: "nudzovy", role: "admin", emergency: true } };
+      const before = fetchCalls.length;
+      await submitLogin({ preventDefault() {} });
+      const retried = fetchCalls.length > before;      // the correct password goes out at once
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      login_name.value = "anna"; login_password.value = "wrong";
+      await submitLogin({ preventDefault() {} });
+      const other = { wait: auth.wait && auth.wait.total, ring: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled") };
+      console.log(JSON.stringify({ emergency, retried, other }));
+    """)
+    assert out["emergency"] == {"wait": None, "ring": False, "aria": None, "err": "Prihlásenie je dočasne zamknuté, skús o 30 s."}, out
+    assert out["retried"] is True
+    assert out["other"] == {"wait": 30, "ring": True, "aria": "true"}, out

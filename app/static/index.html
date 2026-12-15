@@ -4037,6 +4037,10 @@
         if (wrongPassword) login_password.select();
       }
 
+      // The emergency account is never name-locked on the server (only the global failure budget can refuse a wrong try, and the correct password is still accepted then),
+      // so for it the page never holds the submit back: the server text is shown once and the form stays usable. The name is the reserved one of the API contract.
+      function isEmergencyLoginName(name) { return String(name || "").trim().toLowerCase() === "nudzovy"; }
+
       async function submitLogin(event, setT = setTimeout, clearT = clearTimeout) {
         if (event && event.preventDefault) event.preventDefault();
         if (auth.busy || auth.wait) return;
@@ -4070,6 +4074,7 @@
           return;
         }
         if (res.status === 429 && payload && payload.busy) { loginProblem(payload.detail || "Server je zaneprázdnený, skús to za chvíľu.", false); return; }   // the hash queue is full: a plain message, retry at once
+        if (res.status === 429 && isEmergencyLoginName(name)) { loginProblem((payload && payload.detail) || "Prihlásenie je dočasne zamknuté, skús to o chvíľu.", false); return; }
         if (res.status === 429) {
           const header = res.headers && typeof res.headers.get === "function" ? Number(res.headers.get("Retry-After")) : 0;
           startLoginWait(Number(payload && payload.retry_after) || header || 60);
