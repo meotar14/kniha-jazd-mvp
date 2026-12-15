@@ -356,6 +356,7 @@
       .summary .period { margin: 4px 0 16px; font-size: 19px; color: var(--ink); }
       .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 16px; }
       .kv dt { color: var(--ink); margin: 0; }
+      .kv dt, .kv dd { min-width: 0; overflow-wrap: anywhere; }   /* a long unbroken word (a base address) wraps instead of widening the page */
       .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 18px; }
       .kv.sub { padding-left: 14px; font-size: 16px; color: var(--muted); }
       .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 500; font-size: 17px; }

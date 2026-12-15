@@ -228,3 +228,10 @@ def test_switching_the_vehicle_never_leaves_the_other_vehicles_odometer_or_addre
     assert out["a"] == ["51000", "Adresa A 1"] and out["b"] == ["7000", "Adresa B 2"]
     assert out["c"] == ["", ""]
     assert out["typed"] == ["60000", "Moja adresa"]
+
+
+# ---------------------------------------------------------------- V7: a long unbroken word in the base address wraps (checked in a real browser at 390 px: scrollWidth 903/570 -> 390)
+
+def test_plan_detail_rows_wrap_long_words():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"\.kv dt, \.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
