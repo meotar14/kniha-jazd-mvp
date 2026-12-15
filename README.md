@@ -105,10 +105,14 @@ Aplikácia má jedno prihlasovacie meno a jedno heslo pre všetkých, nastavuje 
 - `APP_USERNAME` – meno, nesmie byť prázdne ani obsahovať dvojbodku.
 - `APP_PASSWORD` – heslo, aspoň 10 znakov. Použi dlhé náhodné heslo, ktoré nepoužívaš nikde inde.
 
+Najprv nastav `APP_USERNAME` a `APP_PASSWORD` v stacku (premenné stacku v Portainere alebo `.env`) a až potom stack znovu nasaď. S novým obrazom a bez týchto premenných sa aplikácia nespustí a kontajner sa bude dokola reštartovať, kým ich nenastavíš.
+
+V hesle používaj písmená, číslice a znaky `-_.`. Znak `$` si vykladá Compose (pre doslovný `$` napíš `$$`) a v súbore `.env` sa pokazí `#`, úvodzovky aj medzery na okrajoch.
+
 Ak niektorá premenná chýba alebo nespĺňa pravidlá, aplikácia sa nespustí a v logu napíše, ktorú. Vypnúť prihlásenie sa nedá.
 
-Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
+Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Na iPhone alebo iPade sa prihlasovacie okno nemusí zobraziť vo webovej aplikácii pridanej na plochu (neoverené); otvor stránku v bežnej karte Safari. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
 
 Bez prihlásenia ostávajú otvorené len `/health` a `/meta` (kontrola dostupnosti a verzie). Skripty musia posielať údaje, napríklad `curl -u meno:heslo http://localhost:8014/trips`.
 
-Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) by bola samostatná vrstva navyše a nie je súčasťou tejto zmeny. Aplikácia ostáva jeden spoločný účet bez histórie zmien podľa osôb.
+Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) by bola samostatná vrstva navyše a nie je súčasťou tejto zmeny. Ak sa neskôr pred aplikáciu dá proxy s TLS, aplikácia prijme zápis, keď prehliadač pošle `Sec-Fetch-Site: same-origin`; inak sa musí `Origin` rovnať `Host`. Aplikácia ostáva jeden spoločný účet bez histórie zmien podľa osôb.
