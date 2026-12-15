@@ -296,13 +296,16 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
 def assets(filename: str) -> FileResponse:
     safe_name = Path(filename).name
     static_root = Path(__file__).parent / "static"
-    candidates = [
-        static_root / "uploads" / safe_name,
-        static_root / "branding" / safe_name,
-    ]
-    for asset_path in candidates:
-        if asset_path.exists():
-            return FileResponse(asset_path)
+    for directory in (static_root / "uploads", static_root / "branding"):
+        asset_path = directory / safe_name
+        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out: 404, never 500)
+        if safe_name in ("", ".", "..") or not asset_path.is_file():
+            continue
+        try:
+            asset_path.resolve().relative_to(directory.resolve())
+        except ValueError:
+            continue
+        return FileResponse(asset_path)
     raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
 
