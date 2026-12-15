@@ -181,12 +181,14 @@ def on_startup() -> None:
     log_startup_warnings()
 
 
-@app.api_route("/health", methods=["GET", "HEAD"])
+@app.head("/health", include_in_schema=False)
+@app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.api_route("/meta", methods=["GET", "HEAD"])
+@app.head("/meta", include_in_schema=False)
+@app.get("/meta")
 def meta() -> dict:
     return {"version": APP_VERSION, "contacts": APP_CONTACTS}
 
