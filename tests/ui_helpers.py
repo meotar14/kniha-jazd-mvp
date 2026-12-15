@@ -58,15 +58,38 @@ def inline_script() -> str:
     return max(scripts, key=len)
 
 
+# Small helpers of the page (marks at fields, selection count, focus after the guard) that other functions call. A test that cuts
+# out one of those callers gets them along (unless it names or stubs them itself), together with an empty `document` when it has none.
+AUTO_HELPERS = ["defaultMonth", "updateSelectionCount", "clearSelection", "focusSnapshot", "giveFocusBack", "clearFieldMark", "clearFieldMarks", "markFieldError",
+                "showFieldErrors", "validationItemText", "fieldState", "FIELD_INPUTS"]
+
+
 def run_node(stubs: str, function_names: list[str], scenario: str):
     """Compose stubs + the named functions from the page + scenario (an async body that console.logs one JSON line)."""
     script = inline_script()
-    parts = [stubs]
-    for name in function_names:
+    names = list(function_names)
+    codes = {}
+    for name in names:
         code = extract_function(script, name) or extract_const(script, name)
         if not code:
             raise AssertionError(f"function {name} not found in the inline script of index.html")
-        parts.append(code)
+        codes[name] = code
+    changed = True
+    while changed:
+        changed = False
+        text = stubs + "\n".join(codes.values())
+        for helper in AUTO_HELPERS:
+            if helper in codes or re.search(rf"(function|const|let|var)\s+{helper}\b", stubs):
+                continue
+            if any(re.search(rf"\b{helper}\b", code) for code in codes.values()):
+                code = extract_function(script, helper) or extract_const(script, helper)
+                assert code, f"helper {helper} not found in the page"
+                codes[helper] = code
+                changed = True
+    prelude = ""
+    if not re.search(r"\bdocument\s*=|(const|let|var)\s+document\b", stubs):
+        prelude = "const document = { activeElement: null, getElementById: () => null };\n"
+    parts = [prelude + stubs] + list(codes.values())
     parts.append(f"(async () => {{\n{scenario}\n}})().catch(e => {{ console.log(JSON.stringify({{error: String(e)}})); }});")
     result = subprocess.run([NODE, "-"], input="\n".join(parts), capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr

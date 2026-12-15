@@ -267,6 +267,10 @@
       .action-status { margin: 0; flex: 1; min-height: 0; font-weight: 600; }
       .action-status:empty, .modal-msg:empty { display: none; }
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
+      input.field-invalid, select.field-invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+      .field-error { color: var(--danger); font-size: var(--fs-small); margin: 4px 0 0; }
+      .sel-count-line { margin: 4px 0 0; }
+      .sel-count { color: var(--muted); font-size: var(--fs-small); margin: 0 10px 0 4px; white-space: nowrap; }
       .modal-msg { margin: 0 0 10px; font-weight: 600; position: sticky; top: 0; z-index: 3; background: var(--card); padding: 6px 0; }
       @media (max-width: 700px), (pointer: coarse) {
         input, select, textarea { font-size: 16px; }
@@ -471,6 +475,7 @@
               <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
               <button onclick="loadMonthPlans()">Filtrovať</button>
             </div>
+            <p class="sel-count-line"><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></p>
             <div class="table-wrap"><table id="plans_table"></table></div>
           </div>
           </div>
@@ -551,6 +556,10 @@
                 <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
                 <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
               </div>
+              <div style="padding: 0 14px 14px;">
+                <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span></p>
+                <p class="sel-count-line"><span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
+              </div>
             </details>
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
@@ -579,7 +588,7 @@
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
             <button onclick="loadVehicles()">Obnoviť</button>
-            <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button>
+            <button onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="vehicles_table"></table></div>
           </div>
           <div class="card" style="grid-column:1 / -1;">
@@ -598,7 +607,7 @@
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
             <button onclick="loadDrivers()">Obnoviť</button>
-            <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button>
+            <button onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="drivers_table"></table></div>
           </div>
         </div></div>
@@ -633,7 +642,7 @@
             <button onclick="loadCustomers()">Obnoviť</button>
             <button onclick="bulkDeleteCustomers()">Zmazať vybrané</button>
             <button onclick="bulkSetCustomersGeneration(true)">Označiť vybrané pre generovanie</button>
-            <button onclick="bulkSetCustomersGeneration(false)">Vyradiť vybrané z generovania</button>
+            <button onclick="bulkSetCustomersGeneration(false)">Vyradiť vybrané z generovania</button><span class="sel-count" id="sel_count_customers" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="customers_table"></table></div>
           </div>
         </div></div>
@@ -655,10 +664,15 @@
           <div class="card">
             <h2>Import zákazníkov</h2>
             <p class="muted">CSV hlavičky: <code>name</code>/<code>nazov</code>, <code>address</code>/<code>adresa</code>, voliteľne <code>distance_from_base_km</code>.</p>
+            <label for="import_customers_file">CSV súbor so zákazníkmi</label>
             <input id="import_customers_file" type="file" accept=".csv" />
-            <select id="import_name_col"></select>
-            <select id="import_addr_col"></select>
-            <select id="import_dist_col"></select>
+            <p class="muted" style="margin:6px 0;">Ak sa stĺpce volajú inak, vyber ich po načítaní súboru; súbor netreba upravovať.</p>
+            <label for="import_name_col">Stĺpec s názvom zákazníka</label>
+            <select id="import_name_col"><option value="">– najprv vyber CSV súbor –</option></select>
+            <label for="import_addr_col">Stĺpec s adresou</label>
+            <select id="import_addr_col"><option value="">– najprv vyber CSV súbor –</option></select>
+            <label for="import_dist_col">Stĺpec so vzdialenosťou od základne (nepovinné)</label>
+            <select id="import_dist_col"><option value="">– najprv vyber CSV súbor –</option></select>
             <button onclick="importCustomersCsv()">Importovať CSV</button>
           </div>
           <div class="card">
@@ -759,7 +773,7 @@
             <label>Vodič</label><select id="m_did" onchange="applyPreviousMonthPlanBaseAddress()"></select>
             <div class="row">
               <div><label>Rok</label><input id="m_year" type="number" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
-              <div><label>Mesiac</label><input id="m_month" type="number" value="3" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
+              <div><label>Mesiac</label><input id="m_month" type="number" onchange="applyPreviousMonthPlanStartOdometer()" oninput="applyPreviousMonthPlanStartOdometer()" /></div>
             </div>
             <label>Základná adresa</label><input id="m_base" oninput="markMonthPlanBaseTouched()" />
             <div class="row">
@@ -914,6 +928,7 @@
         document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
         document.querySelectorAll(".tab-btn").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-current"); });
         if (typeof clearStatus === "function") clearStatus();
+        clearFieldMarks();
         panel.classList.add("active");
         button.classList.add("active");
         button.setAttribute("aria-current", "page");
@@ -1283,6 +1298,7 @@
       }
 
       function openModalById(id, focusId = null) {
+        clearFieldMarks();
         modalOpener = document.activeElement;
         activeModalId = id;
         document.getElementById(id).classList.add("open");
@@ -1291,6 +1307,7 @@
       }
 
       function closeModalById(id) {
+        clearFieldMarks();
         document.getElementById(id).classList.remove("open");
         const msg = document.getElementById(`${id}_msg`);
         if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
@@ -1371,10 +1388,88 @@
       }
 
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
-      function showError(problem) {
+      // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
+      function showError(problem, where) {
         const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
         out.textContent = text;
         announce(text, true);
+        if (typeof where === "string") showFieldErrors(where, problem);
+        else if (where && where.field) {
+          clearFieldMarks();
+          const input = markFieldError(where.field, text);
+          if (input) input.focus();
+        }
+      }
+
+      // ===== Errors at the field (0.6.6) =====
+      // API field name -> id of the input, per form. The banner sentence stays; this only adds the mark at the input.
+      const FIELD_INPUTS = {
+        vehicle: { plate_number: "v_plate", model: "v_model", expected_consumption_l_per_100km: "v_cons", tank_capacity_l: "v_tank", default_driver_id: "v_default_driver" },
+        editVehicle: { plate_number: "edit_plate_number", model: "edit_model", expected_consumption_l_per_100km: "edit_consumption", tank_capacity_l: "edit_tank_capacity", default_driver_id: "edit_default_driver" },
+        driver: { full_name: "d_name", license_number: "d_lic" },
+        editDriver: { full_name: "edit_driver_name", license_number: "edit_driver_license" },
+        customer: { name: "c_name", address: "c_addr", distance_from_base_km: "c_dist", vehicle_id: "customer_catalog_vehicle" },
+        editCustomer: { name: "edit_customer_name", address: "edit_customer_address", distance_from_base_km: "edit_customer_distance", vehicle_id: "edit_customer_vehicle" },
+        plan: { vehicle_id: "m_vid", driver_id: "m_did", year: "m_year", month: "m_month", base_address: "m_base", start_odometer_km: "m_start", end_odometer_km: "m_end" },
+        editPlan: { vehicle_id: "edit_plan_vehicle", driver_id: "edit_plan_driver", year: "edit_plan_year", month: "edit_plan_month", base_address: "edit_plan_base", start_odometer_km: "edit_plan_start", end_odometer_km: "edit_plan_end" },
+        holiday: { holiday_date: "holiday_date", name: "holiday_name" },
+        trip: { month_plan_id: "t_mid", trip_date: "t_date", trip_end_date: "t_date_to", customer_id: "t_customer", start_address: "t_start", end_address: "t_end", distance_km: "t_dist", note: "t_note" },
+        editTrip: { month_plan_id: "edit_trip_plan", trip_date: "edit_trip_date", trip_end_date: "edit_trip_date_to", customer_id: "edit_trip_customer", start_address: "edit_trip_start", end_address: "edit_trip_end", distance_km: "edit_trip_distance", note: "edit_trip_note" },
+        refuel: { vehicle_id: "r_vehicle", refuel_date: "r_date", liters: "r_liters", total_price_eur: "r_price", location_city: "r_city", odometer_km: "r_odo" },
+        editRefuel: { month_plan_id: "edit_refuel_plan", refuel_date: "edit_refuel_date", liters: "edit_refuel_liters", total_price_eur: "edit_refuel_price", location_city: "edit_refuel_city", odometer_km: "edit_refuel_odo" },
+      };
+      const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy }; it clears only these
+
+      function clearFieldMark(mark) {
+        mark.input.classList.remove("field-invalid");
+        mark.input.removeAttribute("aria-invalid");
+        if (mark.describedBy) mark.input.setAttribute("aria-describedby", mark.describedBy); else mark.input.removeAttribute("aria-describedby");
+        mark.note.remove();
+        fieldState.marks = fieldState.marks.filter(m => m !== mark);
+      }
+
+      function clearFieldMarks() {
+        fieldState.marks.slice().forEach(clearFieldMark);
+      }
+
+      // Marks one input (class, aria-invalid, a message right after it, linked by aria-describedby); returns the input or null.
+      function markFieldError(inputId, text) {
+        const input = document.getElementById(inputId);
+        if (!input || fieldState.marks.some(m => m.input === input)) return null;
+        const note = document.createElement("div");
+        note.id = `fe_${inputId}`;
+        note.className = "field-error";
+        note.textContent = text;
+        input.insertAdjacentElement("afterend", note);
+        const describedBy = input.getAttribute("aria-describedby");
+        input.classList.add("field-invalid");
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
+        fieldState.marks.push({ input, note, describedBy });
+        return input;
+      }
+
+      // The 422 of a form (error.detail is the server's list): mark every error whose field has an input in that form, focus the first.
+      function showFieldErrors(formKey, error) {
+        const fields = Object.prototype.hasOwnProperty.call(FIELD_INPUTS, formKey) ? FIELD_INPUTS[formKey] : null;
+        const detail = error && typeof error === "object" ? error.detail : null;
+        if (!fields || !Array.isArray(detail)) return;
+        clearFieldMarks();
+        let first = null;
+        for (const item of detail) {
+          const loc = item && Array.isArray(item.loc) ? item.loc : [];
+          const field = loc[0] === "body" && typeof loc[1] === "string" ? loc[1] : null;
+          if (!field || !Object.prototype.hasOwnProperty.call(fields, field)) continue;
+          const input = markFieldError(fields[field], validationItemText(item));
+          if (input && !first) first = input;
+        }
+        if (first) first.focus();
+      }
+
+      // Typing in (or changing) a marked input removes its mark.
+      function onFieldEdited(event) {
+        const mark = fieldState.marks.find(m => m.input === (event && event.target));
+        if (mark) clearFieldMark(mark);
       }
 
       // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
@@ -1574,6 +1669,7 @@
 
       // The year fields start with the current year of the browser clock, not a fixed one.
       function defaultYear() { return new Date().getFullYear(); }
+      function defaultMonth() { return new Date().getMonth() + 1; }
 
       function applyDefaultYears() {
         holiday_year.value = String(defaultYear());
@@ -1585,7 +1681,7 @@
         openModalById("modal_plan", "m_base");
         if (guideCtx.vehicleId !== null) m_vid.value = String(guideCtx.vehicleId);
         m_year.value = String(guideCtx.year !== null ? guideCtx.year : defaultYear());
-        if (guideCtx.month !== null) m_month.value = String(guideCtx.month);
+        m_month.value = String(guideCtx.month !== null ? guideCtx.month : defaultMonth());
         monthPlanStartTouched = false;
         monthPlanBaseTouched = false;
         m_start.value = "";
@@ -1633,10 +1729,14 @@
       }
 
       // One Slovak sentence per error of the default FastAPI list-shaped `detail` ("Štartová adresa: hodnota musí mať aspoň 3 znaky.").
+      function validationItemText(item) {
+        return item && typeof item.msg === "string" && item.msg ? item.msg : "Neplatná hodnota.";
+      }
+
       function validationDetailText(detail) {
         return detail.map(item => {
           if (!item || typeof item !== "object") return String(item);
-          const msg = typeof item.msg === "string" && item.msg ? item.msg : "Neplatná hodnota.";
+          const msg = validationItemText(item);
           const label = fieldLabelSk(item.loc);
           return label ? `${label}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}` : msg;
         }).join(" ");
@@ -1667,9 +1767,14 @@
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
+        if (method !== "GET") clearFieldMarks();   // a new submit: the marks of the last one go away
         const res = await fetch(path, cfg);
         const payload = await readApiPayload(res);
-        if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+        if (!res.ok) {
+          const error = new Error(apiErrorText(res.status, payload));
+          if (payload && typeof payload === "object" && Array.isArray(payload.detail)) error.detail = payload.detail;   // the field errors, for the marks
+          throw error;
+        }
         return payload;
       }
 
@@ -1880,6 +1985,19 @@
         loadTripsFiltered();
       }
 
+      // "Vybrané: N" next to the bulk buttons; called by every function that changes a selection (the text is only written when it changes).
+      function updateSelectionCount(entityKey) {
+        const element = document.getElementById(`sel_count_${entityKey}`);
+        if (!element || !selectedIds[entityKey]) return;
+        const text = `${element.getAttribute("data-label") || "Vybrané"}: ${selectedIds[entityKey].size}`;
+        if (element.textContent !== text) element.textContent = text;
+      }
+
+      function clearSelection(entityKey) {
+        selectedIds[entityKey].clear();
+        updateSelectionCount(entityKey);
+      }
+
       function toggleSelection(entityKey, id, checked, rowIndex = null, event = null) {
         if (!selectedIds[entityKey]) return;
         const applyChecked = (rowId, isChecked) => {
@@ -1903,6 +2021,7 @@
           applyChecked(id, checked);
         }
         if (rowIndex !== null) lastSelectedRowIndex[entityKey] = rowIndex;
+        updateSelectionCount(entityKey);
       }
 
       function render(id, html) {
@@ -1938,6 +2057,7 @@
       }
 
       function closeFormModal() {
+        clearFieldMarks();
         if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
         editModalBody.innerHTML = "";
@@ -2193,11 +2313,27 @@
       // One guard for the buttons that save or compute: a second click while the request runs does nothing,
       // the button is disabled and its label says what is happening; both are restored in a finally (also after an error).
       // The label is only put back when nothing re-rendered it meanwhile.
+      // Focus: a button that had it before it was disabled gets it back when enabled again (a detached or hidden button never throws).
+      function focusSnapshot(button) {
+        return Boolean(button && typeof document !== "undefined" && document.activeElement === button);
+      }
+
+      // Only when the focus was lost (nothing, the page body or the button itself has it): a focus that sits on another element
+      // (for example the first invalid input that showError just marked) stays where it is.
+      function giveFocusBack(button, hadFocus) {
+        if (!hadFocus || !button || button.isConnected === false || typeof button.focus !== "function") return;
+        const active = typeof document !== "undefined" ? document.activeElement : null;
+        const lost = !active || active === button || active === document.body || active === document.documentElement;
+        if (!lost) return;
+        try { button.focus(); } catch (_) { /* hidden or gone: nothing to do */ }
+      }
+
       async function runGuarded(key, button, labelEl, busyText, work) {
         const busy = runGuarded.busy || (runGuarded.busy = new Set());
         if (busy.has(key)) return;
         busy.add(key);
         const original = labelEl ? labelEl.textContent : null;
+        const hadFocus = focusSnapshot(button);
         if (button) button.disabled = true;
         if (labelEl) labelEl.textContent = busyText;
         try { await work(); }
@@ -2205,6 +2341,7 @@
           busy.delete(key);
           if (button) button.disabled = false;
           if (labelEl && labelEl.textContent === busyText) labelEl.textContent = original;
+          giveFocusBack(button, hadFocus);
         }
       }
 
@@ -2224,7 +2361,7 @@
 
       async function importCustomersCsv() {
         const fileInput = document.getElementById("import_customers_file");
-        if (!fileInput.files || !fileInput.files.length) { showError("Vyber CSV súbor."); return; }
+        if (!fileInput.files || !fileInput.files.length) { showError("Vyber CSV súbor.", { field: "import_customers_file" }); return; }
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
@@ -2258,26 +2395,35 @@
             }
           }
           cells.push(cell);
-          return cells.map(c => c.trim());
+          return cells;   // exactly as in the file: the server compares the chosen name with the header character by character
         };
         const semicolons = split(";").length;
         const commas = split(",").length;
         const cols = split(semicolons > commas ? ";" : ",");
-        while (cols.length && cols[cols.length - 1] === "") cols.pop();  // empty trailing cell
+        while (cols.length && cols[cols.length - 1].trim() === "") cols.pop();  // empty trailing cell
         if (!cols.length) return "";
         return ["<option value=''>– automatická detekcia –</option>"]
-          .concat(cols.map(c => `<option value=\"${esc(c)}\">${esc(c)}</option>`))
+          .concat(cols.map(c => `<option value=\"${c.trim() === "" ? "" : esc(c)}\">${esc(c.trim())}</option>`))
           .join("");
       }
 
-      document.getElementById("import_customers_file").addEventListener("change", async (event) => {
-        const file = event.target.files && event.target.files[0];
-        if (!file) return;
-        const options = csvHeaderOptions(await file.text());
+      // The three column selects: the header names of the file, or the placeholder when there is no file or it has no header columns.
+      function fillImportColumns(optionsHtml) {
+        const options = optionsHtml || "<option value=''>– najprv vyber CSV súbor –</option>";
         import_name_col.innerHTML = options;
         import_addr_col.innerHTML = options;
         import_dist_col.innerHTML = options;
-      });
+      }
+
+      async function importFileChanged(event) {
+        const file = event.target.files && event.target.files[0];
+        fillImportColumns(file ? csvHeaderOptions(await file.text()) : "");
+      }
+
+      document.getElementById("import_customers_file").addEventListener("change", importFileChanged);
+
+      document.addEventListener("input", onFieldEdited);
+      document.addEventListener("change", onFieldEdited);
 
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
       const tripFormAuto = { start: "", km: null, oneWayKm: null, source: "" };  // source of oneWayKm: "catalog" | "estimate" | ""
@@ -2543,6 +2689,7 @@
         for (const id of Array.from(selectedIds[entityKey])) {
           if (!shown.has(id)) { selectedIds[entityKey].delete(id); removed += 1; }
         }
+        updateSelectionCount(entityKey);
         return removed;
       }
 
@@ -2576,7 +2723,7 @@
       // Empties the refuels view together with its cache and selection, so a later bulk delete cannot act on hidden rows.
       function clearRefuelsView() {
         refuelsCache = [];
-        selectedIds.refuels.clear();
+        clearSelection("refuels");
         render("refuels_table", "");
       }
 
@@ -2606,7 +2753,7 @@
           flashSaved("Auto bolo uložené.");
           await loadVehicles();
           await loadCustomers();
-        } catch (e) { showError(e); }
+        } catch (e) { showError(e, "vehicle"); }
       }
 
       async function createDriver() {
@@ -2615,7 +2762,7 @@
           show(result);
           flashSaved("Vodič bol uložený.");
           await loadDrivers();
-        } catch (e) { showError(e); }
+        } catch (e) { showError(e, "driver"); }
       }
 
       async function createCustomer() {
@@ -2632,7 +2779,7 @@
             flashSaved("Zákazník bol uložený.");
             c_name.value = ""; c_addr.value = ""; c_dist.value = "";   // the form starts empty again (the catalog and the checkbox stay)
             await loadCustomers();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "customer"); }
         });
       }
 
@@ -2648,10 +2795,10 @@
       async function createHoliday() {
         try {
           const holidayDate = holiday_date.value;
-          if (!holidayDate) { showError("Vyber dátum."); return; }
+          if (!holidayDate) { showError("Vyber dátum.", { field: "holiday_date" }); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
           await loadHolidays();
-        } catch (e) { showError(e); }
+        } catch (e) { showError(e, "holiday"); }
       }
 
       async function createMonthPlan() {
@@ -2681,7 +2828,7 @@
           applyTripStartPrefill();
           focusContextOnPlan(result);
           closeModalById("modal_plan");
-        } catch (e) { showError(e); }
+        } catch (e) { showError(e, "plan"); }
       }
 
       let tripSaving = false;
@@ -2711,10 +2858,13 @@
         const planId = Number(t_mid.value || x_mid.value || 0);
         const tripDate = t_date.value;
         const tripEndDate = t_date_to.value || null;
-        if (!tripDate) { showError("Vyber dátum jazdy."); return; }
+        if (!tripDate) { showError("Vyber dátum jazdy.", { field: "t_date" }); return; }
         const customerId = t_customer.value ? Number(t_customer.value) : null;
         tripSaving = true;
+        const saveLabel = t_save.textContent;
+        const hadFocus = focusSnapshot(t_save);
         t_save.disabled = true;
+        t_save.textContent = "Ukladám…";
         try {
           let saved = false;
           try {
@@ -2732,13 +2882,15 @@
             show(result);
             flashSaved(typeof noteTripSaved === "function" ? noteTripSaved(tripDate, result && result.distance_km !== undefined ? result.distance_km : Number(t_dist.value)) : "Jazda bola uložená.");
             resetTripForm();
-          } catch (e) { showError(e); }   // a failed save keeps every value in the form
+          } catch (e) { showError(e, "trip"); }   // a failed save keeps every value in the form
           if (saved) {
             try { await loadTripsFiltered(); } catch (e) { showError(e); }
           }
         } finally {
           tripSaving = false;
           t_save.disabled = false;
+          if (t_save.textContent === "Ukladám…") t_save.textContent = saveLabel;
+          giveFocusBack(t_save, hadFocus);
         }
       }
 
@@ -2759,7 +2911,7 @@
             const odometer = r_odo.value ? Number(r_odo.value) : null;
             const vehicleId = Number(r_vehicle.value || 0);
             const refuelDate = r_date.value;
-            if (!refuelDate) { showError("Vyber dátum tankovania."); return; }
+            if (!refuelDate) { showError("Vyber dátum tankovania.", { field: "r_date" }); return; }
             const result = await callApi("/refuels", "POST", {
               vehicle_id: vehicleId,
               refuel_date: refuelDate,
@@ -2776,7 +2928,7 @@
             await loadRefuelsByMonth();
             closeModalById("modal_refuel");
             if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "refuel"); }
         });
       }
 
@@ -2829,7 +2981,7 @@
             await loadVehicles();
             await loadCustomers();
             await loadMonthPlans();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editVehicle"); }
         });
       }
 
@@ -2842,7 +2994,7 @@
         const plan = prepareBulkDelete("vehicles", vehiclesCache, "Vyber aspoň jedno auto.", "vybrané autá");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); selectedIds.vehicles.clear(); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
+        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); clearSelection("vehicles"); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editDriver(id) {
@@ -2860,7 +3012,7 @@
             closeFormModal();
             await loadDrivers();
             await loadMonthPlans();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editDriver"); }
         });
       }
 
@@ -2873,7 +3025,7 @@
         const plan = prepareBulkDelete("drivers", driversCache, "Vyber aspoň jedného vodiča.", "vybraných vodičov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); selectedIds.drivers.clear(); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
+        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); clearSelection("drivers"); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editCustomer(id) {
@@ -2901,7 +3053,7 @@
             closeFormModal();
             await loadCustomers();
             await loadTripsFiltered();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editCustomer"); }
         });
       }
 
@@ -2914,7 +3066,7 @@
         const plan = prepareBulkDelete("customers", customersCache, "Vyber aspoň jedného zákazníka.", "vybraných zákazníkov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); selectedIds.customers.clear(); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); clearSelection("customers"); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editPlan(id) {
@@ -2954,7 +3106,7 @@
             generateOptionsPlan = null;   // the plan's own setting may have changed: let the option read it again
             await loadMonthPlans();
             await loadTripsFiltered();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editPlan"); }
         });
       }
 
@@ -2967,7 +3119,7 @@
         const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); selectedIds.plans.clear(); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function editTrip(id, givenRow = null) {
@@ -2990,7 +3142,7 @@
           <label>Účel cesty / poznámka</label><input id="edit_trip_note" value="${escapeAttr(row.note)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_trip_date").value) { showError("Vyber dátum."); return; }
+            if (!document.getElementById("edit_trip_date").value) { showError("Vyber dátum.", { field: "edit_trip_date" }); return; }
             show(await callApi(`/trips/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_trip_plan").value),
               trip_date: document.getElementById("edit_trip_date").value,
@@ -3003,7 +3155,7 @@
             }));
             closeFormModal();
             await loadTripsFiltered();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editTrip"); }
         }, () => deleteTrip(id, row));
       }
 
@@ -3039,7 +3191,7 @@
         if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); selectedIds.trips.clear(); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); clearSelection("trips"); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editRefuel(id, givenRow = null) {
@@ -3056,7 +3208,7 @@
           <label>Tachometer</label><input id="edit_refuel_odo" type="number" value="${escapeAttr(row.odometer_km)}" />
         `, async () => {
           try {
-            if (!document.getElementById("edit_refuel_date").value) { showError("Vyber dátum tankovania."); return; }
+            if (!document.getElementById("edit_refuel_date").value) { showError("Vyber dátum tankovania.", { field: "edit_refuel_date" }); return; }
             show(await callApi(`/refuels/${id}`, "PUT", {
               month_plan_id: Number(document.getElementById("edit_refuel_plan").value),
               refuel_date: document.getElementById("edit_refuel_date").value,
@@ -3068,7 +3220,7 @@
             }));
             closeFormModal();
             await loadRefuelsByMonth();
-          } catch (e) { showError(e); }
+          } catch (e) { showError(e, "editRefuel"); }
         }, () => deleteRefuel(id, row));
       }
 
@@ -3084,7 +3236,7 @@
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); selectedIds.refuels.clear(); await loadRefuelsByMonth(); } catch (e) { showError(e); }
+        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); clearSelection("refuels"); await loadRefuelsByMonth(); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {
