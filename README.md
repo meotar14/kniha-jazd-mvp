@@ -10,6 +10,11 @@ Potrebuješ Docker s Compose. V adresári s týmto repozitárom:
 
 ```bash
 cp .env.example .env
+```
+
+Potom `.env` otvor a uprav, ešte pred prvým spustením: `POSTGRES_DATA_PATH` (adresár na hostiteľovi), `POSTGRES_PASSWORD`, `APP_USERNAME` a `APP_PASSWORD` (heslo aspoň 10 znakov). So vzorovými hodnotami z `.env.example` sa aplikácia nespustí a kontajner sa bude dokola reštartovať. Pravidlá prihlásenia sú v časti Prihlásenie na konci tohto súboru.
+
+```bash
 mkdir -p /path/to/appdata/kniha-jazd/postgres
 docker compose up -d
 ```
@@ -40,7 +45,7 @@ Súbor `.env.example` má tieto kľúče:
 | `APP_PASSWORD` | prihlasovacie heslo, aspoň 10 znakov; povinné, bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
 | `APP_PORT` | port na hostiteľovi, na ktorom je aplikácia (vnútri kontajnera 8000) | len `docker-compose.yml` |
 
-Aplikácia číta kľúče `POSTGRES_*`, `APP_USERNAME` a `APP_PASSWORD` (`app/config.py`). Ak chýbajú kľúče `POSTGRES_*`, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
+Aplikácia číta kľúče `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `APP_USERNAME` a `APP_PASSWORD` (`app/config.py`). Ak chýbajú kľúče databázy, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
 
 Pri štarte si aplikácia sama vytvorí tabuľky a doplní chýbajúce stĺpce. Samostatné migrácie nie sú.
 
@@ -60,14 +65,14 @@ Image je `ghcr.io/meotar14/kniha-jazd-mvp`. Pri publikovaní sa nahrá so značk
 - Eviduje autá (ŠPZ, model, spotreba, objem nádrže, hlavný vodič), vodičov a zákazníkov so vzdialenosťou od základne. Auto môže mať vlastný zoznam zákazníkov.
 - Eviduje mesačný plán na auto a mesiac (základná adresa, stav tachometra na začiatku a na konci), tankovania a jazdy (aj viacdňové).
 - Generuje chýbajúce jazdy do cieľového nájazdu plánu. Uprednostňuje pracovné dni, vynecháva sviatky a dni s ručnými jazdami, zohľadňuje dátumy tankovaní. Voliteľne vyčlení podiel súkromných km (rozhranie ponúka 10 %).
-- Rátá report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
+- Ráta report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
 - Ukazuje pri ručných jazdách informatívny odhad paliva. Nie je to účtovný údaj, neukladá sa a nie je v exportoch.
-- Exportuje jazdy do CSV a Excelu (šablóna knihy jázd, hárky `MM_<rok>`), plán s hárkom `Tankovania`, report do CSV.
+- Exportuje jazdy do CSV a Excelu (`Jazdy plánu (Excel)` je šablóna knihy jázd s hárkami `MM_<rok>`, `Export filtrovaných jázd (Excel)` je jednoduchý zošit s jedným hárkom `Kniha jázd`), plán s tankovaniami (`Plán s tankovaniami (Excel)`, šablóna s hárkom `Tankovania`) a report do CSV (`Report (CSV)`).
 - Importuje zákazníkov z CSV (najviac 2 MB a 1000 dátových riadkov, kódovanie UTF-8).
 - Zálohuje a obnovuje údaje po sekciách do JSON.
 - Má štátne sviatky Slovenska a vlastné dni voľna.
 
-Čo aplikácia nerobí: nemá používateľské účty (je jedno spoločné prihlásenie, pozri časť Prihlásenie), nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy" v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
+Čo aplikácia nerobí: nemá používateľské účty (je jedno spoločné prihlásenie, pozri časť Prihlásenie), nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy“ v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
 
 ## 6. Online odhad vzdialenosti
 
@@ -89,9 +94,10 @@ Pracuje s tým aj sekcia `Záloha a obnova` v `Nastaveniach`.
 
 Pravidlá importu:
 
-- Úplná obnova je len pri `replace_existing=true` a všetkých ôsmich sekciách. Zmaže všetky údaje a nahrá ich zo súboru. Súbor musí mať sedem hlavných sekcií (všetky okrem `holidays`), inak vráti 400 a nič nezmení. Bez `holidays` v súbore ostanú uložené sviatky. Prázdne alebo chýbajúce `settings` nechá nastavenia ako sú.
+- Úplná obnova je len pri `replace_existing=true` a všetkých ôsmich sekciách. Zmaže všetky údaje a nahrá ich zo súboru. Súbor musí mať sedem hlavných sekcií (všetky okrem `holidays`), inak vráti 400 a nič nezmení. Bez `holidays` v súbore ostanú uložené sviatky. Ak je `settings` v súbore prázdne (`null` alebo `{}`), nastavenia ostanú ako sú. Ak kľúč `settings` v súbore celkom chýba, úplná obnova vráti 400 a nič nezmení.
 - Inak ide o čiastočný import. Sekcie, ktoré súbor nemá, sa preskočia a ostatné tabuľky sa nemažú. Záznamy sa párujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, vozidla a mesiaca plánu a dátumu sviatku. Záznamy, ku ktorým sa nenájde nadradený záznam, sa preskočia. Odpoveď ukazuje, čo sa použilo a čo sa preskočilo.
-- Pri `replace_existing=true` a len niektorých sekciách sa jazdy a tankovania plánov zo súboru najprv zmažú a nahradia. Pri `false` sa údaje len dopĺňajú a aktualizujú.
+- Pri `replace_existing=true` a len niektorých sekciách sa uložené jazdy (ak je vybraná sekcia `trips`) a tankovania (ak je vybraná sekcia `refuels`) tých plánov, ku ktorým súbor obsahuje jazdy, resp. tankovania, najprv zmažú a nahradia údajmi zo súboru. Pri `false` sa údaje len dopĺňajú a aktualizujú.
+- Pozor na predvolené nastavenie v stránke: dialóg obnovy sa otvorí so všetkými sekciami zaškrtnutými a so zapnutým `Úplná obnova vybraných sekcií`. Ak súbor nahráš a stlačíš `Importovať vybrané sekcie` bez zmeny, všetky aktuálne dáta sa nahradia súborom (stránka sa predtým spýta, či pokračovať). Ak chceš údaje len doplniť, `Úplná obnova vybraných sekcií` vypni (v API `replace_existing=false`).
 - Import beží v jednej transakcii: pri chybe sa nič nezmení.
 
 ## 8. Testy
@@ -117,8 +123,8 @@ V hesle používaj písmená, číslice a znaky `-_.`. Znak `$` si vykladá Comp
 
 Ak niektorá premenná chýba alebo nespĺňa pravidlá, aplikácia sa nespustí a v logu napíše, ktorú. Vypnúť prihlásenie sa nedá.
 
-Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Na iPhone alebo iPade sa prihlasovacie okno nemusí zobraziť vo webovej aplikácii pridanej na plochu (neoverené); otvor stránku v bežnej karte Safari. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
+Stránka sa opýta raz za reláciu prehliadača cez jeho vlastné prihlasovacie okno a potom údaje posiela prehliadač sám. Na iPhone alebo iPade sa prihlasovacie okno nemusí zobraziť vo webovej aplikácii pridanej na plochu (neoverené); otvor stránku v bežnej karte Safari. Meno a heslo nepíš do adresy (`http://meno:heslo@adresa:8014/`): stránka sa vtedy načíta, ale prehliadač odmietne všetky jej požiadavky na server. Zadaj ich do prihlasovacieho okna prehliadača. Odhlásenie neexistuje: zavri prehliadač alebo zmaž uložené heslo. Zmena hesla: uprav premennú v Portainere a stack znovu nasaď.
 
 Bez prihlásenia ostávajú otvorené len `/health` a `/meta` (kontrola dostupnosti a verzie). Skripty musia posielať údaje, napríklad `curl -u meno:heslo http://localhost:8014/trips`.
 
-Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) by bola samostatná vrstva navyše a nie je súčasťou tejto zmeny. Ak sa neskôr pred aplikáciu dá proxy s TLS, aplikácia prijme zápis, keď prehliadač pošle `Sec-Fetch-Site: same-origin`; inak sa musí `Origin` rovnať `Host`. Aplikácia ostáva jeden spoločný účet bez histórie zmien podľa osôb.
+Limit: aplikácia počúva na obyčajnom HTTP, takže v domácej sieti putuje heslo len zakódované (base64) a môže ho prečítať ten, kto túto sieť odpočúva. Šifrovanie (napríklad `tailscale serve` alebo proxy s certifikátom) je samostatná vrstva navyše a aplikácia ho sama neposkytuje. Každý zápis (okrem `GET`, `HEAD` a `OPTIONS`) aplikácia kontroluje vždy, aj na obyčajnom HTTP. Ak prehliadač pošle `Sec-Fetch-Site`, rozhoduje samotná hodnota: `same-origin` alebo `none` prejde, každá iná sa odmietne so stavom 403, aj keď sa `Origin` rovná `Host`. Ak `Sec-Fetch-Site` chýba (napríklad Chromium na adrese v domácej sieti bez HTTPS), `Origin`, ak ho prehliadač pošle, sa musí rovnať `Host`, inak príde 403. Požiadavka bez oboch hlavičiek (`curl`, skripty) prejde. V aplikácii je jeden spoločný účet, bez histórie zmien podľa osôb.
