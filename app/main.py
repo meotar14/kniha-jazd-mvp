@@ -905,6 +905,10 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": customer_id}
 
 
+CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024
+CSV_IMPORT_MAX_ROWS = 1000
+
+
 @app.post("/customers/import-csv")
 def import_customers_csv(
     file: UploadFile = File(...),
@@ -916,7 +920,10 @@ def import_customers_csv(
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Podporované sú iba súbory .csv")
 
-    content = file.file.read().decode("utf-8-sig")
+    raw = file.file.read(CSV_IMPORT_MAX_BYTES + 1)
+    if len(raw) > CSV_IMPORT_MAX_BYTES:
+        raise HTTPException(status_code=413, detail=f"Súbor CSV je príliš veľký, najviac je {CSV_IMPORT_MAX_BYTES // (1024 * 1024)} MB")
+    content = raw.decode("utf-8-sig")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
     delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
@@ -937,13 +944,20 @@ def import_customers_csv(
     if not name_key or not addr_key:
         raise HTTPException(status_code=400, detail="Súbor CSV musí obsahovať stĺpce name/nazov a address/adresa")
 
+    data_rows = list(reader)
+    if len(data_rows) > CSV_IMPORT_MAX_ROWS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Súbor CSV má príliš veľa riadkov ({len(data_rows)}), najviac je {CSV_IMPORT_MAX_ROWS} dátových riadkov",
+        )
+
     settings_row = ensure_settings_row(db)
     created = 0
     updated = 0
     failed = 0
     errors: list[dict] = []
 
-    for row_idx, row in enumerate(reader, start=2):
+    for row_idx, row in enumerate(data_rows, start=2):
         name = (row.get(name_key) or "").strip()
         address = (row.get(addr_key) or "").strip()
         if not name or not address:
