@@ -203,8 +203,12 @@ def update_settings(payload: schemas.AppSettingsUpdate, db: Session = Depends(ge
     return serialize_settings(row)
 
 
+HOLIDAY_YEAR_MIN = 1970
+HOLIDAY_YEAR_MAX = 2100
+
+
 @app.get("/holidays")
-def list_holidays(year: int | None = None, db: Session = Depends(get_db)) -> list[dict]:
+def list_holidays(year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX), db: Session = Depends(get_db)) -> list[dict]:
     target_year = year or datetime.utcnow().year
     ensure_holidays_for_year(db, target_year)
     query = db.query(models.Holiday)
@@ -319,6 +323,8 @@ def get_slovak_public_holidays(year: int) -> list[tuple[date, str]]:
 
 
 def ensure_holidays_for_year(db: Session, year: int) -> None:
+    if not HOLIDAY_YEAR_MIN <= year <= HOLIDAY_YEAR_MAX:
+        return  # a silly year (0, 1, 99999) must never reach date() or write rows
     existing_dates = {
         row.holiday_date
         for row in db.query(models.Holiday).filter(
@@ -1105,7 +1111,7 @@ def resolve_month_plan_end_odometer(end_odometer_km: int | None, start_odometer_
 
 @app.get("/month-plans")
 def list_month_plans(
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1326,7 +1332,7 @@ def _fuel_estimates(db: Session, trips: list[models.Trip]) -> dict[int, dict]:
 @app.get("/trips")
 def list_all_trips(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1712,7 +1718,7 @@ def query_filtered_trips_for_export(
 @app.get("/trips.csv")
 def export_filtered_trips_csv(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
@@ -1745,7 +1751,7 @@ def export_filtered_trips_csv(
 @app.get("/trips.xlsx")
 def export_filtered_trips_xlsx(
     month_plan_id: int | None = None,
-    year: int | None = None,
+    year: int | None = Query(default=None, ge=HOLIDAY_YEAR_MIN, le=HOLIDAY_YEAR_MAX),
     month: int | None = None,
     vehicle_id: int | None = None,
     driver_id: int | None = None,
