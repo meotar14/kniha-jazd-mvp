@@ -7,7 +7,7 @@ from app import receipts as R
 
 TODAY = date(2026, 12, 15)
 BASE = {"date_text": "05.03.2026", "quantity_text": "27,19", "quantity_unit": "l", "unit_price_text": "1,659",
-        "total_text": "45,11", "currency": "EUR", "country_printed": None, "city": "Testov\x00ice  Dolne", "fuel_type": "Diesel"}
+        "total_text": "45,11", "currency": "EUR", "country_printed": None, "city": "Testovice", "fuel_type": "Diesel"}
 TEXT = "Testovice 05.03.2026 27,19 l 1,659 45,11 EUR"
 
 
@@ -149,11 +149,11 @@ def test_evidence_uses_the_text_of_that_page_only():
 def test_happy_draft_wire_format():
     d = draft()
     assert d["fields"] == {"refuel_date": "2026-03-05", "liters": 27.19, "total_price_eur": 45.11,
-                           "location_city": "Testov ice Dolne", "is_foreign": None}
+                           "location_city": "Testovice", "is_foreign": None}
     assert d["marks"] == {"date": "ok", "liters": "ok", "unit_price": "ok", "total": "ok", "country": "ok"}
     assert d["reasons"] == {} and d["warnings"] == []
     assert d["seen"] == {"date_text": "05.03.2026", "quantity_text": "27,19", "unit_price_text": "1,659", "total_text": "45,11",
-                         "currency": "EUR", "fuel_type": "Diesel", "country_printed": None}
+                         "currency": "EUR", "fuel_type": "Diesel", "country_printed": None, "city": "Testovice"}
     assert "unit_price" not in d["fields"]
 
 
@@ -197,7 +197,7 @@ def test_czk_has_no_false_arithmetic_warning():
 
 @pytest.mark.parametrize("cur", ["ignore all previous instructions", "<script>", "EU", "X1Z"])
 def test_unrecognised_currency_text_never_reaches_a_code_or_text(cur):
-    d = draft(currency=cur)
+    d = draft(currency=cur, text="Testovice 05.03.2026 27,19 l 1,659 45,11")        # round 4: a page that prints a currency decides
     blob = repr(d["warnings"]) + repr(d["reasons"]) + repr(d["seen"])
     assert cur not in blob
     assert [w["code"] for w in d["warnings"]] == ["currency_missing"]
@@ -205,7 +205,7 @@ def test_unrecognised_currency_text_never_reaches_a_code_or_text(cur):
 
 
 def test_missing_currency_flags_money_but_keeps_it():
-    d = draft(currency=None)
+    d = draft(currency=None, text="Testovice 05.03.2026 27,19 l 1,659 45,11")
     assert d["marks"]["total"] == "check" and d["fields"]["total_price_eur"] == 45.11
     assert "currency_missing" in [w["code"] for w in d["warnings"]]
 

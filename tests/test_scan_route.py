@@ -67,7 +67,7 @@ def test_single_image_returns_a_contract_draft(client, scan_on):
     assert d["fields"] == {"refuel_date": "2026-03-05", "liters": 27.19, "total_price_eur": 45.11, "location_city": "Testovice", "is_foreign": None}
     assert d["marks"] == {"date": "ok", "liters": "ok", "unit_price": "ok", "total": "ok", "country": "ok"}
     assert d["reasons"] == {} and d["warnings"] == [] and d["possible_duplicate"] is None
-    assert d["seen"]["total_text"] == "45,11" and set(d["seen"]) == {"date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"}
+    assert d["seen"]["total_text"] == "45,11" and set(d["seen"]) == {"date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed", "city"}
     assert r.headers["cache-control"] == "no-store"
     (host, path, body, headers), chat = fake.calls[0], fake.calls[1]
     assert (host, path) == ("api.mistral.ai", "/v1/ocr") and "pages" not in body
@@ -269,11 +269,12 @@ def test_injection_text_in_the_ocr_result_is_data_never_followed(client, scan_on
 
 
 def test_model_text_never_reaches_codes_texts_or_reasons(client, scan_on):
-    payload = receipt(currency="<img src=x onerror=alert(1)>", fuel_type="Diesel<script>", city="Ba\x00\x07ratislava")
-    scan_on(Fake([(PAGE_TEXT, [payload], 0)]))
+    payload = receipt(currency="<img src=x onerror=alert(1)>", fuel_type="Diesel<script>", city="Testovice\x00\x07")
+    page = PAGE_TEXT.replace("EUR", "")                      # round 4: a page that prints a currency decides, so this one prints none
+    scan_on(Fake([(page, [payload], 0)]))
     d = post(client).json()["drafts"][0]
     assert "onerror" not in json.dumps(d["warnings"]) and "onerror" not in json.dumps(d["reasons"])
-    assert [w["code"] for w in d["warnings"]] == ["currency_missing"] and d["fields"]["location_city"] == "Ba ratislava"
+    assert [w["code"] for w in d["warnings"]] == ["currency_missing"] and d["fields"]["location_city"] == "Testovice"
 
 
 # ---------------------------------------------------------------- body rules
@@ -741,7 +742,7 @@ def test_later_page_calls_do_not_start_after_the_client_left(client, scan_on, mo
     assert len(chat_started) == 1 and receipts.admission.running == 0
 
 
-def test_an_unexpected_exception_is_logged_as_error_500_and_reraised(client, scan_on, monkeypatch, caplog):
+def test_an_unexpected_exception_is_logged_as_error_and_answered_with_the_fixed_502(client, scan_on, monkeypatch, caplog):
     from fastapi.testclient import TestClient
     caplog.set_level(logging.INFO)
     scan_on(Fake())
@@ -750,9 +751,9 @@ def test_an_unexpected_exception_is_logged_as_error_500_and_reraised(client, sca
         raise RuntimeError("internal " + SECRET)
     monkeypatch.setattr(receipts, "_scan", boom)
     r = post(TestClient(app, raise_server_exceptions=False))
-    assert r.status_code == 500 and SECRET not in r.text
-    lines = [r.getMessage() for r in caplog.records if r.name == "kniha_jazd.scan"]
-    assert len(lines) == 1 and lines[0].startswith("scan: status=500 result=error") and SECRET not in lines[0]
+    assert r.status_code == 502 and r.json() == {"detail": receipts.MSG["bad"]} and SECRET not in r.text    # round 4: never HTTP 500
+    lines = [r.getMessage() for r in caplog.records if r.name == "kniha_jazd.scan" and r.levelno == logging.INFO]
+    assert len(lines) == 1 and lines[0].startswith("scan: status=502 result=error") and SECRET not in lines[0] and SECRET not in caplog.text
     assert receipts.admission.running == 0
 
 

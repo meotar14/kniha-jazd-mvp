@@ -41,6 +41,7 @@ WARNING_TEXTS = {
     "foreign_receipt": "Na bločku je iná krajina než Slovensko, skontroluj označenie zahraničia.",
     "negative_amount": "Bloček obsahuje zápornú sumu (vrátenie?), skontroluj ho.",
     "refund_wording": "Na bločku je storno alebo vrátenie, skontroluj ho.",
+    "currency_conflict": "Na strane je viac mien, skontroluj sumu.",
     "country_uncertain": "Na strane je viac krajín, krajinu nastav ručne.",
     "page_text_cut": "Text strany bol príliš dlhý, časť sa nečítala.",
 }
@@ -58,6 +59,7 @@ REASON_TEXTS = {
     "arith": "Litre × cena sa nerovnajú sume.",
     "negative": "Bloček obsahuje zápornú sumu.",
     "refund": "Na bločku je storno alebo vrátenie.",
+    "currency_conflict": "Na strane je viac mien.",
     "country_uncertain": "Na strane je viac krajín.",
     "ambiguous": "Číslo sa dá prečítať viacerými spôsobmi.",
     "unreadable": "Číslo sa nepodarilo prečítať.",
@@ -149,16 +151,37 @@ def evidence(printed, ocr_text, kind=None) -> bool:
     return re.search(pattern, norm_ws(norm_page(ocr_text))) is not None
 
 
+_BAD_CHARS = re.compile(r"[\ud800-\udfff\ufffe\uffff\ufdd0-\ufdef\u202a-\u202e\u2066-\u2069\u200b-\u200d\u2060\ufeff]")   # FROZEN
+
+
 def clean_text(value, limit: int):
-    """A model string for display: control characters and runs of whitespace become one space, cut at `limit`."""
+    """A model string for display: lone surrogates, noncharacters, bidi controls, zero-width characters and the BOM are
+    removed (they break the JSON answer or the sheet), control characters and runs of whitespace become one space, cut at
+    `limit`."""
     if not isinstance(value, str):
         return None
-    value = norm_ws(_CTRL.sub(" ", value))[:limit].strip()
+    value = norm_ws(_CTRL.sub(" ", _BAD_CHARS.sub("", value)))[:limit].strip()
     return value or None
 
 
 def clean_city(value):
     return clean_text(value, 128)
+
+
+_CITY_SENTINELS = frozenset({"n/a", "null", "none", "neuvedene", "-"})      # FROZEN
+
+
+def city_on_page(value, ocr_text):
+    """The cleaned city when it stands on the page (case and diacritics folded, whole word), else None. Placeholders such
+    as `N/A` or `neuvedené` and a string that is empty after cleaning are dropped even when the page prints them."""
+    city = clean_city(value)
+    if city is None:
+        return None
+    folded = _fold(norm_ws(norm_page(city)))
+    if not folded or folded in _CITY_SENTINELS:
+        return None
+    page = _fold(norm_ws(norm_page(ocr_text)))
+    return city if re.search(rf"(?<![^\W_]){re.escape(folded)}(?![^\W_])", page) else None
 
 
 # ---------------------------------------------------------------- dates (day first, never month first)
@@ -516,24 +539,37 @@ _CURRENCY_ALIASES = {"EUR": "EUR", "€": "EUR", "EURO": "EUR", "EUROS": "EUR", 
                      "HUF": "HUF", "FT": "HUF", "PLN": "PLN", "ZŁ": "PLN", "ZL": "PLN", "CHF": "CHF", "RON": "RON",
                      "LEI": "RON", "HRK": "HRK", "GBP": "GBP", "£": "GBP", "USD": "USD", "$": "USD"}
 _CODE = re.compile(r"[A-Z]{3}")
+_CUR_TOKEN = re.compile(r"[^\W\d_]+|[\u20ac\u00a3$]")
 
 
 def norm_currency(currency):
-    """('EUR' | 'CZK' | any other 3-letter code | None, recognised). A string that is neither a known alias nor three
-    capital letters is NOT recognised (its text is never used in a code or a warning)."""
+    """('EUR' | 'CZK' | any other 3-letter code | None, recognised). The string is searched for an alias TOKEN, punctuation
+    ignored (`EUR.`, `EUR/l`, `\u20ac/l`, `EUR (\u20ac)`, `EUR*`); two different currencies in it are NOT recognised, and a lone
+    three-letter token is taken as a code. Anything else is NOT recognised (its text never reaches a code or a warning)."""
     if not isinstance(currency, str) or not currency.strip():
         return None, True
-    c = currency.strip().upper().replace(" ", "")
-    if c in _CURRENCY_ALIASES:
-        return _CURRENCY_ALIASES[c], True
-    if _CODE.fullmatch(c):
-        return c, True
+    tokens = [t.upper() for t in _CUR_TOKEN.findall(currency)]
+    found = {_CURRENCY_ALIASES[t] for t in tokens if t in _CURRENCY_ALIASES}
+    if len(found) == 1:
+        return found.pop(), True
+    if not found and len(tokens) == 1 and _CODE.fullmatch(tokens[0]):
+        return tokens[0], True
     return None, False
+
+
+# A literal, FROZEN set of ISO 3166-1 alpha-2 codes. `ID` and `NO` are left out on purpose: they are valid codes but also
+# ordinary receipt words ("ID", "No."), and no Indonesian or Norwegian receipt is expected.
+_ISO_CODES = frozenset("""AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
+CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI
+GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK
+LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NP NR NU NZ OM PA PE PF PG PH
+PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN
+TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW""".split())
 
 
 def norm_country(country):
     c = country.strip().upper() if isinstance(country, str) else ""
-    return c if re.fullmatch(r"[A-Z]{2}", c) else None
+    return c if c in _ISO_CODES else None
 
 
 def _fold(text: str) -> str:
@@ -568,12 +604,26 @@ def country_in_text(iso: str, ocr_text) -> bool:
     VAT-style prefix ('ATU12345678', 'CZ 12345678') really occurs in the OCR text."""
     if not isinstance(ocr_text, str) or not re.fullmatch(r"[A-Z]{2}", iso or ""):
         return False
-    if re.search(rf"(?<![A-Za-z0-9]){iso}(?![A-Za-z0-9])", ocr_text):
+    if re.search(rf"(?<![^\W_]){iso}(?![^\W_])", ocr_text):          # Unicode-aware: `DE\u0147`, `RO\u017d\u0147AVA` are words, not countries
         return True
-    if re.search(rf"(?<![A-Za-z0-9]){iso}[ -]?[A-Z]?\d{{7,12}}(?!\d)", ocr_text):
+    if re.search(rf"(?<![^\W_]){iso}[ -]?[A-Z]?\d{{7,12}}(?!\d)", ocr_text):
         return True
     folded = _fold(ocr_text)
     return any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", folded) for name in _COUNTRY_NAMES.get(iso, ()))
+
+
+def strong_countries(ocr_text) -> set:
+    """Countries (SK included) with STRONG evidence: a full country name or a VAT-style prefix + digits, never a bare
+    two-letter token."""
+    if not isinstance(ocr_text, str):
+        return set()
+    folded = _fold(ocr_text)
+    out = set()
+    for iso, names in _COUNTRY_NAMES.items():
+        if re.search(rf"(?<![^\W_]){iso}[ -]?[A-Z]?\d{{7,12}}(?!\d)", ocr_text) or \
+                any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", folded) for name in names):
+            out.add(iso)
+    return out
 
 
 def countries_in_text(ocr_text) -> set:
@@ -581,18 +631,46 @@ def countries_in_text(ocr_text) -> set:
     return {iso for iso in (*_COUNTRY_NAMES, "SK") if country_in_text(iso, ocr_text)}
 
 
-def currency_in_text(code: str, ocr_text) -> bool:
-    """An alias of the currency (code, symbol, name) occurs in the OCR text; letters need non-letter neighbours."""
+def _word_alias_in(alias: str, text: str, decimal: bool) -> bool:
+    """A word alias (`Kč`, `Ft`, `lei`, `Euro`) counts only directly before or after an amount (`Euro` only next to an
+    amount with decimals: `Diesel Euro 6` is a fuel class, not a currency)."""
+    a = re.escape(alias)
+    bound = rf"(?<![^\W\d_]){a}(?![^\W\d_])"
+    amount = r"\d+[.,]\d{2}" if decimal else r"\d"
+    before = r"\d[.,]\d{2}" if decimal else r"\d"
+    return re.search(rf"(?:{before} ?{bound}|{bound} ?-?{amount})", text, re.IGNORECASE) is not None
+
+
+def currency_in_text(code: str, ocr_text, strict: bool = False) -> bool:
+    """An alias of the currency occurs in the OCR text: the code and the symbols (`\u20ac`, `\u00a3`) anywhere with non-letter
+    neighbours; `Euro` only next to an amount with decimals; with `strict` (the page's own currency families) every word
+    alias (`K\u010d`, `Ft`, `lei`) only next to an amount. `$` is never counted (markdown math uses it)."""
     if not isinstance(ocr_text, str):
         return False
     aliases = {code} | {alias for alias, value in _CURRENCY_ALIASES.items() if value == code}
     for alias in aliases:
-        if alias[0].isalpha():
+        if alias == "$":
+            continue
+        if not alias[0].isalpha():
+            if alias in ocr_text:
+                return True
+        elif alias == code:
             if re.search(rf"(?<![^\W\d_]){re.escape(alias)}(?![^\W\d_])", ocr_text, re.IGNORECASE):
                 return True
-        elif alias in ocr_text:
+        elif alias.upper() in ("EURO", "EUROS"):
+            if _word_alias_in(alias, ocr_text, decimal=True):
+                return True
+        elif strict:
+            if _word_alias_in(alias, ocr_text, decimal=False):
+                return True
+        elif re.search(rf"(?<![^\W\d_]){re.escape(alias)}(?![^\W\d_])", ocr_text, re.IGNORECASE):
             return True
     return False
+
+
+def currency_families(ocr_text) -> set:
+    """Every currency (code) the page shows evidence for."""
+    return {code for code in set(_CURRENCY_ALIASES.values()) if currency_in_text(code, ocr_text, strict=True)}
 
 
 # ---------------------------------------------------------------- the model reply (strict)
@@ -621,8 +699,15 @@ def reply_text(content) -> str:
 def parse_extraction(text: str) -> tuple[list[dict], int]:
     """(receipts, non_fuel_count) or SchemaError. Unknown keys are dropped, a wrong type anywhere is a violation."""
     import json
+
+    def no_duplicates(pairs):
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise SchemaError()
+        return dict(pairs)
+
     try:
-        obj = json.loads(text)
+        obj = json.loads(text, object_pairs_hook=no_duplicates)
     except (ValueError, TypeError, RecursionError):
         raise SchemaError() from None
     if not isinstance(obj, dict) or not isinstance(obj.get("receipts"), list):
@@ -717,7 +802,19 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         unit = forced_unit(texts["quantity_text"], page) or unit        # E: the OCR line of the quantity beats the model's unit
     unreadable = {key for key in ("quantity_text", "unit_price_text", "total_text") if texts[key] is not None and number_unreadable(texts[key])}
     currency, currency_known = norm_currency(raw.get("currency"))
-    if currency_known and currency is not None and not currency_in_text(currency, ocr_text):
+    families = currency_families(ocr_text)
+    conflict = False
+    if currency is None:
+        # null or unrecognised: the PAGE decides, exactly one currency family; none or several: nothing is proven
+        if len(families) == 1:
+            currency, currency_known = next(iter(families)), True
+    elif currency == "EUR":
+        foreign = families - {"EUR"}
+        if "EUR" not in families:
+            currency = next(iter(foreign)) if len(foreign) == 1 else None      # a CHF/CZK/PLN page is that currency
+        elif foreign:
+            conflict = True                   # EUR and another currency on the page: values kept, money amber
+    elif not currency_in_text(currency, ocr_text):
         currency = None                       # printed means: an alias of it really occurs in the OCR text of that page
     # numbers (the EUR-per-litre bands only apply to litres in EUR)
     printed_negative = "negative" in signs.values()
@@ -771,6 +868,11 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         marks["unit_price"] = marks["total"] = "missing"
         cause["unit_price"] = cause["total"] = "currency"
         codes.append("currency_" + currency)
+    elif conflict:
+        for name in ("unit_price", "total"):
+            if marks.get(name) == "ok":
+                marks[name], cause[name] = "check", "currency_conflict"
+        codes.append("currency_conflict")
     elif currency is None and (p is not None or t is not None):
         for name in ("unit_price", "total"):
             if marks.get(name) == "ok":
@@ -809,6 +911,10 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         elif country != "SK":
             codes.append("country_not_in_text")
             country_cause = "country_not_in_text"
+    strong_foreign = strong_countries(ocr_text) - {"SK"}
+    if country_cause is None and (country is None or country == "SK") and len(strong_foreign) == 1:
+        country_cause = "foreign"             # the model says null/SK/rubbish, the page names ONE other country: amber, never a guess
+        codes.append("foreign_receipt")
     marks["country"] = "check" if country_cause else "ok"
     if country_cause:
         cause["country"] = country_cause
@@ -821,10 +927,16 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         codes.append("refund_wording")
     if text_cut:
         codes.append("page_text_cut")
+    city = city_on_page(raw.get("city"), ocr_text)
+    if r["status"] == "negative":
+        city = None
+        if refuel_date is not None:           # the contract: a refund fills nothing
+            refuel_date = None
+            marks["date"], cause["date"] = "check", "negative"
     unique_codes = list(dict.fromkeys(codes))
     warnings = []
     for code in unique_codes:
-        if code.startswith("currency_") and code != "currency_missing":
+        if code.startswith("currency_") and code not in WARNING_TEXTS:
             warnings.append({"code": code, "text": CURRENCY_WARNING.format(code=code[len("currency_"):])})
         else:
             warnings.append({"code": code, "text": WARNING_TEXTS[code]})
@@ -833,10 +945,10 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     shown_currency = currency if currency_known else None
     return {
         "fields": {"refuel_date": refuel_date, "liters": _round(q, 3), "total_price_eur": _round(t, 2),
-                   "location_city": clean_city(raw.get("city")), "is_foreign": is_foreign},
+                   "location_city": city, "is_foreign": is_foreign},
         "seen": {"date_text": clean_text(texts["date_text"], SEEN_MAX_CHARS), "quantity_text": clean_text(texts["quantity_text"], SEEN_MAX_CHARS),
                  "unit_price_text": clean_text(texts["unit_price_text"], SEEN_MAX_CHARS), "total_text": clean_text(texts["total_text"], SEEN_MAX_CHARS),
-                 "currency": shown_currency, "fuel_type": clean_text(raw.get("fuel_type"), 40), "country_printed": seen_country},
+                 "currency": shown_currency, "fuel_type": clean_text(raw.get("fuel_type"), 40), "country_printed": seen_country, "city": city},
         "marks": marks, "reasons": reasons, "warnings": warnings,
     }
 
@@ -1287,8 +1399,12 @@ async def handle_scan(request: Request) -> Response:
                 raise ScanError(429, MSG["busy"], {"Retry-After": str(BUSY_RETRY_SECONDS)},
                                 {"retry_after": BUSY_RETRY_SECONDS, "busy": True}) from None
             raise ScanError(504, MSG["timeout"]) from None
+        try:
+            response = JSONResponse(payload)          # renders now: a string that cannot be encoded fails HERE
+        except Exception:
+            raise ScanError(502, MSG["bad"]) from None
         outcome, status = "ok", 200
-        return JSONResponse(payload)
+        return response
     except (ClientGone, ClientDisconnect):
         outcome, status = "client_gone", 499
         return Response(status_code=499)
@@ -1299,6 +1415,10 @@ async def handle_scan(request: Request) -> Response:
     except ScanError as error:
         outcome, status = f"http{error.status}", error.status
         return error.response()
+    except Exception as err:                                             # a bug while reading or building: never HTTP 500
+        log.warning("scan failed: %s", type(err).__name__)               # the type only, never the text of a receipt
+        outcome, status = "error", 502
+        return ScanError(502, MSG["bad"]).response()
     finally:
         log.info("scan: status=%d result=%s pages=%d drafts=%d non_fuel=%d check=%d missing=%d page_errors=%d ms=%d",
                  status, outcome, stats["pages"], stats["drafts"], stats["non_fuel"], stats["check"], stats["missing"],
