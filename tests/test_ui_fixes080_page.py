@@ -510,3 +510,89 @@ async function callApi() { const e = new Error("Chyba 422: Hodnota musí byť na
       console.log(JSON.stringify(said));
     """)
     assert out == ["Chyba 422: Hodnota musí byť najviac 2100."]
+
+
+# ---------------------------------------------------------------- Y9: start errors
+
+from test_ui_corrections import CTX_FUNCS, SYNC_STUBS   # the boot stubs of the context tests
+
+CRED_TEXT = "Adresa nesmie obsahovať meno a heslo. Otvor stránku bez nich."
+
+
+def test_the_page_has_an_empty_icon_so_the_browser_does_not_ask_for_favicon_ico():
+    assert HTML.count('<link rel="icon" href="data:," />') == 1
+    assert HTML.index('<link rel="icon"') < HTML.index("<style>")
+
+
+@needs_node
+def test_credentials_in_the_address_are_named_before_any_request_is_made():
+    out = run_node("""
+const calls = [], shown = [];
+async function fetch(path) { calls.push(path); return { status: 200 }; }
+const document = { baseURI: "http://user:pass@192.168.1.5/ui" };
+function initTheme() {}
+function showStartError(text) { shown.push(text); }
+""", ["urlCredentialsProblem", "startPage"], """
+      await startPage();
+      const withCredentials = { calls: calls.slice(), shown: shown.slice() };
+      document.baseURI = "http://192.168.1.5/ui";
+      console.log(JSON.stringify({ withCredentials, plain: urlCredentialsProblem(), noBase: (document.baseURI = "not a url", urlCredentialsProblem()) }));
+    """)
+    assert out == {"withCredentials": {"calls": [], "shown": [CRED_TEXT]}, "plain": "", "noBase": ""}, out
+
+
+@needs_node
+def test_a_rejected_request_under_a_url_with_credentials_says_so():
+    out = run_node(DOM_STUBS + '\ndocument.baseURI = "http://u:p@host/ui";\n', FIELD_FUNCS + ["urlCredentialsProblem"], """
+      fetch = async () => { throw new TypeError("Request cannot be constructed from a URL that includes credentials"); };
+      let msg = null;
+      try { await apiFetch("/vehicles"); } catch (e) { msg = e.message; }
+      console.log(JSON.stringify(msg));
+    """)
+    assert out == CRED_TEXT, out
+
+
+@needs_node
+def test_a_failed_first_load_leaves_an_error_banner_that_the_context_sync_does_not_clear():
+    stubs = SYNC_STUBS.replace("async function loadDrivers() {", "async function loadDrivers() { throw new Error('Spojenie so serverom zlyhalo.');") + """
+const boot_banner = { classList: { _on: false, add() { this._on = true; }, remove() { this._on = false; } } };
+const boot_banner_text = { textContent: "" };
+"""
+    out = run_node(stubs, CTX_FUNCS + ["showBootError", "clearBootError"], """
+      await bootstrap();
+      const afterBoot = { shown: boot_banner.classList._on, text: boot_banner_text.textContent };
+      clearStatus && clearStatus();          // what a context change does to the status line
+      console.log(JSON.stringify({ afterBoot, stillShown: boot_banner.classList._on }));
+    """.replace("clearStatus && clearStatus();", "if (typeof clearStatus === 'function') clearStatus();"))
+    assert out["afterBoot"] == {"shown": True, "text": "Údaje sa nepodarilo načítať. Spojenie so serverom zlyhalo."}, out
+    assert out["stillShown"] is True
+
+
+@needs_node
+def test_a_successful_load_hides_the_banner_and_the_retry_button_runs_the_load_again():
+    stubs = SYNC_STUBS + """
+let fail = true;
+const boot_banner = { classList: { _on: false, add() { this._on = true; }, remove() { this._on = false; } } };
+const boot_banner_text = { textContent: "" };
+"""
+    stubs = stubs.replace("async function loadDrivers() {", "async function loadDrivers() { if (fail) throw new Error('Spojenie so serverom zlyhalo.');")
+    out = run_node(stubs, CTX_FUNCS + ["showBootError", "clearBootError", "retryBoot"], """
+      await bootstrap();
+      const failed = boot_banner.classList._on;
+      fail = false;
+      await retryBoot();
+      console.log(JSON.stringify({ failed, afterRetry: boot_banner.classList._on }));
+    """)
+    assert out == {"failed": True, "afterRetry": False}, out
+
+
+@needs_node
+def test_the_empty_context_box_does_not_claim_there_is_no_car_when_the_load_failed():
+    out = run_node("function esc(v) { return String(v); }\nfunction bootstrap() {}\n", ["contextStateHtml"], """
+      const normal = contextStateHtml("missing", false, false);
+      bootstrap.failed = true;
+      const failed = contextStateHtml("missing", false, false);
+      console.log(JSON.stringify({ normal, failed }));
+    """)
+    assert "Zatiaľ nie je zadané žiadne auto" in out["normal"]
+    assert "Zatiaľ nie je zadané žiadne auto" not in out["failed"] and "nepodarilo načítať" in out["failed"], out

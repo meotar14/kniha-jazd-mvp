@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kniha jázd</title>
+    <link rel="icon" href="data:," />
     <style>
       :root {
         --bg: #fff8e1;
@@ -282,6 +283,9 @@
       .list-strip a { color: var(--ink); font-weight: 500; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
       .empty-box { padding: 24px; text-align: center; color: var(--muted); }
       .top-stack { position: sticky; top: 0; z-index: 40; }
+      .boot-banner { display: none; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--danger); background: var(--card); color: var(--danger); font-weight: 700; }
+      .boot-banner.show { display: flex; }
+      .boot-banner p { margin: 0; flex: 1 1 auto; }
       .action-bar { display: none; align-items: center; gap: 8px; margin: 0 0 12px; background: var(--card); border-radius: 10px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
       .action-bar.show { display: flex; }
       .action-bar.error { border-color: var(--danger); }
@@ -510,6 +514,10 @@
     <div class="wrap" id="main" tabindex="-1">
       <div class="top-stack">
         <div id="save_notice" class="notice" role="status">Uložené.</div>
+        <div class="boot-banner" id="boot_banner" role="alert">
+          <p id="boot_banner_text"></p>
+          <button type="button" class="btn-small" onclick="retryBoot()">Skúsiť znova</button>
+        </div>
         <div class="action-bar" id="action_bar">
           <p id="action_status" class="action-status" role="status"></p>
           <button type="button" id="action_dismiss" class="btn-small" aria-label="Zavrieť správu" title="Zavrieť správu" onclick="clearStatus()">×</button>
@@ -1854,6 +1862,8 @@
           `<div class="state-box"><p>${esc(text)}</p><button type="button" class="btn-primary" onclick="${handler}">${esc(buttonLabel)}</button></div>`;
         // a plain user cannot add cars or drivers (the forms are the administrator's): he is told whom to ask, with no button to a hidden form
         const plainUser = typeof auth !== "undefined" && Boolean(auth.session) && auth.session.role !== "admin";
+        // the first load failed: the lists are empty because they did not arrive, not because nothing is entered
+        if (typeof bootstrap === "function" && bootstrap.failed) return `<div class="state-box"><p>Údaje sa nepodarilo načítať, preto ich tu nevidno. Skús to znova (tlačidlo hore).</p></div>`;
         if (!hasVehicles && plainUser) return `<div class="state-box"><p>Zatiaľ nie je zadané žiadne auto. Požiadaj správcu, aby ho pridal.</p></div>`;
         if (state === "missing" && !hasDrivers && hasVehicles && plainUser) return `<div class="state-box"><p>Pre mesačný plán treba aspoň jedného vodiča. Požiadaj správcu, aby ho pridal.</p></div>`;
         if (!hasVehicles) return box("Zatiaľ nie je zadané žiadne auto. Najprv pridaj auto v Evidencii.", "Pridať auto", "goToEvidence('auta')");
@@ -2121,6 +2131,15 @@
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
       const auth = { session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
 
+      // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
+      // Returns the Slovak sentence that says so, or "" when the address is fine.
+      function urlCredentialsProblem() {
+        try {
+          const u = new URL(document.baseURI);
+          return u.username || u.password ? "Adresa nesmie obsahovať meno a heslo. Otvor stránku bez nich." : "";
+        } catch (_) { return ""; }
+      }
+
       // The ONE door for every request of the page (JSON calls, uploads): a 401 means the login is gone, so the login card appears
       // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
       // The login call itself and the session check do not come through here.
@@ -2128,7 +2147,7 @@
         let res;
         try { res = await fetch(path, cfg); }
         catch (_) {   // the request did not get an answer at all (the browser's own text is English and differs per browser)
-          const error = new Error("Spojenie so serverom zlyhalo.");
+          const error = new Error((typeof urlCredentialsProblem === "function" && urlCredentialsProblem()) || "Spojenie so serverom zlyhalo.");
           error.network = true;
           throw error;
         }
@@ -3809,7 +3828,23 @@
         try { show(await callApi(`/holidays/${id}`, "DELETE")); await loadHolidays(); } catch (e) { showError(e); }
       }
 
+      // The failure of the first load is a banner of its own: the status line is cleared whenever the context moves, the banner stays
+      // until a load succeeds (it has a retry button).
+      function showBootError(error) {
+        boot_banner_text.textContent = `Údaje sa nepodarilo načítať. ${(error && error.message) || error}`;
+        boot_banner.classList.add("show");
+      }
+      function clearBootError() {
+        boot_banner.classList.remove("show");
+        boot_banner_text.textContent = "";
+      }
+      async function retryBoot() {
+        clearBootError();
+        await bootstrap();
+      }
+
       async function bootstrap() {
+        let bootProblem = null;
         try {
           initTheme();
           applyDefaultYears();
@@ -3819,13 +3854,16 @@
           await Promise.all([loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
         } catch (e) {
+          bootProblem = e;
           showError(e);
         } finally {
           // the lists arrive in any order: choose the starting context once, when all of them are here (even if one loader failed);
           // nothing is stored before this point, so a half-loaded state is never taken for the user's own choice
+          bootstrap.failed = Boolean(bootProblem);
           if (!guideUserChanged) { guideCtx.vehicleId = null; guideCtx.year = null; guideCtx.month = null; guideCtx.planId = null; }
           guideReady = true;
           syncGuideContext();
+          if (typeof showBootError === "function") { if (bootProblem) showBootError(bootProblem); else clearBootError(); }
         }
       }
 
@@ -3835,6 +3873,8 @@
       // Page start: the cookie-only session answer decides what the user sees. 200 the app, 401 the login card, anything else a retryable error.
       async function startPage() {
         initTheme();
+        const addressProblem = typeof urlCredentialsProblem === "function" ? urlCredentialsProblem() : "";
+        if (addressProblem) { showStartError(addressProblem); return; }
         let res = null;
         try { res = await fetch("/auth/session"); } catch (_) { showStartError("Server neodpovedá. Skús to znova."); return; }
         if (res.status === 200) { await enterApp(await readApiPayload(res)); return; }
