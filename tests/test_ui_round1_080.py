@@ -223,3 +223,43 @@ def test_first_login_of_a_page_load_says_nothing_about_a_lost_action():
       console.log(JSON.stringify({ said }));
     """)
     assert out["said"] == []
+
+
+# ---------------------------------------------------------------- 6: a 401 in a password form leaves the login card alone
+
+def _dom_stubs():
+    from test_ui_auth080 import DOM
+    return DOM + """
+for (const id of ["account_current", "account_new", "account_repeat", "account_error", "account_submit", "account_info", "account_name"]) { dom[id] = new El(id); globalThis[id] = dom[id]; }
+const sent = [];
+async function fetch(path, cfg) { sent.push(path); return { ok: false, status: 401, headers: { get: () => null }, text: async () => JSON.stringify({ detail: "Treba sa prihlásiť." }) }; }
+function showLoginCard(o) { auth.prompting = true; auth.mode = "login"; focusLog.push("login_password"); }
+async function enterApp() { sent.push("enterApp"); }
+"""
+
+
+PW_FUNCS = ["auth", "readApiPayload", "apiFetch", "onAuthLost", "changeOwnPassword", "lockAfterWait", "clearPasswordFields"]
+
+
+@needs_node
+def test_forced_change_with_401_clears_the_fields_and_keeps_the_focus_on_the_login_card():
+    out = run_node(_dom_stubs(), PW_FUNCS + ["submitForcedChange"], """
+      auth.session = { name: "anna", role: "user", must_change_password: true }; auth.mode = "change"; auth.prompting = true;
+      change_current.value = "old-password-1"; change_new.value = "n".repeat(16); change_repeat.value = "n".repeat(16);
+      account_current.value = "x"; focusLog.length = 0;
+      await submitForcedChange({ preventDefault() {} });
+      console.log(JSON.stringify({ fields: [change_current.value, change_new.value, change_repeat.value, account_current.value], err: change_error.textContent, focus: focusLog.slice(), entered: sent.includes("enterApp"), busy: auth.busy }));
+    """)
+    assert out == {"fields": ["", "", "", ""], "err": "", "focus": ["login_password"], "entered": False, "busy": False}, out
+
+
+@needs_node
+def test_account_form_with_401_clears_the_fields_and_does_not_take_the_focus():
+    out = run_node(_dom_stubs(), PW_FUNCS + ["submitAccountPassword"], """
+      auth.session = { name: "anna", role: "user" };
+      account_current.value = "old-password-1"; account_new.value = "n".repeat(16); account_repeat.value = "n".repeat(16);
+      focusLog.length = 0;
+      await submitAccountPassword({ preventDefault() {} });
+      console.log(JSON.stringify({ fields: [account_current.value, account_new.value, account_repeat.value], err: account_error.textContent, focus: focusLog.slice(), busy: auth.busy }));
+    """)
+    assert out == {"fields": ["", "", ""], "err": "", "focus": ["login_password"], "busy": False}, out

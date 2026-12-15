@@ -4184,9 +4184,17 @@
         const res = await apiFetch("/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current_password: current, new_password: next }) });
         if (res.status === 204) return null;
         const payload = await readApiPayload(res);
-        if (res.status === 401) return "Platnosť prihlásenia vypršala.";
+        if (res.status === 401) return { authLost: true };   // apiFetch has opened the login card: the callers touch nothing of their forms (see clearPasswordFields)
         if (res.status === 429 && !(payload && payload.busy)) auth.retryAfter = Number(payload && payload.retry_after) || Number(res.headers && res.headers.get && res.headers.get("Retry-After")) || 0;   // the same per-name wait as the login
         return payload && typeof payload.detail === "string" ? payload.detail : "Heslo sa nepodarilo zmeniť.";
+      }
+
+      // The session is gone while a password form was open: wipe every password field (the typed secrets must not wait behind the card) and leave the focus where the card put it.
+      function clearPasswordFields() {
+        for (const id of ["change_current", "change_new", "change_repeat", "account_current", "account_new", "account_repeat"]) {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        }
       }
 
       // After a 429 of the password change the button waits as long as the server says (the sentence under the form carries the seconds).
@@ -4209,6 +4217,7 @@
         auth.busy = false;
         change_submit.removeAttribute("aria-busy");
         change_submit.textContent = "Zmeniť heslo";
+        if (problem && problem.authLost) { clearPasswordFields(); return; }
         if (problem) { change_error.textContent = problem; lockAfterWait(change_submit); change_current.focus(); return; }
         await enterApp({ ...auth.session, must_change_password: false });
       }
@@ -4394,6 +4403,7 @@
         account_error.textContent = "";
         const problem = await changeOwnPassword(account_current.value, account_new.value, account_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
         auth.busy = false;
+        if (problem && problem.authLost) { clearPasswordFields(); return; }
         if (problem) { account_error.textContent = problem; lockAfterWait(account_submit); account_current.focus(); return; }
         account_current.value = ""; account_new.value = ""; account_repeat.value = "";
         announce("Heslo bolo zmenené. Ostatné prihlásenia sa ukončili.");
