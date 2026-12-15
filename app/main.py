@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, joinedload
 
-from . import fuel, generator, models, schemas, sessions
+from . import fuel, generator, models, receipts, schemas, sessions
 from .auth import BasicAuthMiddleware, NoStoreMiddleware
 from .auth import require_admin
 from .auth_routes import router as auth_router
@@ -1337,6 +1337,12 @@ def resolve_month_plan_for_refuel(payload: schemas.RefuelCreate, db: Session) ->
             detail="Pre vybrané vozidlo a dátum tankovania sa nenašiel mesačný plán",
         )
     return month_plan
+
+
+@app.post("/refuels/scan")
+async def scan_refuel(request: Request):
+    """Receipt scan: raw body, nothing is stored (all logic in app/receipts.py)."""
+    return await receipts.handle_scan(request)
 
 
 @app.post("/refuels")

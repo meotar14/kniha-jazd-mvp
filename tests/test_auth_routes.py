@@ -59,7 +59,7 @@ def test_login_ok_returns_the_contract_body_and_a_working_cookie(client, db):
     c = anon_client()
     r = login(c, "anna", USER_PASSWORD)
     assert r.status_code == 200
-    assert r.json() == {"name": "anna", "display_name": "Anna Nováková", "role": "user", "emergency": False, "must_change_password": False}
+    assert r.json() == {"name": "anna", "display_name": "Anna Nováková", "role": "user", "emergency": False, "must_change_password": False, "features": {"scan": False}}
     cookie = r.headers["set-cookie"]
     for part in ("kj_session=", "HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=2592000"):
         assert part in cookie
@@ -97,7 +97,7 @@ def test_emergency_account_logs_in_through_the_same_route(client, db, monkeypatc
     c = anon_client()
     r = login(c, TEST_USERNAME, TEST_PASSWORD)
     assert r.status_code == 200
-    assert r.json() == {"name": TEST_USERNAME, "display_name": TEST_USERNAME, "role": "admin", "emergency": True, "must_change_password": False}
+    assert r.json() == {"name": TEST_USERNAME, "display_name": TEST_USERNAME, "role": "admin", "emergency": True, "must_change_password": False, "features": {"scan": False}}
     assert calls == []  # the emergency account never hashes
     assert c.get("/trips").status_code == 200
     db.expire_all()
@@ -329,7 +329,7 @@ def test_session_reports_the_cookie_session_only(client, db, monkeypatch):
     login(c, "anna", ADMIN_PASSWORD)
     r = c.get("/auth/session")
     assert r.status_code == 200
-    assert r.json() == {"name": "anna", "display_name": "Anna", "role": "admin", "emergency": False, "must_change_password": False}
+    assert r.json() == {"name": "anna", "display_name": "Anna", "role": "admin", "emergency": False, "must_change_password": False, "features": {"scan": False}}
 
 
 def test_session_after_expiry_and_for_a_disabled_user(client, db, monkeypatch):

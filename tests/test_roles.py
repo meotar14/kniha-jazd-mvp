@@ -32,7 +32,7 @@ USER_AND_ADMIN = {
     ("GET", "/month-plans/{month_plan_id}/trips.csv"), ("GET", "/month-plans/{month_plan_id}/trips.xlsx"),
     ("GET", "/month-plans/{month_plan_id}/full-export.xlsx"), ("GET", "/month-plans/{month_plan_id}/report.csv"),
     ("GET", "/month-plans/{month_plan_id}/refuels"), ("GET", "/month-plans/{month_plan_id}/trips"),
-    ("POST", "/refuels"), ("PUT", "/refuels/{refuel_id}"), ("DELETE", "/refuels/{refuel_id}"), ("POST", "/refuels/bulk-delete"),
+    ("POST", "/refuels"), ("POST", "/refuels/scan"), ("PUT", "/refuels/{refuel_id}"), ("DELETE", "/refuels/{refuel_id}"), ("POST", "/refuels/bulk-delete"),
     ("POST", "/trips"), ("GET", "/trips"), ("PUT", "/trips/{trip_id}"), ("DELETE", "/trips/{trip_id}"), ("POST", "/trips/bulk-delete"),
     ("GET", "/trips.csv"), ("GET", "/trips.xlsx"),
     # framework routes (logged-in users)
@@ -97,6 +97,8 @@ def clients(client, db):
 
 def _call(c, method, path):
     kwargs = {}
+    if (method, path) == ("POST", "/refuels/scan"):  # a raw body with a real content type, not JSON
+        return c.post(path, content=b"%PDF-1.4 synthetic", headers={"content-type": "application/pdf"}, follow_redirects=False)
     if method in ("POST", "PUT") and "import" not in path and "logo" not in path:
         kwargs["json"] = {}
     return c.request(method, _fill(path), follow_redirects=False, **kwargs)
