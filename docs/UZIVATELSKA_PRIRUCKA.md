@@ -4,7 +4,7 @@ Návod na prácu s aplikáciou. Prehľad všetkých funkcií je v dokumente [Fun
 
 ## 1. Ako je aplikácia rozložená
 
-Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo, mesiac a rok. Tým je určený mesačný plán, s ktorým pracuješ. Tlačidlo ◐ prepína svetlý a tmavý vzhľad. Vedľa neho je tvoje meno s ponukou `Môj účet` a `Odhlásiť`.
+Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore vyberieš vozidlo, mesiac a rok. Tým je určený mesačný plán, s ktorým pracuješ. Tlačidlo ◐ prepína svetlý a tmavý vzhľad. Rok vo výbere hore môže byť od 2000 do 2100, šípky sa tam zastavia. Ak napíšeš rok mimo tohto rozsahu, aplikácia ho odmietne: `Rok musí byť 2000 až 2100.` Vedľa neho je tvoje meno s ponukou `Môj účet` a `Odhlásiť`.
 
 - `Mesiac` je hlavná obrazovka. Vľavo je súhrn plánu. Vpravo je zoznam jázd a tankovaní v poradí podľa dátumu.
 - `Jazdy` je úplná tabuľka jázd a tankovaní. Má filtre, nastavenie stĺpcov, výber riadkov a hromadné mazanie.
@@ -20,15 +20,15 @@ Stránka používa pre to isté slová `auto` aj `vozidlo`. V `Evidencii` je `Au
 Pri otvorení aplikácie uvidíš prihlasovaciu obrazovku. Napíš `Meno` a `Heslo` a stlač `Prihlásiť sa`. Oko pri hesle ho ukáže, aby si videl, čo píšeš. Meno a heslo ti dá správca aplikácie.
 
 - Ak je meno alebo heslo zlé, uvidíš `Meno alebo heslo nie je správne.` Aplikácia nepovie, čo z toho je zlé. Skús to znova.
-- Po viacerých zlých pokusoch za sebou sa prihlásenie na chvíľu zamkne. Obrazovka ukáže odpočítavanie (napríklad `Prihlásenie je dočasne zamknuté, skús o 40 s.`). Počkaj, kým skončí, alebo požiadaj správcu, aby ti zámok zrušil.
+- Po viacerých zlých pokusoch za sebou sa prihlásenie na chvíľu zamkne. Obrazovka ukáže odpočítavanie (napríklad `Prihlásenie je dočasne zamknuté, skús o 40 s.`). Je to len informácia: tlačidlo `Prihlásiť sa` ostáva použiteľné a aplikácia ti hneď odpovie, či je meno ešte zamknuté. Počkaj, kým odpočítavanie skončí, alebo požiadaj správcu, aby ti zámok zrušil. Záložný účet správcu sa podľa mena nezamyká.
 - Ak uvidíš `Server je zaneprázdnený, skús to za chvíľu.`, skús to o chvíľu znova.
 - Ak sa prihlásenie nepodarí inak (napríklad `Server neodpovedá`), skús to znova a ak to nepomôže, povedz to správcovi.
 
-Po dlhšej nečinnosti ťa aplikácia odhlási. Obrazovka sa vtedy otvorí znova s textom `Platnosť prihlásenia vypršala.` Prihlás sa a pokračuj. To, čo si mal rozpísané, ostane. Ak ti prihlásenie vypršalo práve vtedy, keď si niečo ukladal, po novom prihlásení uvidíš `Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.` Vtedy akciu zopakuj.
+Po dlhšej nečinnosti ťa aplikácia odhlási. Obrazovka sa vtedy otvorí znova s textom `Platnosť prihlásenia vypršala.` Prihlás sa a pokračuj. To, čo si mal rozpísané, ostane. Ak ti prihlásenie vypršalo práve vtedy, keď si niečo ukladal, po novom prihlásení uvidíš `Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.` Skontroluj, či sa akcia uložila, a ak nie, zopakuj ju.
 
-Odhlásiš sa tlačidlom `Odhlásiť` v ponuke s tvojím menom vpravo hore. Ak sa odhlásenie nepodarí, uvidíš `Odhlásenie sa nepodarilo, skús to znova.` a ostaneš prihlásený.
+Odhlásiš sa tlačidlom `Odhlásiť` v ponuke s tvojím menom vpravo hore. Ak sa odhlásenie nepodarí, uvidíš `Odhlásenie sa nepodarilo, skús to znova.` a ostaneš prihlásený. Ak je server práve bez databázy, stránka ťa odhlási, ale cookie, ktorú by si niekto skopíroval, platí na serveri až do vypršania prihlásenia. Na zdieľanom počítači preto zavri aj prehliadač.
 
-Ak ti správca nastavil nové alebo dočasné heslo, po prihlásení uvidíš obrazovku `Zmena hesla`. Napíš súčasné (dočasné) heslo, dvakrát nové heslo (aspoň 15 znakov, iné ako súčasné) a stlač `Zmeniť heslo`. Dovtedy sa do aplikácie nedostaneš.
+Ak ti správca nastavil nové alebo dočasné heslo, po prihlásení uvidíš obrazovku `Zmena hesla`. Napíš súčasné (dočasné) heslo, dvakrát nové heslo (aspoň 15 znakov, iné ako súčasné) a stlač `Zmeniť heslo`. Dovtedy sa do aplikácie nedostaneš. Ak si heslo nechceš meniť hneď, tlačidlom `Odhlásiť sa` na tej istej obrazovke sa odhlásiš.
 
 ### Môj účet
 
@@ -99,7 +99,7 @@ Koncový stav môžeš nechať prázdny, kým mesiac beží. Plán sa uloží s 
 
 Voliteľne zapni `Zohľadniť 10 % súkromných km mimo evidencie jázd`. Samotné uloženie plánu súkromné jazdy nevytvorí. Vzniknú až pri generovaní (časť 7): 10 % mesačného nájazdu sa vtedy vytvorí ako súkromné jazdy, ak je pri tlačidle `Generovať jazdy (uprednostniť pracovné dni)` zapnuté políčko `Pri generovaní započítať 10 % súkromných km mimo evidencie jázd`. Vidno ich v zozname jázd. V exportoch majú účel `Súkromná jazda` a bez adries. Počítajú sa do celkového nájazdu.
 
-Zmazanie plánu zmaže aj jeho jazdy a tankovania. Aplikácia sa pred tým spýta.
+Zmazanie plánu zmaže aj jeho jazdy a tankovania. Aplikácia sa pred tým spýta a upozorní, že sa zmažú aj jazdy a tankovania plánu. Po zmazaní jedného alebo viacerých plánov napíše napríklad `Zmazané: 2 plány (aj s jazdami a tankovaniami).`
 
 ## 5. Tankovania
 

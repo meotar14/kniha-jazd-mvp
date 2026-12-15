@@ -4,7 +4,7 @@ Prehľad toho, čo aplikácia robí, podľa kódu. Návod na prácu je v [použ�
 
 ## Obrazovky
 
-Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa vyberie vozidlo, mesiac a rok. Tým je daný plán, s ktorým sa pracuje. Pri mene prihláseného používateľa je ponuka s položkami `Môj účet` a `Odhlásiť`.
+Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa vyberie vozidlo, mesiac a rok. Tým je daný plán, s ktorým sa pracuje. Rok vo výbere je od 2000 do 2100 (šípky sa tam zastavia; rok mimo rozsahu stránka odmietne textom `Rok musí byť 2000 až 2100.`). Pri mene prihláseného používateľa je ponuka s položkami `Môj účet` a `Odhlásiť`.
 
 - `Mesiac` (Mesačný sprievodca): kroky `Plán`, `Jazdy a tankovania`, `Kontrola`, `Export`. Vľavo súhrn plánu s tlačidlom na generovanie jázd, vpravo zoznam jázd a tankovaní podľa dátumu.
 - `Jazdy`: úplná tabuľka jázd a tankovaní s filtrami, nastavením stĺpcov a hromadnými akciami.
@@ -36,7 +36,7 @@ Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa
 - Začiatočný stav sa doplní z koncového stavu plánu predchádzajúceho mesiaca. Ak taký plán nie je, musí sa zadať.
 - Koncový stav môže ostať prázdny: uloží sa rovnaký ako začiatočný. Nižší koncový stav ako začiatočný sa odmietne.
 - Pri novom pláne sa predvyplní hlavný vodič auta. Adresa základne sa predvyplní z plánu toho istého auta za predchádzajúci mesiac (pri januári z decembra predchádzajúceho roka), ak je vodič ten istý a plán adresu má.
-- Zmazanie plánu zmaže aj jeho jazdy a tankovania.
+- Zmazanie plánu zmaže aj jeho jazdy a tankovania. Stránka sa pred zmazaním na to výslovne spýta a po zmazaní píše napríklad `Zmazané: 2 plány (aj s jazdami a tankovaniami).`
 
 ### Tankovania
 - Dátum, litre (viac ako 0), cena celkom, mesto, príznak zahraničia, voliteľný stav tachometra.
@@ -173,7 +173,7 @@ Spoločné pravidlá:
 - Heslo nastavené Správcom je dočasné: používateľ si pri prvom prihlásení zvolí vlastné (aspoň 15 znakov, iné ako súčasné). Pri novom hesle od Správcu, pri zmene hesla (ostatné relácie) a pri vypnutí alebo zmazaní sa príslušné relácie ukončia.
 - Meno používateľa: 3 až 32 znakov, písmená bez diakritiky, číslice, `.`, `_`, `-`; jedinečné bez ohľadu na veľkosť písmen; meno núdzového účtu je vyhradené.
 - Po 10 zlých heslách pre meno sa toto meno na 60 sekúnd zamkne (aj pre správne heslo). Zlé prihlásenie sa pred odpoveďou 401 zdrží asi o sekundu a odpovie rovnako pre neznáme meno aj zlé heslo. Pri veľkom počte prihlásení naraz server odpovie 429 `Server je zaneprázdnený, skús to za chvíľu.`
-- Relácia je cookie `kj_session` uložená v databáze: vyprší po 7 dňoch nečinnosti alebo 30 dňoch od prihlásenia. `Odhlásiť` ju zmaže a vždy odpovie 204, aj keď databáza nie je dostupná (stránka vtedy zabudne cookie, ale skopírovaný token ostane platný do vypršania relácie). Odpovede s osobnými údajmi (prihlásenie, používatelia, nastavenia, záloha, exporty) prehliadače neukladajú do pamäte. Súbory exportov v Exceli nenesú mená autorov zo šablóny, ako autor je uvedený `Kniha jázd`. Pri vypršaní stránka ukáže prihlasovacie okno (`Platnosť prihlásenia vypršala.`) a rozpísaná práca ostane.
+- Relácia je cookie `kj_session` uložená v databáze: vyprší po 7 dňoch nečinnosti alebo 30 dňoch od prihlásenia. `Odhlásiť` ju zmaže a vždy odpovie 204, aj keď databáza nie je dostupná (stránka vtedy zabudne cookie, ale skopírovaný token ostane platný do vypršania relácie). Odpovede s osobnými údajmi (prihlásenie, používatelia, nastavenia, záloha, exporty) prehliadače neukladajú do pamäte. Súbory exportov v Exceli nenesú mená autorov zo šablóny, ako autor je uvedený `Kniha jázd`. Pri vypršaní stránka ukáže prihlasovacie okno (`Platnosť prihlásenia vypršala.`) a rozpísaná práca ostane; po novom prihlásení povie `Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.` Odpočítavanie pri zamknutom mene je len informácia: formulár sa neblokuje a každé odoslanie ide na server, ktorý odpovie hneď. Núdzový účet sa podľa mena nezamyká. Obrazovka povinnej zmeny hesla má tlačidlo `Odhlásiť sa`.
 - Bez prihlásenia prejdú len `GET` a `HEAD` na `/health` a `/meta` (bez parametrov), `/ui`, `/ui/` a `/` (presmerovanie na `/ui`) a `POST /auth/login`, `POST /auth/logout`, `GET /auth/session`. Všetko ostatné vrátane `/docs`, exportov a zálohy odpovie 401 `Treba sa prihlásiť.`
 - Skupiny ciest: `/auth/*` (`login`, `logout`, `session`, `password`), `/users*` (len Správca), a ďalej settings, holidays, vehicles, drivers, customers, month-plans, trips, refuels, backup. Zoznam rolí podľa cesty je v README.
 - HTTP Basic prijíma server len pre núdzový účet, mlčky, bez výzvy prehliadaču (pre skripty). Platná cookie má prednosť.
