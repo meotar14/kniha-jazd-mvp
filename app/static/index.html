@@ -918,7 +918,7 @@
             </div>
             <p class="muted is-hidden" id="user_for">Nové heslo pre: <strong id="user_for_name"></strong></p>
             <label for="u_password">Heslo (aspoň 15 znakov)</label>
-            <input id="u_password" name="new-user-password" type="text" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
+            <input id="u_password" name="new-user-password" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
             <button type="button" class="btn-small" id="u_generate" onclick="fillGeneratedPassword()">Vygenerovať nové heslo</button>
             <p class="muted" id="u_note">Heslo uvidíš len teraz, potom ho už nikde nenájdeš. Odovzdaj ho používateľovi; pri prvom prihlásení si ho zmení.</p>
             <div class="modal-actions">
@@ -2698,7 +2698,7 @@
         if (!metaCache) return;
         const contacts = (metaCache.contacts || []).join(" | ");
         settings_release_info.textContent = `Verzia ${metaCache.version} | Kontakt: ${contacts}`;
-        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${metaCache.version} | ${contacts}`;
+        footer_brand.innerHTML = `made by <strong>meotar</strong> | verzia ${esc(metaCache.version)} | ${esc(contacts)}`;
       }
 
       async function loadMeta() {
