@@ -140,3 +140,44 @@ async function fetch() { return { status: 500 }; }
     """)
     assert out["inCard"] == {"err": "Odhlásenie sa nepodarilo, skús to znova.", "shown": []}
     assert out["plain"] == ["Odhlásenie sa nepodarilo, skús to znova."]
+
+
+# ---------------------------------------------------------------- V3: a demoted admin's open page follows the new role
+
+ROLE_STUBS = """
+let sessionNow = { name: "anna", role: "user", display_name: null, emergency: false }; const calls = []; const said = []; const applied = []; const rendered = []; let reloads = 0, lost = 0;
+async function fetch(path, cfg) {
+  calls.push(path);
+  if (path === "/auth/session") return { ok: true, status: 200, text: async () => JSON.stringify(sessionNow), clone() { return this; } };
+  return { ok: false, status: 403, text: async () => JSON.stringify({ detail: "Na túto akciu treba oprávnenie správcu." }), clone() { return { text: async () => JSON.stringify({ detail: "Na túto akciu treba oprávnenie správcu." }) }; } };
+}
+function applySession(s) { applied.push(s.role); } function renderAccount(s) { rendered.push(s.role); } function onAuthLost() { lost += 1; } function onMustChange() {}
+function announce(t, e) { said.push([t, Boolean(e)]); } const out = { textContent: "" };
+function showFieldErrors() {}
+"""
+ROLE_FUNCS = ["auth", "readApiPayload", "apiFetch", "onNotAdmin", "apiErrorText", "apiFailure", "validationDetailText", "callApi", "showError"]
+
+
+@needs_node
+def test_a_403_admin_only_answer_rereads_the_session_once_and_the_page_loses_its_admin_cards():
+    out = run_node(ROLE_STUBS, ROLE_FUNCS, """
+      auth.session = { name: "anna", role: "admin" };
+      let err = null;
+      try { await callApi("/users", "POST", { name: "x" }); } catch (e) { err = e; showError(e); }
+      const first = { sessionReads: calls.filter(c => c === "/auth/session").length, applied: applied.slice(), rendered: rendered.slice(), said: said.slice(), role: auth.session.role, roleChanged: err.roleChanged };
+      try { await callApi("/users", "POST", { name: "y" }); } catch (e) { showError(e); }   // later 403: the page is not admin any more, no new read
+      console.log(JSON.stringify({ first, reads: calls.filter(c => c === "/auth/session").length, said: said.length }));
+    """)
+    assert out["first"] == {"sessionReads": 1, "applied": ["user"], "rendered": ["user"], "said": [["Tvoja rola sa zmenila.", False]], "role": "user", "roleChanged": True}, out
+    assert out["reads"] == 1
+
+
+@needs_node
+def test_a_403_with_an_unchanged_role_changes_nothing():
+    out = run_node(ROLE_STUBS, ROLE_FUNCS, """
+      auth.session = { name: "anna", role: "admin" }; sessionNow = { name: "anna", role: "admin" };
+      try { await callApi("/users", "POST", { name: "x" }); } catch (e) { showError(e); }
+      const same = { applied: applied.length, said: said.map(s => s[0]) };
+      console.log(JSON.stringify({ same }));
+    """)
+    assert out["same"] == {"applied": 0, "said": ["Chyba 403: Na túto akciu treba oprávnenie správcu."]}, out

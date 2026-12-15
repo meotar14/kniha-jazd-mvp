@@ -1690,7 +1690,7 @@
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
       // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
       function showError(problem, where) {
-        if (problem && (problem.status === 401 || problem.mustChange)) return;   // the login card is the message (no "Chyba 401" line behind it)
+        if (problem && (problem.status === 401 || problem.mustChange || problem.roleChanged)) return;   // the login card is the message (no "Chyba 401" line behind it)
         let text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
         // the browsers' own English texts for a request that got no answer, and the default text of a server failure
         if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed)$/i.test(text.trim())) text = "Spojenie so serverom zlyhalo.";
@@ -2136,7 +2136,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
+      const auth = { returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null, roleChecking: false, roleChanged: false };
 
       // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
       // Returns the Slovak sentence that says so, or "" when the address is fine.
@@ -2163,8 +2163,28 @@
         if (res.status === 403 && typeof res.clone === "function" && typeof onMustChange === "function") {
           const body = await readApiPayload(res.clone());
           if (body && body.detail === "Najprv si zmeň heslo.") onMustChange();
+          else if (body && body.detail === "Na túto akciu treba oprávnenie správcu." && typeof onNotAdmin === "function") await onNotAdmin();
         }
         return res;
+      }
+
+      // The server answers 403 with "Na túto akciu treba oprávnenie správcu." when an admin-only call comes from a session that is no longer admin (the role was changed while the page stayed open).
+            async function onNotAdmin() {
+        if (!auth.session || auth.session.role !== "admin" || auth.roleChecking) return;   // a page that does not think it is admin has nothing to correct
+        auth.roleChecking = true;
+        try {
+          const res = await fetch("/auth/session");
+          if (res.status === 401) { onAuthLost(); return; }
+          if (res.status !== 200) return;
+          const fresh = await readApiPayload(res);
+          if (!fresh || typeof fresh !== "object" || !fresh.role || fresh.role === auth.session.role) return;
+          auth.session = fresh;
+          auth.roleChanged = true;
+          applySession(fresh);     // data-role, chip: the admin-only cards disappear by the page rules
+          renderAccount(fresh);
+          announce("Tvoja rola sa zmenila.");
+        } catch (_) { /* no answer: the 403 text of the call itself stays the message */ }
+        finally { auth.roleChecking = false; }
       }
 
       function onMustChange() {
@@ -2185,6 +2205,7 @@
         const error = new Error(apiErrorText(status, payload));
         error.status = status;
         if (status === 403 && payload && payload.detail === "Najprv si zmeň heslo.") error.mustChange = true;
+        if (status === 403 && payload && payload.detail === "Na túto akciu treba oprávnenie správcu." && auth.roleChanged) error.roleChanged = true;   // the line "Tvoja rola sa zmenila." is the message
         return error;
       }
 
