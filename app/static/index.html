@@ -176,6 +176,8 @@
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
       th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
       .card-wide { grid-column: 1 / -1; }
+      /* Nastavenia: three normal cards in two columns would leave an empty cell beside the third one (2 columns from 760 px, 3 from 1116 px). */
+      @media (min-width: 760px) and (max-width: 1115px) { .card-holidays { grid-column: 1 / -1; } }
       h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
       .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
       .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
@@ -699,7 +701,7 @@
             <select id="import_dist_col"><option value="">– najprv vyber CSV súbor –</option></select>
             <button onclick="importCustomersCsv()">Importovať CSV</button>
           </div>
-          <div class="card">
+          <div class="card card-holidays">
             <h2>Dni pracovného voľna</h2>
             <div class="toolbar">
               <input id="holiday_year" type="number" placeholder="Rok" />

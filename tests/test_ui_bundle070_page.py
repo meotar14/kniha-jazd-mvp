@@ -280,3 +280,10 @@ def test_c4_change_event_of_each_file_input_updates_its_name_text(fid, files, ex
     """)
     assert out["text"] == expected
     assert out["others"] == (1 if files else 0)
+
+
+def test_c3_holidays_card_fills_the_row_when_the_settings_grid_has_two_columns():
+    # 3 normal cards in a 2-column auto-fit grid leave an empty cell: 2 columns exist from 760 px, 3 columns from 1116 px viewport width
+    assert re.search(r'<div class="card card-holidays">\s*<h2>Dni pracovného voľna</h2>', HTML)
+    block = re.search(r"@media \(min-width: 760px\) and \(max-width: 1115px\)\s*\{\s*\.card-holidays\s*\{\s*grid-column: 1 / -1;\s*\}\s*\}", CSS)
+    assert block
