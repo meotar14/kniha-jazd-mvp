@@ -21,13 +21,13 @@ MAX_TEXT_CHARS = 200          # a model string longer than this is cut (the evid
 SEEN_MAX_CHARS = 64
 MAX_RECEIPTS_PER_UPLOAD = 40
 MAX_PAGE_TEXT_CHARS = 20000
-FUTURE_DAYS = 2
 
 # ---------------------------------------------------------------- fixed Slovak texts (never model text)
 WARNING_TEXTS = {
     "date_invalid": "Dátum na bločku sa nepodarilo prečítať.",
     "date_ambiguous": "Na bločku je viac rôznych dátumov, vyber správny.",
     "date_future": "Dátum je v budúcnosti, skontroluj ho.",
+    "date_old": "Dátum je starý, skontroluj ho.",
     "number_ambiguous": "Čísla na bločku sa dajú prečítať viacerými spôsobmi, doplň ich ručne.",
     "arithmetic_mismatch": "Litre × cena za liter sa nerovnajú sume, skontroluj bloček.",
     "arithmetic_not_computable": "Chýba litre, cena za liter alebo suma, výpočet sa nedal skontrolovať.",
@@ -51,6 +51,7 @@ REASON_TEXTS = {
     "date_invalid": "Dátum sa nepodarilo prečítať.",
     "date_ambiguous": "Na bločku je viac rôznych dátumov.",
     "date_future": "Dátum je v budúcnosti.",
+    "date_old": "Dátum je starý.",
     "date_not_in_text": "Dátum sa v texte bločku nenašiel.",
     "missing": "Hodnota sa na bločku nenašla.",
     "not_in_text": "Hodnota sa v texte bločku nenašla.",
@@ -161,38 +162,92 @@ def clean_city(value):
 
 
 # ---------------------------------------------------------------- dates (day first, never month first)
-_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-_DMY = re.compile(r"(?<![\d.])(\d{1,2})\s?([./])\s?(\d{1,2})\s?\2\s?(\d{4}|\d{2})(?!\d)")
+_DATE_TOKEN = re.compile(r"(?<!\d)(\d{1,4}) ?([./-]) ?(\d{1,2}) ?([./-]) ?(\d{1,4})(?!\d)")    # any three-group date-LIKE token
+_YEARLESS = re.compile(r"(?<![\d./-])(\d{1,2}) ?\. ?(\d{1,2})\.(?!\d)")                          # `03.12.` (no year)
+_TIME_AFTER_YY = re.compile(r"[:hH]|\.\d")                       # a two-digit "year" followed by this is an hour, not a year
+FUTURE_DAYS = 2
+OLD_DAYS = 400
 
 
 def parse_date(text):
-    """(date | None, status). status: 'ok' | 'none' (nothing date-like) | 'invalid' | 'ambiguous' (two different dates).
-    Day first for every non-ISO shape, never swapped; a two-digit year is 20YY."""
+    """(date | None, status). status: 'ok' | 'none' (nothing date-like) | 'invalid' | 'ambiguous'.
+    Explicit whole-token layouts, day first for every non-ISO shape, never swapped: DD.MM.YYYY, DD. MM. YYYY, D.M.YYYY,
+    DD.MM.YY (20YY), DD/MM/YYYY, DD-MM-YYYY (also with spaces), YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD, YYYY. MM. DD. A year
+    group is never followed by `:`, `h` or a dotted time (that is an hour: the token is then a YEARLESS `03.12.`, which
+    is invalid and never borrows the hour as the year); `20` + a space + two digits is an OCR-split year (invalid).
+    Date-LIKE tokens are counted: two different valid dates (a range included) are ambiguous, and so is a token with a
+    4-DIGIT year or ISO shape that cannot be read (calendar-invalid or outside 2000-2099) next to a valid one.
+    The ONE deliberate exception: a token with a TWO-digit year that is not a valid date (`10.45.12`) is ignored as a
+    time, and a plain clock time (`10:12:15`) is no token at all. A yearless `DD.MM.` counts only when no full date
+    was read."""
     if not isinstance(text, str) or not text.strip():
         return None, "none"
-    found, bad, spans = [], False, []
-    for m in _ISO.finditer(text):
-        spans.append(m.span())
-        try:
-            found.append(date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
-        except ValueError:
-            bad = True
-    for m in _DMY.finditer(text):
-        if any(a <= m.start() < b for a, b in spans):
+    t = norm_ws(norm_page(text))
+    valid, strong_bad, tokens, yearless = set(), False, 0, False
+    for m in _DATE_TOKEN.finditer(t):
+        tokens += 1
+        a, s1, b, s2, c = m.groups()
+        after = t[m.end():]
+        four = 4 in (len(a), len(c))
+        if s1 != s2:
+            strong_bad = strong_bad or four
             continue
-        day, month, year = int(m.group(1)), int(m.group(3)), m.group(4)
-        year = 2000 + int(year) if len(year) == 2 else int(year)
-        try:
-            found.append(date(year, month, day))
-        except ValueError:
-            bad = True          # not a valid date (a time such as 10.45.12): ignored; a VALID second date makes it ambiguous
-    found = [d for d in found if 2000 <= d.year <= 2099]
-    unique = sorted(set(found))
-    if len(unique) == 1:
-        return unique[0], "ok"
-    if len(unique) > 1:
+        if len(a) == 4:                                            # YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD, YYYY. MM. DD.
+            ymd = (int(a), int(b), int(c)) if len(b) <= 2 and len(c) <= 2 else None
+        elif len(a) <= 2 and len(b) <= 2 and len(c) in (2, 4):     # DD.MM.YYYY, DD.MM.YY
+            if len(c) == 2:
+                if _TIME_AFTER_YY.match(after):
+                    yearless = True
+                    continue
+                if c == "20" and re.match(r"\s\d\d", after):
+                    strong_bad = True
+                    continue
+            ymd = (2000 + int(c) if len(c) == 2 else int(c), int(b), int(a))
+        else:
+            ymd = None
+        found = None
+        if ymd is not None:
+            try:
+                found = date(*ymd)
+            except ValueError:
+                found = None
+        if found is not None and 2000 <= found.year <= 2099:
+            valid.add(found)
+        elif four:
+            strong_bad = True                                       # a 4-digit year / ISO shape that cannot be read
+    if len(valid) > 1 or (valid and strong_bad):
         return None, "ambiguous"
-    return None, "invalid" if bad or _ISO.search(text) or _DMY.search(text) else "none"
+    if valid:
+        return next(iter(valid)), "ok"
+    if strong_bad or yearless or tokens or _YEARLESS.search(t):
+        return None, "invalid"
+    return None, "none"
+
+
+_DATE_LABEL = re.compile(r"(?<![^\W\d_])(?:tlac|vytlac|splatn|zmena|fallig|druck|schicht|print|shift|due(?![^\W\d_]))")   # FROZEN
+LABEL_CONTEXT = 30
+
+
+def date_label_guard(date_text: str, ocr_text) -> bool:
+    """A print / due / shift label stands within LABEL_CONTEXT characters before the date on the page (EVERY place the
+    string occurs on the page), or inside the date string itself. LIMIT: a wrong date of a neighbouring receipt on a page
+    with several receipts is not detected."""
+    if _DATE_LABEL.search(_fold(norm_page(date_text))):
+        return True
+    page, needle = norm_ws(norm_page(ocr_text)), norm_ws(norm_page(date_text))
+    if not needle:
+        return False
+    pattern = (r"(?<!\d)(?<!\d[./-])" if needle[0].isdigit() else "") + re.escape(needle) + (r"(?!\d)" if needle[-1].isdigit() else "")
+    hits = list(re.finditer(pattern, page))[:SIGN_MAX_OCCURRENCES + 1]
+    if not hits:
+        return False
+    for hit in hits:
+        context = page[max(0, hit.start() - LABEL_CONTEXT):hit.start()]
+        for token in list(_DATE_TOKEN.finditer(context)):
+            context = context[token.end():]                          # a label of an EARLIER date does not count
+        if not _DATE_LABEL.search(_fold(context)):
+            return False
+    return True
 
 
 # ---------------------------------------------------------------- numbers
@@ -574,6 +629,8 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
 
     # date
     parsed, status = parse_date(texts["date_text"])
+    if parsed is not None and date_label_guard(texts["date_text"], ocr_text):
+        parsed, status = None, "ambiguous"            # a print, due or shift date is not the day of the sale
     refuel_date = None
     if parsed is None:
         if texts["date_text"] is None and "date_text" not in dropped:
@@ -581,13 +638,16 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         else:
             marks["date"] = "check"
             cause["date"] = "date_not_in_text" if "date_text" in dropped else "date_" + status if status in ("invalid", "ambiguous") else "date_invalid"
-        if status in ("invalid", "ambiguous"):
-            codes.append("date_" + status)
+        if texts["date_text"] is not None:                      # present, evidenced, but nothing usable: never an empty warning list
+            codes.append("date_" + (status if status in ("invalid", "ambiguous") else "invalid"))
     else:
         refuel_date, marks["date"] = parsed.isoformat(), "ok"
         if parsed > today + timedelta(days=FUTURE_DAYS):
             marks["date"], cause["date"] = "check", "date_future"
             codes.append("date_future")
+        elif parsed < today - timedelta(days=OLD_DAYS):
+            marks["date"], cause["date"] = "check", "date_old"
+            codes.append("date_old")
 
     unit = norm_unit(raw.get("quantity_unit"))
     currency, currency_known = norm_currency(raw.get("currency"))
