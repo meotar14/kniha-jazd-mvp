@@ -40,7 +40,8 @@ def test_backup_and_logo_file_inputs_have_a_visible_label():
 def test_replace_option_says_what_it_really_does():
     label = re.search(r'<label>\s*<input id="backup_replace"[^>]*/>\s*([^<]*)</label>', HTML).group(1).strip()
     # backup.py: ticking every section + this box wipes everything; with fewer sections only trips and refuels of the plans in the file are replaced
-    assert "jazdy a tankovania" in label.lower() and "zlúč" in label.lower(), label
+    # round 1: the label no longer promises a merge (that was false with all eight sections); the line under it follows the selection (test_ui_round1_080.py)
+    assert "jazdy a tankovania" in label.lower(), label
     assert "Úplná obnova vybraných sekcií" not in HTML
     hint = re.search(r'id="backup_restore_hint">([^<]*)<', HTML).group(1)
     assert "iba jazdy a tankovania" in hint and "zlúčia" in hint, hint

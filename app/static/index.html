@@ -109,6 +109,8 @@
       .brand-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: baseline; }
       h2 { margin: 0 0 12px; font-size: var(--fs-h3); font-weight: 800; }
       .muted { color: var(--muted); font-size: var(--fs-label); margin: 0 0 14px; }
+      .restore-line { margin: 6px 0 10px; font-size: var(--fs-label); }
+      .restore-line.is-danger { color: var(--danger); font-weight: 700; }
       .warn-danger { color: var(--danger); font-weight: 700; font-size: var(--fs-label); margin: 0 0 10px; }
       .topnav .muted { color: var(--muted); margin: 2px 0 0; font-size: 13px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 auto 0 8px; }
@@ -892,7 +894,8 @@
               <label><input type="checkbox" value="refuels" checked style="width:auto;" /> Tankovania</label>
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
-            <label><input id="backup_replace" type="checkbox" style="width:auto;" /> Nahradiť existujúce jazdy a tankovania (ostatné sekcie sa len zlúčia)</label>
+            <label><input id="backup_replace" type="checkbox" style="width:auto;" /> Nahradiť existujúce jazdy a tankovania</label>
+            <p class="restore-line" id="backup_restore_line" role="status" aria-live="polite">Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.</p>
             <p class="muted" id="backup_restore_hint">Pri všetkých sekciách zapnuté znamená úplnú obnovu: databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri menšom výbere sekcií sa nahradia iba jazdy a tankovania plánov, ktoré sú v súbore; všetky ostatné vybrané sekcie sa zlúčia a aktualizujú bez mazania.</p>
             <p class="warn-danger" role="note">Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
@@ -2749,17 +2752,37 @@
         openDownload(`/backup/export?${query}`);
       }
 
+      // What the CURRENT choice will do (box + number of ticked sections): the line under the box and the confirm text come from here, so they cannot disagree.
+      function restoreModeInfo(replace, count) {
+        if (replace && count === 8) return {
+          mode: "full",
+          line: "Úplná obnova: celá databáza sa nahradí obsahom súboru.",
+          confirm: "Prebehne úplná obnova: celá databáza sa nahradí obsahom súboru, aktuálne dáta budú nahradené. Pokračovať?",
+        };
+        if (replace) return {
+          mode: "replace",
+          line: "Nahradia sa jazdy a tankovania z plánov v súbore, ostatné sekcie sa zlúčia.",
+          confirm: "Jazdy a tankovania plánov zo súboru sa nahradia, ostatné vybrané sekcie sa zlúčia. Nevybrané sekcie ostanú bez zmeny. Pokračovať?",
+        };
+        return {
+          mode: "merge",
+          line: "Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.",
+          confirm: "Prebehne doplnenie alebo aktualizácia vybraných sekcií bez mazania ostatných dát. Pokračovať?",
+        };
+      }
+
+      function updateRestoreLine() {
+        const info = restoreModeInfo(backup_replace.checked, getSelectedBackupSections("backup_sections_import").length);
+        backup_restore_line.textContent = info.line;
+        backup_restore_line.classList.toggle("is-danger", info.mode === "full");
+      }
+
       async function importBackupJson() {
         const fileInput = document.getElementById("backup_import_file");
         if (!fileInput.files || !fileInput.files.length) { showError("Vyber JSON zálohu."); return; }
         const sections = getSelectedBackupSections("backup_sections_import");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na import."); return; }
-        const isFull = backup_replace.checked && sections.length === 8;
-        const message = isFull
-          ? "Prebehne úplná obnova všetkých sekcií zo zálohy. Aktuálne dáta budú nahradené. Pokračovať?"
-          : backup_replace.checked
-            ? "Jazdy a tankovania plánov zo súboru sa nahradia, ostatné vybrané sekcie sa zlúčia. Nevybrané sekcie ostanú bez zmeny. Pokračovať?"
-            : "Prebehne doplnenie alebo aktualizácia vybraných sekcií bez mazania ostatných dát. Pokračovať?";
+        const message = restoreModeInfo(backup_replace.checked, sections.length).confirm;
         if (!confirm(message)) return;
         try {
           const form = new FormData();
@@ -2910,6 +2933,10 @@
       document.addEventListener("change", event => { if (event.target && event.target.type === "file") showPickedFileName(event.target); });
 
       document.addEventListener("input", onFieldEdited);
+      document.addEventListener("change", event => {
+        const t = event.target;
+        if (t && (t.id === "backup_replace" || (t.closest && t.closest("#backup_sections_import")))) updateRestoreLine();
+      });
       document.addEventListener("change", onFieldEdited);
 
       // Quick-add: what the page filled in by itself (so it can tell it from what the user typed).
