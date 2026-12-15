@@ -108,6 +108,7 @@
       .brand-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: baseline; }
       h2 { margin: 0 0 12px; font-size: var(--fs-h3); font-weight: 800; }
       .muted { color: var(--muted); font-size: var(--fs-label); margin: 0 0 14px; }
+      .warn-danger { color: var(--danger); font-weight: 700; font-size: var(--fs-label); margin: 0 0 10px; }
       .topnav .muted { color: var(--muted); margin: 2px 0 0; font-size: 13px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 auto 0 8px; }
       .tab-btn { width: auto; min-height: 0; margin: 0; border: 0; background: transparent; color: var(--nav-ink); font-size: 18px; font-weight: 600; padding: 10px 10px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
@@ -781,6 +782,7 @@
             <label>Adresa sídla / základne</label><input id="s_company_base" />
             <label>URL loga spoločnosti</label><input id="s_company_logo" />
             <button onclick="saveSettings()">Uložiť nastavenia</button>
+            <label for="s_logo_file">Súbor s logom</label>
             <div class="file-pick">
               <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Vybrať súbor: logo" aria-describedby="s_logo_file_name" />
               <label class="file-btn" for="s_logo_file">Vybrať súbor</label>
@@ -864,6 +866,7 @@
             </div>
             <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
             <h3 class="sub-h">Import</h3>
+            <label for="backup_import_file">Súbor zálohy (JSON)</label>
             <div class="file-pick">
               <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Vybrať súbor: záloha" aria-describedby="backup_import_file_name" />
               <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
@@ -879,8 +882,9 @@
               <label><input type="checkbox" value="refuels" checked style="width:auto;" /> Tankovania</label>
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
-            <label><input id="backup_replace" type="checkbox" style="width:auto;" checked /> Úplná obnova vybraných sekcií</label>
-            <p class="muted" id="backup_restore_hint">Ak je zapnuté pri všetkých sekciách, databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri čiastočnom importe sa vybrané sekcie bezpečne zlúčia a aktualizujú.</p>
+            <label><input id="backup_replace" type="checkbox" style="width:auto;" /> Nahradiť existujúce jazdy a tankovania (ostatné sekcie sa len zlúčia)</label>
+            <p class="muted" id="backup_restore_hint">Pri všetkých sekciách zapnuté znamená úplnú obnovu: databáza sa obnoví presne zo zálohy, ale iba z úplnej zálohy (všetky sekcie okrem sviatkov musia byť v súbore); neúplný súbor server odmietne a nič nezmení. Pri menšom výbere sekcií sa nahradia iba jazdy a tankovania plánov, ktoré sú v súbore; všetky ostatné vybrané sekcie sa zlúčia a aktualizujú bez mazania.</p>
+            <p class="warn-danger" role="note">Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.</p>
             <button onclick="importBackupJson()">Importovať vybrané sekcie</button>
           </div>
         </div>
@@ -2022,7 +2026,9 @@
       function apiErrorText(status, payload) {
         if (payload && typeof payload === "object" && payload.detail) {
           const d = payload.detail;
-          const text = typeof d === "string" ? d : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
+          let text = typeof d === "string" ? d : (Array.isArray(d) && d.length) ? validationDetailText(d) : JSON.stringify(d);
+          // the server names the missing backup sections by their keys: say them in Slovak
+          text = text.replace(/(Chýbajúce sekcie: )([a-z_, ]+?)(\.)/, (_, head, keys, dot) => head + backupSectionsSk(keys.split(",").map(k => k.trim())) + dot);
           return `Chyba ${status}: ${text}`;
         }
         if (typeof payload === "string") {
@@ -2083,14 +2089,20 @@
         return payload;
       }
 
+      // The backup sections by their Slovak names ("Nastavenia, Vodiči, Plány mesiacov"), never by the keys of the file.
+      function backupSectionsSk(keys) {
+        const names = { settings: "Nastavenia", drivers: "Vodiči", vehicles: "Autá", customers: "Zákazníci", month_plans: "Plány mesiacov", trips: "Jazdy", refuels: "Tankovania", holidays: "Sviatky" };
+        return keys.map(k => (Object.prototype.hasOwnProperty.call(names, k) ? names[k] : String(k))).join(", ");
+      }
+
       function prettyLog(data) {
         if (typeof data === "string") return data;
         if (!data || typeof data !== "object") return String(data);
         if (data.status) return `Stav služby: ${data.status}`;
         if (data.imported) {
-          const sections = Array.isArray(data.sections) ? data.sections.join(", ") : "všetky sekcie";
+          const sections = Array.isArray(data.sections) && data.sections.length ? backupSectionsSk(data.sections) : "všetky sekcie";
           const modeLabel = data.mode === "replace_all" ? "Úplná obnova" : data.mode === "replace_selected" ? "Obnova vybraných sekcií" : "Doplnenie/aktualizácia";
-          return `${modeLabel}: sekcie ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
+          return `${modeLabel}: ${sections}. Autá ${data.vehicles}, vodiči ${data.drivers}, zákazníci ${data.customers}, plány ${data.month_plans}, jazdy ${data.trips}, tankovania ${data.refuels}, sviatky ${data.holidays ?? 0}.`;
         }
         if (data.generated_trips !== undefined && data.generated_km !== undefined) {
           return `Generovanie hotové: ${data.generated_trips} ${tripsWord(data.generated_trips)}, ${formatNumberSk(data.generated_km, 1)}\u00a0služobných km.`
@@ -2599,7 +2611,7 @@
         const message = isFull
           ? "Prebehne úplná obnova všetkých sekcií zo zálohy. Aktuálne dáta budú nahradené. Pokračovať?"
           : backup_replace.checked
-            ? "Prebehne obnova vybraných sekcií. Nevybrané sekcie ostanú bez zmeny. Pokračovať?"
+            ? "Jazdy a tankovania plánov zo súboru sa nahradia, ostatné vybrané sekcie sa zlúčia. Nevybrané sekcie ostanú bez zmeny. Pokračovať?"
             : "Prebehne doplnenie alebo aktualizácia vybraných sekcií bez mazania ostatných dát. Pokračovať?";
         if (!confirm(message)) return;
         try {
