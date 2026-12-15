@@ -285,8 +285,21 @@ def test_month_arrows_do_not_leave_the_year_range_and_a_typed_year_outside_it_is
     assert out["ok"] == [] and out["okYear"] == 2030
 
 
-def test_arrows_are_disabled_at_the_ends():
-    assert re.search(r'ctx_prev\.disabled = guideCtx\.year === 2000 && guideCtx\.month === 1;\s*ctx_next\.disabled = guideCtx\.year === 2100 && guideCtx\.month === 12;', SCRIPT)
+def test_arrows_are_aria_disabled_at_the_ends():   # round 3 G3: was `disabled` (dropped the focus)
+    assert re.search(r'setAriaDisabled\(ctx_prev, guideCtx\.year === 2000 && guideCtx\.month === 1\);\s*setAriaDisabled\(ctx_next, guideCtx\.year === 2100 && guideCtx\.month === 12\);', SCRIPT)
+    assert ".disabled" not in SCRIPT[SCRIPT.index("setAriaDisabled(ctx_prev"):][:200]
+
+
+@needs_node
+def test_a_stale_last_button_is_not_given_the_focus_back():
+    out = run_node(CARD_STUBS + "login_view.classList.contains = () => true;\n", CARD_FUNCS + ["focusPageHeading"], """
+      const save = mkEl("t_save"); document.activeElement = document.body; document.querySelector = () => null;
+      auth.lastButton = save; auth.lastButtonAt = Date.now() - 60000; showLoginCard({}); const stale = auth.returnFocus;
+      hideLoginCard(); auth.returnFocus = null;
+      auth.lastButtonAt = Date.now() - 2000; showLoginCard({}); const fresh = auth.returnFocus && auth.returnFocus.id;
+      console.log(JSON.stringify({ stale, fresh }));
+    """)
+    assert out == {"stale": None, "fresh": "t_save"}, out
 
 
 # ---------------------------------------------------------------- V11: keyboard focus after login, forced change, user delete and a 401 from a dialog
@@ -312,9 +325,9 @@ def test_a_button_that_was_disabled_by_its_request_still_gets_the_focus_back_aft
     out = run_node(CARD_STUBS + "login_view.classList.contains = () => true;\n", CARD_FUNCS + ["focusPageHeading"], """
       const save = mkEl("t_save"), inCard = mkEl("login_submit"); login_view.children.push(inCard);
       document.activeElement = document.body;                  // the disabled button lost the focus
-      auth.lastButton = save; showLoginCard({ expired: true }); const held = auth.returnFocus && auth.returnFocus.id;
+      auth.lastButton = save; auth.lastButtonAt = Date.now(); showLoginCard({ expired: true }); const held = auth.returnFocus && auth.returnFocus.id;
       hideLoginCard(); auth.returnFocus = null;
-      auth.lastButton = inCard; document.activeElement = document.body; showLoginCard({}); const fromCard = auth.returnFocus;
+      auth.lastButton = inCard; auth.lastButtonAt = Date.now(); document.activeElement = document.body; showLoginCard({}); const fromCard = auth.returnFocus;
       console.log(JSON.stringify({ held, fromCard }));
     """)
     assert out == {"held": "t_save", "fromCard": None}, out
@@ -333,7 +346,7 @@ def test_forced_change_and_user_delete_hand_the_focus_on():
 # ---------------------------------------------------------------- round 3 G2: the "role changed" suppression lasts for one action only
 
 def test_the_next_click_resets_the_role_changed_flag():
-    m = re.search(r'document\.addEventListener\("click", event => \{[^}]*?auth\.roleChanged = false;', SCRIPT, re.S)
+    m = re.search(r'document\.addEventListener\("click", event => \{.*?auth\.roleChanged = false;', SCRIPT, re.S)
     assert m, "the click listener must clear auth.roleChanged"
 
 

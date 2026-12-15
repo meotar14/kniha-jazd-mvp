@@ -61,7 +61,7 @@ def inline_script() -> str:
 # Small helpers of the page (marks at fields, selection count, focus after the guard) that other functions call. A test that cuts
 # out one of those callers gets them along (unless it names or stubs them itself), together with an empty `document` when it has none.
 AUTO_HELPERS = ["defaultMonth", "updateSelectionCount", "clearSelection", "focusSnapshot", "giveFocusBack", "clearFieldMark", "clearFieldMarks", "markFieldError",
-                "showFieldErrors", "validationItemText", "fieldState", "FIELD_INPUTS", "bulkDeleteMessage", "bulkDeletePlansMessage", "focusPageHeading", "yearInRange"]
+                "showFieldErrors", "validationItemText", "fieldState", "FIELD_INPUTS", "bulkDeleteMessage", "bulkDeletePlansMessage", "focusPageHeading", "yearInRange", "setAriaDisabled"]
 
 
 def run_node(stubs: str, function_names: list[str], scenario: str):

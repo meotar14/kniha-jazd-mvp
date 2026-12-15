@@ -1927,6 +1927,8 @@
         if (typed !== "" && !yearInRange(Number(typed))) announce("Rok musí byť 2000 až 2100.", true);
       }
 
+      function setAriaDisabled(el, on) { if (on) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled"); }
+
       function yearInRange(year) { return Number.isInteger(year) && year >= 2000 && year <= 2100; }
 
       function onContextPlanChange() {
@@ -2007,8 +2009,9 @@
           ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
           ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
           ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
-          ctx_prev.disabled = guideCtx.year === 2000 && guideCtx.month === 1;
-          ctx_next.disabled = guideCtx.year === 2100 && guideCtx.month === 12;
+          // aria-disabled, not disabled: a disabled arrow would drop the keyboard focus at the end of the range (shiftContextMonth refuses the step)
+          setAriaDisabled(ctx_prev, guideCtx.year === 2000 && guideCtx.month === 1);
+          setAriaDisabled(ctx_next, guideCtx.year === 2100 && guideCtx.month === 12);
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
@@ -2222,7 +2225,7 @@
 
       document.addEventListener("click", event => {
         const button = event.target && event.target.closest ? event.target.closest("button") : null;
-        if (button && !login_view.contains(button)) auth.lastButton = button;
+        if (button && !login_view.contains(button)) { auth.lastButton = button; auth.lastButtonAt = Date.now(); }
         if (button) auth.roleChanged = false;   // a new user action: its own admin-only 403 (if any) shows its normal line again
       }, true);
 
@@ -4051,7 +4054,7 @@
         stopLoginWait();
         // remember who had the focus before the card (once: a second show for another mode must not replace it, and a focus already inside the card is not the one to give back); hideLoginCard gives it back
         // (a button that was disabled while its request ran has lost the focus: the last button that was pressed outside the card stands in for it)
-        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected ? auth.lastButton : null);
+        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected && Date.now() - (auth.lastButtonAt || 0) < 10000 ? auth.lastButton : null);
         if (!auth.returnFocus && holder && !login_view.contains(holder)) auth.returnFocus = holder;
         const mode = o.mode || (o.mustChange ? "change" : "login");
         setLoginMode(mode);
