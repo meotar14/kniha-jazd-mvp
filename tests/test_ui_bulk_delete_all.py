@@ -33,6 +33,14 @@ async function loadTripsFiltered() {} async function loadRefuelsByMonth() {}
 FUNCS = ["pruneSelectionToRows", "prepareBulkDelete"]
 
 
+# round 2 V6: the confirm text of the plans also says that their trips and refuels go with them (the server deletes them together)
+PLAN_WARNING = " Zmažú sa aj všetky ich jazdy a tankovania. Vrátiť sa to nedá."
+
+
+def _warn(key):
+    return PLAN_WARNING if key == "plans" else ""
+
+
 def _run(case, scenario):
     key, fn, cache, endpoint, noun = case
     return run_node(STUBS, FUNCS + [fn], scenario)
@@ -52,7 +60,7 @@ def test_item12_only_visible_rows_are_sent_and_the_confirm_text_says_how_many(ca
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[3]], out
     assert out["posts"][0]["path"] == endpoint
-    assert out["confirms"] == [f"Zmazať {noun} (počet: 1)? (Mimo aktuálneho zoznamu sa nezmaže: 2.)"], out
+    assert out["confirms"] == [f"Zmazať {noun} (počet: 1)? (Mimo aktuálneho zoznamu sa nezmaže: 2.)" + _warn(key)], out
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c[0] for c in CASES])
@@ -68,7 +76,7 @@ def test_item12_nothing_hidden_means_plain_confirm_text(case):
         """,
     )
     assert [p["body"]["ids"] for p in out["posts"]] == [[1, 2]], out
-    assert out["confirms"] == [f"Zmazať {noun} (počet: 2)?"], out
+    assert out["confirms"] == [f"Zmazať {noun} (počet: 2)?" + _warn(key)], out
     assert out["left"] == []
 
 

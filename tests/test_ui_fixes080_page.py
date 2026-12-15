@@ -180,7 +180,8 @@ def test_bulk_delete_of_plans_trips_and_refuels_shows_the_count_after_the_list_r
       await {fn}();
       console.log(JSON.stringify({{ line }}));
     """)
-    assert out == {"line": "Zmazané: 2."}, out
+    # round 2 V6: the plans' line also says that their trips and refuels went with them; trips and refuels keep the plain count
+    assert out == {"line": "Zmazané: 2 plány (aj s jazdami a tankovaniami)." if key == "plans" else "Zmazané: 2."}, out
 
 
 # ---------------------------------------------------------------- Y4: field errors for 400/404/409, English leftovers, client check of the odometer

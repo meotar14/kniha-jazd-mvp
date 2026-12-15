@@ -38,4 +38,18 @@ def test_every_bulk_delete_goes_through_the_message():
     for endpoint in ["vehicles", "drivers", "customers", "month-plans", "trips", "refuels"]:
         # FIXES-PAGE (Y3): plans, trips and refuels keep the message in a constant and say it again after the list reload (the reload can clear the line),
         # so the `show(` in front of the call moved; the call is still wrapped by bulkDeleteMessage.
-        assert f'bulkDeleteMessage(await callApi("/{endpoint}/bulk-delete"' in script, endpoint
+        wrapper = "bulkDeletePlansMessage" if endpoint == "month-plans" else "bulkDeleteMessage"   # round 2 V6: the plans' own wrapper (it calls bulkDeleteMessage)
+        assert f'{wrapper}(await callApi("/{endpoint}/bulk-delete"' in script, endpoint
+
+
+def test_plan_bulk_delete_message_says_trips_and_refuels_went_too():
+    out = run_node("", ["bulkDeleteMessage", "bulkDeletePlansMessage"], """
+      console.log(JSON.stringify([1, 2, 4, 5, 0].map(n => bulkDeletePlansMessage({ deleted: n })).concat([bulkDeletePlansMessage({ deleted: 2, skipped: [{ reason: "x" }] }), bulkDeletePlansMessage({ deleted: true })])));""")
+    assert out[:5] == ["Zmazané: 1 plán (aj s jazdami a tankovaniami).", "Zmazané: 2 plány (aj s jazdami a tankovaniami).", "Zmazané: 4 plány (aj s jazdami a tankovaniami).",
+                       "Zmazané: 5 plánov (aj s jazdami a tankovaniami).", "Zmazané: 0 plánov (aj s jazdami a tankovaniami)."], out
+    assert out[5] == "Zmazané: 2 plány (aj s jazdami a tankovaniami). Preskočené: 1 (x)." and out[6] == {"deleted": True}
+
+
+def test_single_plan_delete_confirm_is_plain():
+    from ui_helpers import inline_script
+    assert 'confirm("Zmazať tento plán? Zmažú sa aj všetky jeho jazdy a tankovania. Vrátiť sa to nedá.")' in inline_script()

@@ -3267,12 +3267,12 @@
 
       // Shared by the bulk deletes: prune the selection to the rows shown now, then tell the real number in the confirm text.
       // Returns null when nothing is left to delete (the reason was shown), else { ids, confirmText }.
-      function prepareBulkDelete(entityKey, rows, none, noun) {
+      function prepareBulkDelete(entityKey, rows, none, noun, warning = "") {
         const hidden = pruneSelectionToRows(entityKey, rows);
         const ids = Array.from(selectedIds[entityKey]);
         if (!ids.length) { showError(hidden ? "Vybrané riadky nie sú v aktuálnom zozname, nič sa nezmaže." : none); return null; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
-        return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}` };
+        return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}${warning ? " " + warning : ""}` };
       }
 
       // The text shown after a bulk delete. When the server skipped rows it says how many were deleted, how many were skipped and why
@@ -3285,6 +3285,15 @@
         skipped.forEach(s => counts.set(s.reason, (counts.get(s.reason) || 0) + 1));
         const reasons = Array.from(counts, ([reason, n]) => (n > 1 ? `${n}× ${reason}` : reason)).join(", ");
         return `Zmazané: ${result.deleted}. Preskočené: ${skipped.length} (${reasons}).`;
+      }
+
+      // After a bulk delete of plans the status says plainly that the trips and refuels of those plans went with them (the server deletes them together).
+      function bulkDeletePlansMessage(result) {
+        const text = bulkDeleteMessage(result);
+        if (!result || typeof result.deleted !== "number") return text;
+        const n = result.deleted;
+        const word = n === 1 ? "plán" : n >= 2 && n <= 4 ? "plány" : "plánov";
+        return String(text).replace(/^Zmazané: \d+\./, `Zmazané: ${n} ${word} (aj s jazdami a tankovaniami).`);
       }
 
       async function loadTripsFiltered() {
@@ -3696,16 +3705,16 @@
       }
 
       async function deletePlan(id) {
-        if (!confirm(`Zmazať mesačný plán #${id}? (zmaže aj jazdy a tankovania)`)) return;
+        if (!confirm("Zmazať tento plán? Zmažú sa aj všetky jeho jazdy a tankovania. Vrátiť sa to nedá.")) return;
         try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {
-        const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
+        const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány", "Zmažú sa aj všetky ich jazdy a tankovania. Vrátiť sa to nedá.");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
         // the message is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
-        try { const message = bulkDeleteMessage(await callApi("/month-plans/bulk-delete", "POST", { ids })); show(message); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
+        try { const message = bulkDeletePlansMessage(await callApi("/month-plans/bulk-delete", "POST", { ids })); show(message); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function editTrip(id, givenRow = null) {
