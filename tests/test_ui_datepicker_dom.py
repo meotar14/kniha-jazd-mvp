@@ -1,6 +1,6 @@
 """0.9.0 date picker: the DOM behaviour in headless Chromium (own temporary profile, nothing visible).
 The harness is built from the page itself: its <style>, the u431 region of the inline script, formatDateSk and the field-mark helpers.
-Skipped where Chromium / playwright-core are not installed (the pure logic is tested in test_ui_datepicker_logic.py)."""
+Needs U431_CHROMIUM and U431_PLAYWRIGHT in the environment, otherwise skipped (value contract without a browser: test_ui_datepicker_dom_node.py)."""
 import json
 import os
 import subprocess
@@ -11,9 +11,11 @@ import pytest
 
 from ui_helpers import INDEX_HTML, NODE, extract_const, extract_function, inline_script
 
-CHROMIUM = os.environ.get("U431_CHROMIUM", "/Users/liscakl/Library/Caches/ms-playwright/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium")
-PLAYWRIGHT = os.environ.get("U431_PLAYWRIGHT", "/Users/liscakl/.Trash/hermes-removed-20261214/_Users_liscakl_.hermes/hermes-agent/node_modules/playwright-core")
-needs_browser = pytest.mark.skipif(not (NODE and Path(CHROMIUM).exists() and Path(PLAYWRIGHT).exists()), reason="headless Chromium / playwright-core not available")
+# Set U431_CHROMIUM (path of a Chromium/Chrome binary) and U431_PLAYWRIGHT (path of the playwright-core package) to run these;
+# without them the tests are skipped and the node tests in test_ui_datepicker_dom_node.py cover the value contract.
+CHROMIUM = os.environ.get("U431_CHROMIUM", "")
+PLAYWRIGHT = os.environ.get("U431_PLAYWRIGHT", "")
+needs_browser = pytest.mark.skipif(not (NODE and CHROMIUM and PLAYWRIGHT and Path(CHROMIUM).exists() and Path(PLAYWRIGHT).exists()), reason="U431_CHROMIUM / U431_PLAYWRIGHT not set (headless Chromium + playwright-core)")
 
 
 def harness_html(theme: str = "light") -> str:
@@ -28,6 +30,7 @@ def harness_html(theme: str = "light") -> str:
   <div><label>Rozsah</label><input id="b_date" type="date" min="2026-12-05" max="2026-12-20" /></div>
   <button id="after" type="button">po poli</button>
   <div id="later"></div>
+  <div id="pair"><label>Vozidlo</label><select id="p_sel"></select><label>Prvý dátum</label><input id="p1_date" type="date" /><label>Druhý dátum</label><input id="p2_date" type="date" /></div>
 </div>
 <div style="position:fixed;bottom:8px;right:8px;width:260px"><label>Dolu</label><input id="low_date" type="date" /></div>
 <div class="modal" id="m" role="dialog" aria-modal="true" aria-label="Okno"><div class="modal-card"><div><label>V okne</label><input id="m_date" type="date" /></div><button id="m_close" type="button">Zavrieť</button></div></div>
@@ -119,6 +122,7 @@ const out = {};
     await new Promise(r => setTimeout(r, 30));
     return { mid, after: { cls: t.classList.contains('field-invalid'), aria: t.getAttribute('aria-invalid'), desc: t.getAttribute('aria-describedby') } };
   });
+  out.pairLabels = await p.evaluate(() => ['p1_date', 'p2_date'].map(id => { const el = document.getElementById(id); const t = el.previousElementSibling.querySelector('.u431-text'); const l = document.getElementById(t.getAttribute('aria-labelledby')); return [l.textContent, l.htmlFor, id]; }));
   // 8. fields rendered later
   await p.evaluate(() => { document.getElementById('later').innerHTML = '<div><label>Neskôr</label><input id="late_date" type="date" value="2026-03-02" /></div>'; });
   await sleep(50);
@@ -237,8 +241,8 @@ const out = {};
 
 @pytest.fixture(scope="module")
 def dom():
-    if not (NODE and Path(CHROMIUM).exists() and Path(PLAYWRIGHT).exists()):
-        pytest.skip("headless Chromium / playwright-core not available")
+    if not (NODE and CHROMIUM and PLAYWRIGHT and Path(CHROMIUM).exists() and Path(PLAYWRIGHT).exists()):
+        pytest.skip("U431_CHROMIUM / U431_PLAYWRIGHT not set")
     with tempfile.TemporaryDirectory() as tmp:
         harness = Path(tmp) / "harness.html"
         harness.write_text(harness_html(), encoding="utf-8")
@@ -311,6 +315,11 @@ def test_field_marks_of_the_page_show_on_the_visible_field(dom):
     assert mid["cls"] is True and mid["aria"] == "true" and "fe_a_date" in mid["desc"]
     assert mid["noteAfter"] == "fe_a_date" and mid["noteVisible"] is True
     assert after == {"cls": False, "aria": None, "desc": None}
+
+
+@needs_browser
+def test_each_field_is_named_by_its_own_label_when_the_parent_holds_several(dom):
+    assert dom["pairLabels"] == [["Prvý dátum", "p1_date", "p1_date"], ["Druhý dátum", "p2_date", "p2_date"]]
 
 
 @needs_browser

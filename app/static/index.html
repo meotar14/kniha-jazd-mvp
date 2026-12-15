@@ -2773,13 +2773,14 @@
         hint.id = "u431h_" + el.id;
         hint.hidden = true;
         wrap.append(text, btn, hint);
+        // the label directly before the field (the page's labels have no `for`); found BEFORE the wrapper goes in, and never the first label of a shared parent
+        let label = el.id ? Array.from(document.querySelectorAll("label[for]")).find(l => l.htmlFor === el.id) || null : null;
+        if (!label && el.previousElementSibling && el.previousElementSibling.tagName === "LABEL") label = el.previousElementSibling;
         el.parentNode.insertBefore(wrap, el);
         el.classList.add("u431-real");
         el.tabIndex = -1;
         el.setAttribute("aria-hidden", "true");
         // the label (it has no `for` in the page): clicking it focuses the field; the visible field is named by it
-        let label = el.previousElementSibling && el.previousElementSibling.tagName === "LABEL" ? el.previousElementSibling : null;
-        if (!label && el.parentElement) label = el.parentElement.querySelector("label");
         if (label) {
           if (!label.htmlFor) label.htmlFor = el.id;
           if (!label.id) label.id = "u431l_" + el.id;
