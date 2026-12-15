@@ -332,6 +332,8 @@ def assets(filename: str) -> FileResponse:
         headers = {"X-Content-Type-Options": "nosniff"}
         if asset_path.suffix.lower() == ".svg":
             headers["Content-Security-Policy"] = _SVG_ASSET_CSP
+        if asset_path.name.startswith("company_logo."):
+            headers["Cache-Control"] = "no-cache"  # a replaced logo (same extension) must show up at once: revalidate (ETag)
         return FileResponse(asset_path, headers=headers)
     raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
