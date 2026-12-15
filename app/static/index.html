@@ -4109,7 +4109,7 @@
       function setLoginBusy(on) {
         auth.busy = on;
         if (on) { login_submit.setAttribute("aria-busy", "true"); login_submit.setAttribute("aria-disabled", "true"); }
-        else { login_submit.removeAttribute("aria-busy"); if (!auth.wait) login_submit.removeAttribute("aria-disabled"); }
+        else { login_submit.removeAttribute("aria-busy"); login_submit.removeAttribute("aria-disabled"); }   // the countdown is information only: a finished request always leaves the button usable
         login_submit.textContent = on ? "Overujem…" : "Prihlásiť sa";
       }
 

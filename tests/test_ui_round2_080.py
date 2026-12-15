@@ -363,3 +363,26 @@ def test_a_second_admin_only_403_after_a_new_action_shows_its_normal_line():
       console.log(JSON.stringify({ said }));
     """)
     assert out["said"] == [["Chyba 403: Na túto akciu treba oprávnenie správcu.", True]], out
+
+
+# ---------------------------------------------------------------- round 3 G5: a finished request always leaves the login button usable
+
+@needs_node
+def test_network_error_and_busy_answer_during_a_countdown_clear_aria_disabled():
+    from test_ui_auth080 import LOGIN_STUBS, LOGIN_FUNCS
+    out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
+      login_name.value = "anna"; login_password.value = "x";
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      await submitLogin({ preventDefault() {} });
+      const rows = { countdown: login_submit.getAttribute("aria-disabled") };
+      reply = null;                                                       // the request fails (network error)
+      await submitLogin({ preventDefault() {} });
+      rows.network = { aria: login_submit.getAttribute("aria-disabled"), busy: login_submit.getAttribute("aria-busy"), wait: auth.wait !== null };
+      reply = { status: 429, body: { detail: "Server je zaneprázdnený, skús to za chvíľu.", retry_after: 2, busy: true } };
+      await submitLogin({ preventDefault() {} });
+      rows.busyAnswer = { aria: login_submit.getAttribute("aria-disabled"), err: login_error.textContent };
+      console.log(JSON.stringify(rows));
+    """)
+    assert out["countdown"] is None
+    assert out["network"] == {"aria": None, "busy": None, "wait": True}   # the countdown stays informational
+    assert out["busyAnswer"]["aria"] is None and "zaneprázdnený" in out["busyAnswer"]["err"]
