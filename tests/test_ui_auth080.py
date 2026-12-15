@@ -225,7 +225,7 @@ def test_wait_ring_counts_down_from_retry_after_and_unlocks():
       tickLoginWait(until + 10);
       console.log(JSON.stringify({ start, half, end: { shown: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled"), wait: auth.wait } }));
     """)
-    assert out["start"]["num"] == "60" and out["start"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 60 s." and out["start"]["shown"] and out["start"]["aria"] == "true"
+    assert out["start"]["num"] == "60" and out["start"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 60 s." and out["start"]["shown"] and out["start"]["aria"] is None   # round 2 V1b: the countdown is information only, the submit is not aria-disabled
     assert out["start"]["announce"] == "Prihlásenie je dočasne zamknuté, skús o 60 s."
     assert out["half"]["num"] == "30" and out["half"]["hint"] == "Prihlásenie je dočasne zamknuté, skús o 30 s." and out["half"]["announce"] == out["start"]["announce"]   # announced once
     assert out["half"]["ring"] != out["start"]["ring"]
@@ -233,7 +233,7 @@ def test_wait_ring_counts_down_from_retry_after_and_unlocks():
 
 
 @needs_node
-def test_a_submit_during_the_wait_is_ignored():
+def test_a_submit_during_the_wait_is_sent():   # round 2 V1b: used to be "ignored" (calls == 1); a lock must never hold back the correct password
     out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
       login_name.value = "anna"; login_password.value = "x";
       reply = { status: 429, body: { retry_after: 20 } };
@@ -241,7 +241,7 @@ def test_a_submit_during_the_wait_is_ignored():
       await submitLogin({ preventDefault() {} });
       console.log(JSON.stringify({ calls: fetchCalls.length }));
     """)
-    assert out["calls"] == 1
+    assert out["calls"] == 2
 
 
 def test_login_markup_has_labels_autocomplete_and_the_accessible_controls():

@@ -4122,13 +4122,9 @@
         if (wrongPassword) login_password.select();
       }
 
-      // The emergency account is never name-locked on the server (only the global failure budget can refuse a wrong try, and the correct password is still accepted then),
-      // so for it the page never holds the submit back: the server text is shown once and the form stays usable. The name is the reserved one of the API contract.
-      function isEmergencyLoginName(name) { return String(name || "").trim().toLowerCase() === "nudzovy"; }
-
       async function submitLogin(event, setT = setTimeout, clearT = clearTimeout) {
         if (event && event.preventDefault) event.preventDefault();
-        if (auth.busy || auth.wait) return;
+        if (auth.busy) return;   // a running lock countdown is information only: every submit is sent (the server refuses a locked name without hashing or extending the lock, and accepts the emergency password at any time)
         const name = login_name.value.trim();
         const password = login_password.value;
         login_password.removeAttribute("aria-invalid");
@@ -4159,12 +4155,12 @@
           return;
         }
         if (res.status === 429 && payload && payload.busy) { loginProblem(payload.detail || "Server je zaneprázdnený, skús to za chvíľu.", false); return; }   // the hash queue is full: a plain message, retry at once
-        if (res.status === 429 && isEmergencyLoginName(name)) { loginProblem((payload && payload.detail) || "Prihlásenie je dočasne zamknuté, skús to o chvíľu.", false); return; }
         if (res.status === 429) {
           const header = res.headers && typeof res.headers.get === "function" ? Number(res.headers.get("Retry-After")) : 0;
           startLoginWait(Number(payload && payload.retry_after) || header || 60);
           return;
         }
+        stopLoginWait();   // an answer that is not a lock ends the countdown shown before
         const detail = payload && typeof payload.detail === "string" ? payload.detail : "Prihlásenie sa nepodarilo.";
         loginProblem(detail, res.status === 401);
       }
@@ -4183,8 +4179,7 @@
       function startLoginWait(seconds, setI = setInterval) {
         stopLoginWait();
         const total = Math.max(1, Math.round(seconds));
-        auth.wait = { total, until: Date.now() + total * 1000 };
-        login_submit.setAttribute("aria-disabled", "true");
+        auth.wait = { total, until: Date.now() + total * 1000 };   // information only: the submit stays usable
         login_wait.classList.add("show");
         login_error.textContent = "";
         login_announce.textContent = `Prihlásenie je dočasne zamknuté, skús o ${total} s.`;
@@ -4195,7 +4190,7 @@
       function tickLoginWait(now) {
         if (!auth.wait) return;
         const left = Math.ceil((auth.wait.until - now) / 1000);
-        if (left <= 0) { stopLoginWait(); login_password.focus(); return; }
+        if (left <= 0) { stopLoginWait(); return; }
         login_wait_num.textContent = String(left);
         login_wait_hint.textContent = `Prihlásenie je dočasne zamknuté, skús o ${left} s.`;
         login_wait_ring.style.strokeDashoffset = String(175.93 * (1 - left / auth.wait.total));

@@ -93,30 +93,34 @@ def test_reopened_user_dialog_cannot_send_a_second_request_while_the_first_is_on
     assert out == {"during": 1, "after": 2}, out
 
 
-# ---------------------------------------------------------------- V1: the emergency account is never held back by the page
+# ---------------------------------------------------------------- V1b: a lock countdown never blocks the login form
 
 @needs_node
-def test_emergency_name_gets_the_server_text_once_and_a_usable_form_other_names_keep_the_countdown():
+def test_submit_during_the_countdown_sends_a_request_and_a_200_logs_in_at_once():
     from test_ui_auth080 import LOGIN_STUBS, LOGIN_FUNCS
     out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
       reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
-      login_name.value = "Nudzovy"; login_password.value = "wrong";
+      login_name.value = "anna"; login_password.value = "x";
       await submitLogin({ preventDefault() {} });
-      const emergency = { wait: auth.wait, ring: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled"), err: login_error.textContent };
-      login_password.value = "right";
-      reply = { status: 200, body: { name: "nudzovy", role: "admin", emergency: true } };
+      const first = { calls: fetchCalls.length, wait: auth.wait && auth.wait.total, aria: login_submit.getAttribute("aria-disabled"), announce: login_announce.textContent };
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 12 s.", retry_after: 12 } };
+      login_password.value = "second-try";
+      await submitLogin({ preventDefault() {} });                       // a submit while the countdown runs is sent
+      const second = { calls: fetchCalls.length, wait: auth.wait && auth.wait.total, name: login_name.value, pw: login_password.value, announce: login_announce.textContent };
+      reply = { status: 401, body: { detail: "Meno alebo heslo nie je správne." } };
+      await submitLogin({ preventDefault() {} });
+      const wrong = { wait: auth.wait, err: login_error.textContent, ring: login_wait.cls.has("show") };
+      reply = { status: 429, body: { retry_after: 20 } }; await submitLogin({ preventDefault() {} });
+      reply = { status: 200, body: { name: "x", role: "admin", emergency: true } };
       const before = fetchCalls.length;
-      await submitLogin({ preventDefault() {} });
-      const retried = fetchCalls.length > before;      // the correct password goes out at once
-      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
-      login_name.value = "anna"; login_password.value = "wrong";
-      await submitLogin({ preventDefault() {} });
-      const other = { wait: auth.wait && auth.wait.total, ring: login_wait.cls.has("show"), aria: login_submit.getAttribute("aria-disabled") };
-      console.log(JSON.stringify({ emergency, retried, other }));
+      await submitLogin({ preventDefault() {} });                       // the correct (emergency) password during a running countdown
+      console.log(JSON.stringify({ first, second, wrong, sent: fetchCalls.length > before, entered: typeof entered !== "undefined" ? entered : null, waitAfter: auth.wait }));
     """)
-    assert out["emergency"] == {"wait": None, "ring": False, "aria": None, "err": "Prihlásenie je dočasne zamknuté, skús o 30 s."}, out
-    assert out["retried"] is True
-    assert out["other"] == {"wait": 30, "ring": True, "aria": "true"}, out
+    assert out["first"]["calls"] == 1 and out["first"]["wait"] == 30 and out["first"]["aria"] is None
+    assert out["second"]["calls"] == 2 and out["second"]["wait"] == 12 and out["second"]["name"] == "anna" and out["second"]["pw"] == "second-try"
+    assert out["second"]["announce"] == "Prihlásenie je dočasne zamknuté, skús o 12 s."
+    assert out["wrong"] == {"wait": None, "err": "Meno alebo heslo nie je správne.", "ring": False}
+    assert out["sent"] is True
 
 
 # ---------------------------------------------------------------- V2: the forced-change card has a way out
