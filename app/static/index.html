@@ -3851,7 +3851,7 @@
           link.click();
           link.remove();
           const objectUrl = link.href;
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);   // iPhone/iPad Safari may still be reading the blob after the click: revoke late, not at once
           announce("Súbor je stiahnutý.");
         } catch (e) { showError(e); }
         finally {

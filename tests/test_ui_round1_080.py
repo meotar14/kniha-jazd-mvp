@@ -63,7 +63,7 @@ const sel = { button: null };
 const anchor = { href: "", download: "", click() { events.push("click:" + this.download + ":" + this.href); }, remove() { events.push("anchor-removed"); }, style: {} };
 const document = { activeElement: null, body: { appendChild() {} }, createElement: tag => anchor, querySelector: s => sel.button };
 const URL = { createObjectURL: b => { events.push("url:" + b.size); return "blob:x"; }, revokeObjectURL: u => events.push("revoked") };
-let timers = []; const setTimeout = (fn, ms) => { timers.push(fn); return 1; };
+let timers = [], timerDelays = []; const setTimeout = (fn, ms) => { timers.push(fn); timerDelays.push(ms); return 1; };
 async function apiFetch(path) { events.push("fetch:" + path); if (gate) await gate; if (reply === "throw") throw Object.assign(new Error("Spojenie so serverom zlyhalo."), { network: true }); return reply; }
 function readApiPayload(res) { return res.text().then(t => { try { return JSON.parse(t); } catch (_) { return t; } }); }
 function apiErrorText(status, payload) { return `E${status}:` + (payload && payload.detail || payload); }
@@ -100,9 +100,10 @@ def test_download_revokes_the_object_url_after_a_tick():
     out = run_node(DL_STUBS, DL_FUNCS, """
       reply = mk(200, "abc", 'attachment; filename="a.csv"');
       await openDownload("/a.csv"); const before = events.slice(); timers.forEach(f => f());
-      console.log(JSON.stringify({ before, after: events.slice() }));
+      console.log(JSON.stringify({ before, after: events.slice(), delay: timerDelays[0] }));
     """)
     assert "revoked" not in out["before"] and out["after"][-1] == "revoked"
+    assert 30000 <= out["delay"] <= 60000, out["delay"]   # round 2 R2: Safari on iPhone/iPad needs the blob for a while after the click
 
 
 @needs_node
