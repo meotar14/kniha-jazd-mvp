@@ -12,6 +12,7 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -110,6 +111,8 @@ def _translate_known_validation_error(error: dict) -> str:
         return "Zadaj celé číslo."
     if kind in ("float_parsing", "float_type"):
         return "Zadaj číslo."
+    if kind == "finite_number":
+        return "Zadaj konečné číslo."
     if kind in ("bool_parsing", "bool_type"):
         return "Zadaj áno alebo nie."
     if kind in ("date_parsing", "date_type", "date_from_datetime_parsing"):
@@ -366,8 +369,16 @@ def ensure_holidays_for_year(db: Session, year: int) -> None:
 def export_backup_json(sections: list[str] = Query(default=[]), db: Session = Depends(get_db)) -> Response:
     payload = _build_backup_payload(db, _normalize_backup_sections(sections))
     backup_name = f"kniha_jazd_backup_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+    try:
+        # allow_nan=False: NaN / Infinity are not JSON, a backup that carries them could not be read back by any other tool
+        content = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="Zálohu sa nepodarilo vytvoriť: niektorý záznam obsahuje neplatné číslo (NaN alebo nekonečno). Oprav ho a skús znova.",
+        ) from exc
     return Response(
-        content=json.dumps(payload, ensure_ascii=False, indent=2),
+        content=content,
         media_type="application/json; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{backup_name}"'},
     )
@@ -383,9 +394,27 @@ async def import_backup_json(
 ) -> dict:
     if not file.filename.lower().endswith(".json"):
         raise HTTPException(status_code=400, detail="Podporované sú iba súbory zálohy vo formáte .json")
+    def _reject_non_finite(token: str):
+        raise ValueError(token)
+
+    def _finite_float(token: str) -> float:
+        value = float(token)
+        if value != value or value in (float("inf"), float("-inf")):  # 1e999 is written like a number but is Infinity
+            raise ValueError("Infinity")
+        return value
+
     try:
-        payload = json.loads((await file.read()).decode("utf-8"))
+        raw_backup = (await file.read()).decode("utf-8")
     except Exception as exc:
+        raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
+    try:
+        # parse_constant: Python's json would quietly accept NaN, Infinity and -Infinity, which are not JSON
+        payload = json.loads(raw_backup, parse_constant=_reject_non_finite, parse_float=_finite_float)
+    except ValueError as exc:
+        if exc.args and exc.args[0] in ("NaN", "Infinity", "-Infinity"):
+            raise HTTPException(status_code=400, detail="Súbor zálohy obsahuje neplatné číslo (NaN alebo nekonečno). Nič sa nezmenilo.") from exc
+        raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
+    except RecursionError as exc:
         raise HTTPException(status_code=400, detail="Súbor zálohy nie je platný súbor JSON") from exc
 
     if not isinstance(payload, dict):
@@ -1036,6 +1065,15 @@ def import_customers_csv(
             except ValueError:
                 distance_km = None
                 errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}"})
+            if distance_km is not None:
+                # the SAME rule as POST /customers (CustomerCreate.distance_from_base_km): a number that is not valid
+                # is a failed row, never silently replaced by an estimate and never stored
+                try:
+                    schemas.DISTANCE_KM_ADAPTER.validate_python(distance_km)
+                except ValidationError as exc:
+                    failed += 1
+                    errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}. {_translate_validation_error(exc.errors()[0])}"})
+                    continue
         if distance_km is None and settings_row.company_base_address:
             try:
                 estimate = distance_estimate(settings_row.company_base_address, address)
