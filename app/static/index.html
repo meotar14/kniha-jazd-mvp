@@ -175,6 +175,11 @@
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 9px; white-space: nowrap; }
       th.txt, td.txt { white-space: normal; min-width: 90px; max-width: 200px; overflow-wrap: anywhere; }
+      .card-wide { grid-column: 1 / -1; }
+      h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
+      .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
+      .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
+      td.txt:has(.fuel-est) { min-width: 240px; max-width: 320px; }
       .table-wrap:has(> table:empty) { display: none; }
       table button.btn-danger, table button.btn-danger:hover { background: transparent; color: var(--danger); border-color: var(--danger); filter: none; }
       th { background: var(--panel); position: sticky; top: 0; font-weight: 700; }
@@ -707,10 +712,11 @@
             <button onclick="createHoliday()">Pridať deň voľna</button>
             <div class="table-wrap"><table id="holidays_table"></table></div>
           </div>
-          <div class="card">
+          <div class="card card-wide">
             <h2>Záloha a obnova</h2>
             <p class="muted">Vyber, ktoré sekcie chceš exportovať alebo obnoviť.</p>
-            <div class="toolbar" id="backup_sections_export">
+            <h3 class="sub-h">Export</h3>
+            <div class="toolbar checklist" id="backup_sections_export">
               <label><input type="checkbox" value="settings" checked style="width:auto;" /> Nastavenia</label>
               <label><input type="checkbox" value="drivers" checked style="width:auto;" /> Vodiči</label>
               <label><input type="checkbox" value="vehicles" checked style="width:auto;" /> Autá</label>
@@ -721,12 +727,13 @@
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
             <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
+            <h3 class="sub-h">Import</h3>
             <div class="file-pick">
               <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Súbor so zálohou" aria-describedby="backup_import_file_name" />
               <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
               <span class="file-name" id="backup_import_file_name">Nevybraný súbor</span>
             </div>
-            <div class="toolbar" id="backup_sections_import">
+            <div class="toolbar checklist" id="backup_sections_import">
               <label><input type="checkbox" value="settings" checked style="width:auto;" /> Nastavenia</label>
               <label><input type="checkbox" value="drivers" checked style="width:auto;" /> Vodiči</label>
               <label><input type="checkbox" value="vehicles" checked style="width:auto;" /> Autá</label>

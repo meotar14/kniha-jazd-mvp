@@ -173,3 +173,21 @@ def test_g4_form_fields_keep_16px_so_ios_does_not_zoom_on_focus():
     # already there before 0.7.0 (base rule 16px, and a block for narrow or coarse screens): pinned so it stays
     assert re.search(r"input, select, button \{[^}]*font-size: 16px", CSS, re.S)
     assert re.search(r"@media \(max-width: 700px\), \(pointer: coarse\) \{\s*input, select, textarea \{ font-size: 16px; \}", CSS)
+
+
+# ---- G2: layout polish (CSS and markup only; controls, ids and handlers untouched) ----
+
+def test_g2_backup_card_is_full_width_with_headings_and_spaced_checklists():
+    assert '<div class="card card-wide">\n            <h2>Záloha a obnova</h2>' in HTML
+    assert re.search(r"\.card-wide \{ grid-column: 1 / -1; \}", CSS)
+    assert '<h3 class="sub-h">Export</h3>' in HTML and '<h3 class="sub-h">Import</h3>' in HTML
+    checklist = re.search(r"\.checklist \{([^}]*)\}", CSS).group(1)
+    assert "grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))" in checklist and "margin: 4px 0 14px" in checklist
+    assert re.search(r"\.checklist label \{[^}]*cursor: pointer", CSS)
+    for box in ("backup_sections_export", "backup_sections_import"):
+        assert re.search(rf'<div class="toolbar checklist" id="{box}">', HTML)
+
+
+def test_g2_fuel_cell_of_the_trips_table_has_a_minimum_width_so_rows_stay_low():
+    rule = re.search(r"td\.txt:has\(\.fuel-est\) \{([^}]*)\}", CSS).group(1)
+    assert re.search(r"min-width: 1[6-9]\dpx|min-width: 2\d\dpx", rule)
