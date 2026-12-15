@@ -161,7 +161,8 @@ def test_http_exceptions_of_the_app_are_unchanged(client, seed):
 
 # ---- the page ----
 
-PAGE_FUNCS = ["FIELD_LABELS_SK", "fieldLabelSk", "validationDetailText", "apiErrorText", "readApiPayload", "callApi"]
+# 0.8.0: callApi and uploadLogo send through apiFetch and build errors with apiFailure, so they are cut out with them (list only; no assertion changed).
+PAGE_FUNCS = ["FIELD_LABELS_SK", "fieldLabelSk", "validationDetailText", "apiErrorText", "readApiPayload", "apiFetch", "apiFailure", "callApi"]
 
 STUB_FETCH = """
 let reply;

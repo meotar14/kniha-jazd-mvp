@@ -1422,6 +1422,7 @@
       // Every failure (a catch block or a client-side validation message) goes through here, so the error is classified by the call path.
       // `where` (optional, 0.6.6) says which input to mark: a form key of FIELD_INPUTS (the 422 of that form) or { field: inputId } (a client check).
       function showError(problem, where) {
+        if (problem && problem.status === 401) return;   // the login is gone: the login card is the message (no "Chyba 401" line behind it)
         const text = typeof problem === "string" ? problem : String((problem && problem.message) || problem);
         out.textContent = text;
         announce(text, true);
@@ -1796,14 +1797,39 @@
         return `Chyba ${status}: ${JSON.stringify(payload)}`;
       }
 
+      // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
+      const auth = { session: null, prompting: false, appShown: false, booted: false, waitTimer: null };
+
+      // The ONE door for every request of the page (JSON calls, uploads): a 401 means the login is gone, so the login card appears
+      // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
+      // The login call itself and the session check do not come through here.
+      async function apiFetch(path, cfg) {
+        const res = await fetch(path, cfg);
+        if (res.status === 401 && typeof onAuthLost === "function") onAuthLost();
+        return res;
+      }
+
+      function onAuthLost() {
+        if (auth.prompting) return;
+        auth.prompting = true;
+        showLoginCard({ expired: auth.appShown });
+      }
+
+      // The error of a failed answer; `status` lets showError stay quiet about a 401 (the login card says it).
+      function apiFailure(status, payload) {
+        const error = new Error(apiErrorText(status, payload));
+        error.status = status;
+        return error;
+      }
+
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
         if (method !== "GET") clearFieldMarks();   // a new submit: the marks of the last one go away
-        const res = await fetch(path, cfg);
+        const res = await apiFetch(path, cfg);
         const payload = await readApiPayload(res);
         if (!res.ok) {
-          const error = new Error(apiErrorText(res.status, payload));
+          const error = apiFailure(res.status, payload);
           if (payload && typeof payload === "object" && Array.isArray(payload.detail)) error.detail = payload.detail;   // the field errors, for the marks
           throw error;
         }
@@ -2300,9 +2326,9 @@
         try {
           const form = new FormData();
           form.append("file", fileInput.files[0]);
-          const res = await fetch("/settings/logo", { method: "POST", body: form });
+          const res = await apiFetch("/settings/logo", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           settingsCache = payload;
           s_company_logo.value = settingsCache.company_logo_url || "";
           applySettingsToHeader();
@@ -2334,9 +2360,9 @@
           form.append("file", fileInput.files[0]);
           form.append("replace_existing", backup_replace.checked ? "true" : "false");
           sections.forEach(section => form.append("sections", section));
-          const res = await fetch("/backup/import", { method: "POST", body: form });
+          const res = await apiFetch("/backup/import", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           show(payload);
           await Promise.all([loadSettings(), loadVehicles(), loadDrivers(), loadCustomers(), loadMonthPlans(), loadVehicleConsumptionSummary(), loadHolidays()]);
           await loadTripsFiltered();
@@ -2406,9 +2432,9 @@
           if (import_name_col.value) form.append("name_column", import_name_col.value);
           if (import_addr_col.value) form.append("address_column", import_addr_col.value);
           if (import_dist_col.value) form.append("distance_column", import_dist_col.value);
-          const res = await fetch("/customers/import-csv", { method: "POST", body: form });
+          const res = await apiFetch("/customers/import-csv", { method: "POST", body: form });
           const payload = await readApiPayload(res);
-          if (!res.ok) throw new Error(apiErrorText(res.status, payload));
+          if (!res.ok) throw apiFailure(res.status, payload);
           show(payload);
           await loadCustomers();
         } catch (e) { showError(e); }

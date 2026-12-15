@@ -26,8 +26,9 @@ async function fetch(path, cfg) { const r = nextResponse; return { ok: r.status 
 const marked = () => Object.keys(dom).filter(id => dom[id].cls && dom[id].cls.has("field-invalid"));
 const notes = () => Object.keys(dom).filter(id => id.startsWith("fe_")).map(id => [id, dom[id].textContent]);
 """
+# 0.8.0: callApi now sends every request through apiFetch and builds its error with apiFailure, so the test cuts both out too (no assertion changed).
 FIELD_FUNCS = ["FIELD_INPUTS", "fieldState", "FIELD_LABELS_SK", "fieldLabelSk", "validationItemText", "validationDetailText", "readApiPayload", "apiErrorText",
-               "callApi", "clearFieldMark", "clearFieldMarks", "markFieldError", "showFieldErrors", "onFieldEdited", "showError"]
+               "apiFetch", "apiFailure", "callApi", "clearFieldMark", "clearFieldMarks", "markFieldError", "showFieldErrors", "onFieldEdited", "showError"]
 
 DETAIL_TWO = [
     {"loc": ["body", "start_address"], "msg": "Hodnota musí mať aspoň 3 znaky.", "type": "string_too_short"},
