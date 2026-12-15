@@ -44,7 +44,7 @@ Súbor `.env.example` má tieto kľúče:
 | `APP_USERNAME` | meno núdzového účtu, bez dvojbodky; povinné (alebo cez `APP_USERNAME_FILE`), bez predvolenej hodnoty, bez neho sa aplikácia nespustí | aplikácia |
 | `APP_PASSWORD` | heslo núdzového účtu, aspoň 10 znakov (odporúča sa 15 a viac); povinné (alebo cez `APP_PASSWORD_FILE`), bez neho sa aplikácia nespustí | aplikácia |
 | `APP_USERNAME_FILE`, `APP_PASSWORD_FILE` | voliteľné: cesta k súboru v kontajneri (Docker secrets), obsah súboru je meno, resp. heslo | aplikácia |
-| `APP_PUBLIC_ORIGIN` | voliteľné: adresa, pod ktorou používatelia otvárajú aplikáciu cez HTTPS, napríklad `https://knihajazd.lan` (len pôvod, bez cesty) | aplikácia |
+| `APP_PUBLIC_ORIGIN` | voliteľné: adresa, pod ktorou používatelia otvárajú aplikáciu cez HTTPS, napríklad `https://kniha.example.com` (len pôvod, bez cesty) | aplikácia |
 | `APP_HASH_CONCURRENCY` | voliteľné: koľko hesiel sa smie hashovať naraz, 1 až 16, predvolene 2 (jedno hashovanie potrebuje asi 64 MiB pamäte) | aplikácia |
 | `APP_PORT` | port na hostiteľovi, na ktorom je aplikácia (vnútri kontajnera 8000) | len `docker-compose.yml` |
 
@@ -57,7 +57,7 @@ Pri štarte si aplikácia sama vytvorí tabuľky (aj `users` a `sessions`) a dop
 - Prihlásenie má núdzový účet z prostredia (`APP_USERNAME`, `APP_PASSWORD`) a používateľov založených vo webe, pozri časť Prihlásenie nižšie. Aplikácia beží na obyčajnom HTTP, preto ju nevystavuj do internetu bez reverzného proxy s certifikátom alebo bez obmedzenia prístupu na sieti. Cez obyčajné HTTP putuje heslo pri prihlásení aj cookie relácie bez šifrovania.
 - Aplikácia musí bežať ako JEDEN proces uvicornu (Dockerfile to tak robí, bez `--workers`): počítadlo zlých pokusov, čakanie pri mene a fronta hashovania sú v pamäti procesu.
 - Heslo v `POSTGRES_PASSWORD` zmeň z hodnoty v `.env.example`.
-- Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor.
+- Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor. Logo smie mať najviac 2 MB; väčšie server odmietne s textom `Logo je príliš veľké (najviac 2 MB).` Nové logo zmaže staršie súbory loga s inou príponou.
 - Databáza je v adresári `POSTGRES_DATA_PATH`. Zálohuj ju aj JSON zálohou z aplikácie.
 
 ## 4. Image a značky na GHCR
@@ -71,7 +71,7 @@ Image je `ghcr.io/meotar14/kniha-jazd-mvp`. Pri publikovaní sa nahrá so značk
 - Generuje chýbajúce jazdy do cieľového nájazdu plánu. Uprednostňuje pracovné dni, vynecháva sviatky a dni s ručnými jazdami, zohľadňuje dátumy tankovaní. Voliteľne vyčlení podiel súkromných km (rozhranie ponúka 10 %).
 - Ráta report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
 - Ukazuje pri ručných jazdách informatívny odhad paliva. Nie je to účtovný údaj, neukladá sa a nie je v exportoch.
-- Exportuje jazdy do CSV a Excelu (`Jazdy plánu (Excel)` je šablóna knihy jázd s hárkami `MM_<rok>`, každý mesačný hárok má nastavenú tlač (A4 na šírku, jedna strana na šírku, riadky 5 až 6 sa opakujú), `Export filtrovaných jázd (Excel)` je jednoduchý zošit s jedným hárkom `Kniha jázd`), plán s tankovaniami (`Plán s tankovaniami (Excel)`, šablóna s hárkom `Tankovania`) a report do CSV (`Report (CSV)`).
+- Exportuje jazdy do CSV a Excelu (`Jazdy plánu (Excel)` je šablóna knihy jázd s hárkami `MM_<rok>`, každý mesačný hárok má nastavenú tlač (A4 na šírku, jedna strana na šírku, riadky 5 až 6 sa opakujú), `Export filtrovaných jázd (Excel)` je jednoduchý zošit s jedným hárkom `Kniha jázd`; vo vlastnostiach súborov Excelu je ako autor aj posledný editor len `Kniha jázd`, mená autorov šablóny sa v exportoch nenesú), plán s tankovaniami (`Plán s tankovaniami (Excel)`, šablóna s hárkom `Tankovania`) a report do CSV (`Report (CSV)`).
 - Importuje zákazníkov z CSV (najviac 2 MB a 1000 dátových riadkov, kódovanie UTF-8; názov najviac 128 a adresa najviac 256 znakov, duplicity v súbore sa hlásia ako chyby riadku).
 - Zálohuje a obnovuje údaje po sekciách do JSON. Používatelia a relácie v zálohe nie sú.
 - Prihlasuje núdzový účet a používateľov z webu v rolách Správca a Používateľ.
@@ -114,7 +114,7 @@ Testy bežia lokálne, na vymyslených dátach, v pamäti (SQLite), bez servera 
 python -m pytest
 ```
 
-Závislosti sú v `requirements-dev.txt`. Podrobnosti sú v `tests/README.md`. Celá sada má k vydaniu 0.8.0 1727 testov (časť skúša stránku v Node, treba `node`; test s LibreOffice sa preskočí, ak `soffice` nie je).
+Závislosti sú v `requirements-dev.txt`. Podrobnosti sú v `tests/README.md`. Celú sadu spustíš príkazom `pytest` (časť skúša stránku v Node, treba `node`; test s LibreOffice sa preskočí, ak `soffice` nie je).
 
 ## Prihlásenie
 
@@ -142,7 +142,7 @@ Používateľ dostane na ne 403 `Na túto akciu treba oprávnenie správcu.` Rol
 
 ### Relácie a cookie
 
-Po prihlásení (`POST /auth/login`) server nastaví cookie `kj_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`, platnosť 30 dní). V databáze (tabuľka `sessions`) je len SHA-256 hodnoty cookie. Relácia vyprší po 7 dňoch nečinnosti alebo po 30 dňoch od prihlásenia; stránka vtedy ukáže prihlasovacie okno s textom `Platnosť prihlásenia vypršala.` Odhlásenie (`POST /auth/logout`, v stránke `Odhlásiť` v ponuke používateľa) reláciu zmaže. Všetkých odhlásiš tak, že zmažeš riadky z tabuľky `sessions` (relácie núdzového účtu zruší aj reštart aplikácie).
+Po prihlásení (`POST /auth/login`) server nastaví cookie `kj_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`, platnosť 30 dní). V databáze (tabuľka `sessions`) je len SHA-256 hodnoty cookie. Relácia vyprší po 7 dňoch nečinnosti alebo po 30 dňoch od prihlásenia; stránka vtedy ukáže prihlasovacie okno s textom `Platnosť prihlásenia vypršala.` Odhlásenie (`POST /auth/logout`, v stránke `Odhlásiť` v ponuke používateľa) reláciu zmaže a vždy odpovie 204, aj keď databáza nie je dostupná: stránka vtedy zabudne cookie, ale skopírovaný token ostane platný až do vypršania relácie. Odpovede s osobnými údajmi (`/auth/*`, `/users`, `/settings`, záloha, exporty CSV a Excel) majú `Cache-Control: no-store`, prehliadač ich neukladá do pamäte. Všetkých odhlásiš tak, že zmažeš riadky z tabuľky `sessions` (relácie núdzového účtu zruší aj reštart aplikácie).
 
 Príznak `Secure` sa na cookie pridá, keď požiadavka prišla cez HTTPS, alebo keď je nastavené `APP_PUBLIC_ORIGIN` s `https://` a hlavička `Host` sa rovná tomuto pôvodu (pre reverzný proxy, ktorý schéme nepovie). Cez obyčajné HTTP cookie `Secure` nemá a ide nešifrovane. `APP_PUBLIC_ORIGIN` slúži aj na porovnanie `Origin` pri zápisoch (celý pôvod vrátane schémy).
 
