@@ -16,7 +16,8 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, joinedload
 
 from . import fuel, generator, models, schemas, sessions
@@ -478,9 +479,14 @@ async def import_backup_json(
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:
-        db.rollback()
-        # the detail (SQL text, a missing key) goes to the server log only, never to the user
+        try:
+            db.rollback()
+        except Exception:  # a dead connection cannot even roll back; nothing was committed
+            pass
         logging.getLogger("kniha_jazd.backup").warning("backup import failed: %s: %s", type(exc).__name__, exc)
+        if isinstance(exc, (OperationalError, InterfaceError, PoolTimeoutError, TimeoutError)):
+            # the database did not answer: a server problem, not a bad file
+            raise HTTPException(status_code=503, detail="Databáza neodpovedá, skús to znova. Nič sa nezmenilo.") from exc
         raise HTTPException(status_code=400, detail="Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.") from exc
 
     return {
