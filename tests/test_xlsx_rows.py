@@ -5,7 +5,7 @@ import pytest
 from openpyxl import load_workbook
 
 from app import models
-from app.main import TRIPS_TEMPLATE_XLSX
+from app.exports import TRIPS_TEMPLATE_XLSX
 from helpers import load_xlsx
 
 BASE_CAPACITY = 34
