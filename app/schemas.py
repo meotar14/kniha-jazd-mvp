@@ -21,11 +21,16 @@ def _parse_date_sk(value: Any) -> Any:
     return value
 
 
+# Every numeric request field is a finite number (NaN, Infinity and 1e999 are refused with "Zadaj konečné číslo.");
+# each field keeps its own gt/ge/le on top.
+FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
+
+
 class VehicleCreate(BaseModel):
     plate_number: str = Field(min_length=2, max_length=32)
     model: str = Field(min_length=1, max_length=128)
-    expected_consumption_l_per_100km: float = Field(gt=0)
-    tank_capacity_l: float = Field(gt=0)
+    expected_consumption_l_per_100km: FiniteFloat = Field(gt=0)
+    tank_capacity_l: FiniteFloat = Field(gt=0)
     default_driver_id: int | None = None
     use_custom_customer_catalog: bool = False
 
@@ -54,7 +59,7 @@ class DriverUpdate(DriverCreate):
 
 
 # One rule for a customer's distance, shared by POST/PUT /customers and the CSV import: greater than 0, a finite number.
-DistanceKm = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+DistanceKm = Annotated[FiniteFloat, Field(gt=0)]
 DISTANCE_KM_ADAPTER = TypeAdapter(DistanceKm)
 
 
@@ -79,7 +84,7 @@ class MonthPlanCreate(BaseModel):
     start_odometer_km: int | None = Field(default=None, ge=0)
     end_odometer_km: int | None = Field(default=None, ge=0)
     private_km_enabled: bool = False
-    private_km_ratio_percent: float = Field(default=10.0, ge=0, le=90)
+    private_km_ratio_percent: FiniteFloat = Field(default=10.0, ge=0, le=90)
 
     @field_validator("start_odometer_km", "end_odometer_km", mode="before")
     @classmethod
@@ -97,9 +102,9 @@ class RefuelCreate(BaseModel):
     month_plan_id: int | None = None
     vehicle_id: int | None = None
     refuel_date: date
-    liters: float = Field(gt=0)
+    liters: FiniteFloat = Field(gt=0)
     odometer_km: int | None = Field(default=None, ge=0)
-    total_price_eur: float | None = Field(default=None, ge=0)
+    total_price_eur: FiniteFloat | None = Field(default=None, ge=0)
     location_city: str | None = Field(default=None, max_length=128)
     is_foreign: bool = False
 
@@ -120,7 +125,7 @@ class TripCreate(BaseModel):
     customer_id: int | None = None
     start_address: str = Field(min_length=3, max_length=256)
     end_address: str = Field(min_length=3, max_length=256)
-    distance_km: float = Field(gt=0)
+    distance_km: FiniteFloat = Field(gt=0)
     note: str | None = Field(default=None, max_length=256)
 
     @field_validator("trip_date", "trip_end_date", mode="before")
@@ -163,7 +168,7 @@ class MonthReport(BaseModel):
 
 class GenerateOptions(BaseModel):
     private_km_enabled: bool = False
-    private_km_ratio_percent: float = Field(default=10.0, ge=0, le=90)
+    private_km_ratio_percent: FiniteFloat = Field(default=10.0, ge=0, le=90)
 
 
 class AppSettingsUpdate(BaseModel):
