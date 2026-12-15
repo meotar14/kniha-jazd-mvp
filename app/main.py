@@ -33,6 +33,7 @@ from .backup import (
 from .exports import (
     MONTH_NAMES_SK,
     _fill_template_month_sheet,
+    format_refuels_sheet,
     stamp_unfilled_month_headers,
     _load_template_workbook,
     _resolve_template_sheet,
@@ -1814,6 +1815,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
                 row.odometer_km,
             ]
         )
+    format_refuels_sheet(refuels_sheet)
 
     stream = BytesIO()
     wb.save(stream)

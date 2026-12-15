@@ -36,7 +36,7 @@ def test_xlsx_export_cells_at_fixed_positions(client, seed):
     ws = wb["03_2026"]
     assert ws["D2"].value == "Test Driver"
     assert ws["J2"].value == "Test Company"
-    assert ws["A3"].value == "ŠPZ : TEST-001"
+    assert ws["A3"].value == "ŠPZ: TEST-001"
     assert ws["A4"].value == "Značka vozidla: Test Car"
     assert ws["E4"].value == 6
     assert ws["J3"].value == "Marec"
