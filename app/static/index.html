@@ -1828,7 +1828,13 @@
         }
         if (data.deleted && data.id) return `Záznam #${data.id} bol zmazaný.`;
         if (data.created !== undefined && data.updated !== undefined && data.failed !== undefined) {
-          return `Import dokončený: vytvorené ${data.created}, aktualizované ${data.updated}, chybné ${data.failed}.`;
+          const counts = `Import dokončený: vytvorené ${data.created}, aktualizované ${data.updated}, chybné ${data.failed}.`;
+          // the reasons the server gives per row (row 1 is the header); an entry can belong to a row that was still imported
+          const problems = Array.isArray(data.errors) ? data.errors.filter(e => e && e.reason) : [];
+          if (!problems.length) return counts;
+          const shown = problems.slice(0, 5).map(e => (e.row ? `riadok ${e.row}: ` : "") + e.reason).join("; ");
+          const more = problems.length > 5 ? ` a ďalších ${problems.length - 5}.` : ".";
+          return `${counts} Riadky s problémom: ${shown}${more}`;
         }
         if (data.id && data.name) return `Uložené: ${data.name} (ID ${data.id}).`;
         if (data.id && data.plate_number) return `Uložené vozidlo ${data.plate_number} (ID ${data.id}).`;
