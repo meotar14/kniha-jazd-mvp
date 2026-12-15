@@ -493,7 +493,9 @@ def test_mobile_stacks_the_summary_above_the_list_and_dialogs_trap_focus():
     assert html.index('class="summary-col"') < html.index('class="month-main"')
     script = inline_script()
     assert 'event.key === "Escape"' in script and 'event.key !== "Tab"' in script and "back.focus()" in script
-    assert html.count('role="dialog" aria-modal="true"') == 4   # edit dialog + trip + refuel + plan
+    # 0.8.0: the user dialog (add user / new password) is the fifth dialog; the question dialog is an alertdialog and not counted here (reason: new dialog, nothing weakened)
+    assert html.count('role="dialog" aria-modal="true"') == 5   # edit dialog + trip + refuel + plan + user
+    assert html.count('role="alertdialog" aria-modal="true"') == 1
 
 
 # ---- G8: presentation only ----
@@ -583,6 +585,8 @@ EXPORT_STUBS = """
 const x_mid = { value: "" };
 const opened = [], shown = [];
 const window = { open(url, target) { opened.push(url); } };
+// 0.8.0: the downloads call openDownload (session check, then the file); here it records the url it was given, so the assertions below are unchanged
+function openDownload(url) { opened.push(url); }
 function show(m) { shown.push(m); }
 function showError(e) { show(typeof e === "string" ? e : e.message); }
 """

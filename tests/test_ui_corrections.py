@@ -242,10 +242,10 @@ def test_jazdy_groups_the_column_and_bulk_controls_without_losing_any():
     bulk = re.search(r'<details class="group-menu" id="jazdy_bulk">.*?</details>', tab, re.S).group(0)
     for part in ('id="trip_column_select"', "moveTripColumn(-1)", "moveTripColumn(1)", "toggleTripColumnVisibility()"):
         assert part in columns, part
-    for part in ("bulkDeleteTrips()", 'id="list_mid_refuels"', "bulkDeleteRefuels()", "loadRefuelsByMonth()"):
+    for part in ("bulkDeleteTrips()", 'id="list_mid_refuels"', "bulkDeleteRefuels()", "safely(loadRefuelsByMonth)"):   # 0.8.0 FIXES-PAGE (Y10): the loader buttons call safely(loadX); same button, same place
         assert part in bulk, part
     outside = tab.replace(columns, "").replace(bulk, "")
-    for part in ("loadTripsFiltered()", "downloadFilteredTripsCsv()", "downloadFilteredTripsXlsx()", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
+    for part in ("safely(loadTripsFiltered)", "downloadFilteredTripsCsv()", "downloadFilteredTripsXlsx()", 'id="trip_filter_plan"', 'id="trips_table"', 'id="refuels_table"'):
         assert part in outside, part   # filters and the two exports stay visible
 
 

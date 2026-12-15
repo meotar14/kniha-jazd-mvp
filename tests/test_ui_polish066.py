@@ -26,8 +26,9 @@ async function fetch(path, cfg) { const r = nextResponse; return { ok: r.status 
 const marked = () => Object.keys(dom).filter(id => dom[id].cls && dom[id].cls.has("field-invalid"));
 const notes = () => Object.keys(dom).filter(id => id.startsWith("fe_")).map(id => [id, dom[id].textContent]);
 """
+# 0.8.0: callApi now sends every request through apiFetch and builds its error with apiFailure, so the test cuts both out too (no assertion changed).
 FIELD_FUNCS = ["FIELD_INPUTS", "fieldState", "FIELD_LABELS_SK", "fieldLabelSk", "validationItemText", "validationDetailText", "readApiPayload", "apiErrorText",
-               "callApi", "clearFieldMark", "clearFieldMarks", "markFieldError", "showFieldErrors", "onFieldEdited", "showError"]
+               "apiFetch", "apiFailure", "callApi", "clearFieldMark", "clearFieldMarks", "markFieldError", "showFieldErrors", "onFieldEdited", "showError"]
 
 DETAIL_TWO = [
     {"loc": ["body", "start_address"], "msg": "Hodnota musí mať aspoň 3 znaky.", "type": "string_too_short"},
@@ -509,12 +510,15 @@ def test_counts_of_the_grids_are_outside_every_toolbar_and_the_buttons_are_direc
     for entity in ("plans", "trips", "refuels"):
         for block in _toolbar_blocks():
             assert f"sel_count_{entity}" not in block, entity
-    plans = re.search(r'<div class="toolbar">(?:(?!</div>).)*?<button onclick="bulkDeletePlans\(\)">Zmazať vybrané</button>\s*<button onclick="loadMonthPlans\(\)">Filtrovať</button>\s*</div>\s*'
+    plans = re.search(r'<div class="toolbar">(?:(?!</div>).)*?<button onclick="bulkDeletePlans\(\)">Zmazať vybrané</button>\s*<button onclick="safely\(loadMonthPlans\)">Filtrovať</button>\s*</div>\s*'
                       r'<p class="sel-count-line"><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></p>\s*<div class="table-wrap"><table id="plans_table">', HTML, re.S)
     assert plans
     bulk = re.search(r'<div class="toolbar">\s*<button onclick="bulkDeleteTrips\(\)">Zmazať vybrané jazdy</button>\s*<select id="list_mid_refuels"></select>\s*'
-                     r'<button onclick="bulkDeleteRefuels\(\)">Zmazať vybrané tankovania</button>\s*<button onclick="loadRefuelsByMonth\(\)">Načítať tankovania pre plán</button>\s*</div>\s*'
-                     r'<div style="padding: 0 14px 14px;">\s*<p class="sel-count-line">.*?sel_count_trips.*?</p>\s*<p class="sel-count-line">.*?sel_count_refuels.*?</p>\s*</div>', HTML, re.S)
+                     r'<button onclick="bulkDeleteRefuels\(\)">Zmazať vybrané tankovania</button>\s*<button onclick="safely\(loadRefuelsByMonth\)">Načítať tankovania pre plán</button>\s*</div>\s*</details>\s*'
+                     r'<p class="sel-count-line">.*?sel_count_trips.*?sel_count_refuels.*?</p>', HTML, re.S)
+    # 0.8.0 FIXES-PAGE (Y10): the loader buttons call safely(loadX) now (a failing load shows its message); same buttons, same places.
+    # 0.8.0 FIXES-PAGE (Y5): the two counters moved out of the collapsed "Hromadné akcie" block (the tester saw no count while it was closed);
+    # they are still outside every toolbar and still follow the buttons of the block, now on one line right under it.
     assert bulk
     assert re.search(r"\.sel-count-line\s*\{\s*margin:\s*4px 0 0;\s*\}", HTML)
 
