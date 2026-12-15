@@ -2134,7 +2134,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
+      const auth = { lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null };
 
       // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
       // Returns the Slovak sentence that says so, or "" when the address is fine.
@@ -2172,6 +2172,7 @@
       }
 
       function onAuthLost() {
+        if (auth.appShown) auth.lostWhileOpen = true;   // the page was in use: after the re-login the user is told that the last click did not happen
         if (auth.prompting && auth.mode !== "change") return;   // the card is up already; only the forced-change pane must give way to the login (the session it belongs to is gone)
         auth.prompting = true;
         showLoginCard({ expired: auth.appShown });
@@ -4123,6 +4124,10 @@
         renderAccount(session);
         hideLoginCard();
         auth.appShown = true;
+        if (auth.lostWhileOpen) {   // sticky: stays until the next action replaces or clears the status line
+          auth.lostWhileOpen = false;
+          announce("Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.", false, true);
+        }
         if (!auth.booted) {
           auth.booted = true;
           await bootstrap();

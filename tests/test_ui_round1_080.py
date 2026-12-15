@@ -185,3 +185,41 @@ const formatNumberSk = n => String(n);
     assert "admin-only" in out["vehicles"]["th"] and out["vehicles"]["td"]
     assert "admin-only" in out["drivers"]["th"] and out["drivers"]["td"]
     assert "admin-only" not in out["trips"]["th"] and not out["trips"]["td"]
+
+
+# ---------------------------------------------------------------- 5: an action lost to an expired session is announced after the re-login
+
+ENTER = """
+const log = []; const said = [];
+const document = { body: { setAttribute() {} }, querySelectorAll: () => [] };
+const location = { reload() { log.push("reload"); } };
+function applySession(s) {} function renderAccount(s) {}
+function showLoginCard(o) { log.push("card:" + JSON.stringify(o)); } function hideLoginCard() { log.push("hide"); }
+async function bootstrap() {} async function loadUsers() {} function showError(e) { log.push("error:" + e); }
+function announce(text, isError, sticky) { said.push([text, Boolean(isError), Boolean(sticky)]); }
+"""
+
+
+@needs_node
+def test_login_after_an_expiry_says_once_that_the_last_action_was_not_saved():
+    out = run_node(ENTER, ["auth", "onAuthLost", "enterApp"], """
+      await enterApp({ name: "anna", role: "user", must_change_password: false });   // the page is up
+      const quiet = said.length;
+      onAuthLost();                                                                   // a button action got 401
+      await enterApp({ name: "anna", role: "user", must_change_password: false });   // the re-login
+      const after = said.splice(0);
+      await enterApp({ name: "anna", role: "user", must_change_password: false });   // a later enterApp says nothing again
+      console.log(JSON.stringify({ quiet, after, again: said.length }));
+    """)
+    assert out["quiet"] == 0 and out["again"] == 0
+    assert out["after"] == [["Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.", False, True]]
+
+
+@needs_node
+def test_first_login_of_a_page_load_says_nothing_about_a_lost_action():
+    out = run_node(ENTER, ["auth", "onAuthLost", "enterApp"], """
+      onAuthLost();                                                                   // startPage got 401: the card of a fresh page
+      await enterApp({ name: "anna", role: "user", must_change_password: false });
+      console.log(JSON.stringify({ said }));
+    """)
+    assert out["said"] == []
