@@ -162,7 +162,9 @@ def _load_template_workbook(year: int):
 
 PAPER_SIZE_A4 = 9
 PRINT_TITLE_ROWS = "5:6"
-TEMPLATE_LAST_ROW = 44
+TRIP_ROWS_BASE_CAPACITY = 34  # trip rows 7..40 of the template
+SUMMARY_BASE_ROW = 41  # "Súhrn:"; three more rows follow (odometer start, end, driven km)
+TEMPLATE_LAST_ROW = SUMMARY_BASE_ROW + 3
 
 
 def apply_month_print_setup(sheet, last_row: int = TEMPLATE_LAST_ROW) -> None:
@@ -223,8 +225,8 @@ def _fill_template_month_sheet(
 ) -> None:
 
     data_start_row = 7
-    base_capacity = 34
-    summary_base_row = 41
+    base_capacity = TRIP_ROWS_BASE_CAPACITY
+    summary_base_row = SUMMARY_BASE_ROW
     used_rows = len(trips)
     extra_rows = max(0, used_rows - base_capacity)
 
