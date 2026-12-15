@@ -925,7 +925,10 @@ def import_customers_csv(
     raw = file.file.read(CSV_IMPORT_MAX_BYTES + 1)
     if len(raw) > CSV_IMPORT_MAX_BYTES:
         raise HTTPException(status_code=413, detail=f"Súbor CSV je príliš veľký, najviac je {CSV_IMPORT_MAX_BYTES // (1024 * 1024)} MB")
-    content = raw.decode("utf-8-sig")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
     unquoted_header = re.sub(r'"[^"]*"', "", preview_line)  # delimiters inside quoted text do not vote
     delimiter = ";" if unquoted_header.count(";") > unquoted_header.count(",") else ","

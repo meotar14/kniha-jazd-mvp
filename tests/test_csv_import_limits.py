@@ -58,3 +58,20 @@ def test_delimiter_vote_ignores_delimiters_inside_quotes(client, seed, db):
     assert body["created"] == 1 and body["failed"] == 0, body
     row = db.query(models.Customer).filter(models.Customer.name == "Firma, s.r.o.").one()
     assert row.address == "Ulica 1, Mesto" and row.distance_from_base_km == 12
+
+
+# ---- Round 1 (R1 encoding, R2 delimiter by csv.reader, R3 incremental row count) ----
+
+NOT_UTF8 = "Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“."
+
+
+def test_r1_cp1250_file_is_400_with_the_reason_and_writes_nothing(client, seed, db):
+    before = db.query(models.Customer).count()
+    content = "Názov;Adresa\nŽilinská šunka čaj ľad;Ulica 1, Mesto\n".encode("cp1250")
+    r = _post(client, content)
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == NOT_UTF8, r.json()
+    db.expire_all()
+    assert db.query(models.Customer).count() == before
+
+
