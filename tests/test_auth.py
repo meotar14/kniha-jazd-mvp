@@ -1,0 +1,397 @@
+"""Login stream (0.7.0): one name and password from the environment, enforced by one pure ASGI middleware.
+Invented credentials only (tests/conftest.py sets them before the app is imported)."""
+import asyncio
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.routing import Mount
+
+from app.main import app
+from conftest import TEST_PASSWORD, TEST_USERNAME, basic_header
+from helpers import backup_file
+
+ROOT = Path(__file__).resolve().parent.parent
+GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
+EXEMPT = {("GET", "/health"), ("GET", "/meta")}
+CHALLENGE = 'Basic realm="Kniha jázd", charset="UTF-8"'
+# The real response carries the challenge as UTF-8 bytes; TestClient/httpx cannot hold a non-ASCII header value,
+# so the clients below see it with the non-ASCII character escaped. The exact bytes are pinned in test_challenge_bytes.
+CHALLENGE_SEEN = CHALLENGE.encode("ascii", "backslashreplace").decode()
+
+
+class _AsciiHeaders:
+    """Test-only ASGI shim: lets TestClient read a UTF-8 response header (escaped as \\xNN)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    async def __call__(self, scope, receive, send):
+        async def fixed(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [(k, v.decode("utf-8").encode("ascii", "backslashreplace")) for k, v in message["headers"]]}
+            await send(message)
+
+        await self.inner(scope, receive, fixed)
+
+
+@pytest.fixture(autouse=True)
+def _no_failure_delay(monkeypatch):
+    import app.auth
+
+    monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 0)
+
+
+@pytest.fixture
+def anon(client):
+    """Unauthenticated client on the real app (DB override comes from the `client` fixture)."""
+    return TestClient(_AsciiHeaders(app), headers={})
+
+
+def assert_challenge(r):
+    assert r.status_code == 401, (r.request.method, r.request.url, r.status_code, r.text[:200])
+    assert r.headers["www-authenticate"] == CHALLENGE_SEEN
+    if r.request.method != "HEAD":  # a HEAD response has no body
+        assert r.json() == {"detail": "Treba sa prihlásiť."}
+
+
+# ---- no credentials: every kind of route -------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/trips"), ("GET", "/vehicles"), ("GET", "/settings"), ("GET", "/backup/export"),
+        ("POST", "/drivers"), ("DELETE", "/vehicles/1"), ("PUT", "/settings"),
+        ("GET", "/ui"), ("GET", "/assets/airo_default_logo.png"),
+        ("GET", "/docs"), ("GET", "/redoc"), ("GET", "/openapi.json"),
+    ],
+)
+def test_no_header_is_401_with_challenge(anon, method, path):
+    assert_challenge(anon.request(method, path))
+
+
+def test_multipart_posts_without_credentials_are_401(anon):
+    assert_challenge(anon.post("/backup/import", files=backup_file({"x": 1})))
+    assert_challenge(anon.post("/customers/import-csv", files={"file": ("c.csv", b"name\nA\n", "text/csv")}))
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        {"Authorization": "Basic"},
+        {"Authorization": "Basic "},
+        {"Authorization": "Bearer abc"},
+        {"Authorization": "Basic !!!not-base64!!!"},
+        {"Authorization": "Basic " + "bm9jb2xvbg=="},  # "nocolon"
+        {"Authorization": "Basic " + "/w=="},  # 0xff, not UTF-8, no colon
+        {"Authorization": "Basic " + "/zr/"},  # non-UTF-8 around a colon-less blob
+        basic_header("", ""),
+        basic_header(TEST_USERNAME, ""),
+        basic_header("", TEST_PASSWORD),
+        basic_header(TEST_USERNAME, TEST_PASSWORD + "x"),
+        basic_header(TEST_USERNAME, TEST_PASSWORD[:-1]),
+        basic_header(TEST_USERNAME + "x", TEST_PASSWORD),
+        basic_header(TEST_USERNAME.upper(), TEST_PASSWORD),
+        basic_header("zly", "zle-heslo-123456"),
+    ],
+)
+def test_wrong_or_malformed_credentials_are_401(anon, header):
+    assert_challenge(anon.get("/trips", headers=header))
+
+
+def test_non_utf8_bytes_around_colon_never_raise(anon):
+    import base64
+
+    token = base64.b64encode(b"\xff\xfe:\xff\xfd").decode()
+    assert_challenge(anon.get("/trips", headers={"Authorization": f"Basic {token}"}))
+
+
+def test_right_credentials_work_on_every_kind(anon):
+    for path in ["/trips", "/vehicles", "/ui", "/docs", "/redoc", "/openapi.json", "/assets/airo_default_logo.png", "/backup/export"]:
+        assert anon.get(path, headers=GOOD).status_code == 200, path
+
+
+def test_scheme_is_case_insensitive(anon):
+    assert anon.get("/trips", headers={"Authorization": GOOD["Authorization"].replace("Basic", "basic")}).status_code == 200
+
+
+def test_challenge_bytes_are_utf8():
+    sent = []
+
+    async def run():
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "GET", "path": "/trips", "query_string": b"", "headers": [], "http_version": "1.1"}
+        await app(scope, receive, send)
+
+    asyncio.run(run())
+    start = sent[0]
+    assert start["status"] == 401
+    assert (b"www-authenticate", 'Basic realm="Kniha jázd", charset="UTF-8"'.encode("utf-8")) in start["headers"]
+
+
+# ---- RFC 7617 and UTF-8 -------------------------------------------------------------------------------------
+
+def _mini(username, password):
+    from app.auth import BasicAuthMiddleware
+
+    mini = FastAPI()
+
+    @mini.get("/x")
+    def x():
+        return {"ok": True}
+
+    mini.add_middleware(BasicAuthMiddleware, username=username, password=password)
+    return TestClient(_AsciiHeaders(mini), headers={})
+
+
+def test_first_colon_splits_so_password_may_contain_colon():
+    c = _mini("anna", "pa:ss:word-123")
+    assert c.get("/x", headers=basic_header("anna", "pa:ss:word-123")).status_code == 200
+    assert c.get("/x", headers=basic_header("anna", "word-123")).status_code == 401
+
+
+def test_username_part_with_colon_cannot_authenticate():
+    c = _mini("anna", "heslo-1234567")
+    # "anna:heslo" + ":" + "1234567" is split at the FIRST colon: name "anna", password "heslo:1234567"
+    assert c.get("/x", headers=basic_header("anna:heslo", "1234567")).status_code == 401
+
+
+def test_non_ascii_password_utf8():
+    c = _mini("žaneta", "Hesielko-čšž-ľščťžýáí")
+    assert c.get("/x", headers=basic_header("žaneta", "Hesielko-čšž-ľščťžýáí")).status_code == 200
+    assert c.get("/x", headers=basic_header("žaneta", "Hesielko-csz-lsctzyai")).status_code == 401
+    latin1 = {"Authorization": "Basic " + __import__("base64").b64encode("žaneta:Hesielko-čšž-ľščťžýáí".encode("latin-1", "ignore")).decode()}
+    assert c.get("/x", headers=latin1).status_code == 401
+
+
+# ---- exemptions: exactly GET/HEAD on /health and /meta -----------------------------------------------------
+
+def test_health_and_meta_are_open(anon):
+    assert anon.get("/health").json() == {"status": "ok"}
+    r = anon.get("/meta")
+    assert r.status_code == 200 and "version" in r.json()
+
+
+def test_head_on_exempt_paths_passes_the_gate(anon):
+    # HEAD is exempt from the login; the app itself has no HEAD handler for them (405), which is not a login answer
+    for path in ("/health", "/meta"):
+        r = anon.head(path)
+        assert r.status_code != 401 and "www-authenticate" not in r.headers
+
+
+@pytest.mark.parametrize(
+    "method,url",
+    [("GET", "/health/"), ("GET", "/health?x=1"), ("GET", "/healthz"), ("POST", "/health"), ("GET", "/meta/"),
+     ("GET", "/meta?x=1"), ("POST", "/meta"), ("DELETE", "/health"), ("GET", "//health"), ("GET", "/HEALTH"),
+     ("GET", "/health%2F"), ("GET", "/health/../trips")],
+)
+def test_exemption_is_exact_and_does_not_bypass(anon, method, url):
+    assert_challenge(anon.request(method, url, follow_redirects=False))
+
+
+def test_pinned_app_behaviour_for_near_miss_paths_with_credentials(anon):
+    # what the app does once logged in (pinned so that a change is noticed)
+    assert anon.get("/health/", headers=GOOD, follow_redirects=False).status_code == 307
+    assert anon.get("/health?x=1", headers=GOOD).status_code == 200
+    assert anon.get("/healthz", headers=GOOD).status_code == 404
+    assert anon.post("/health", headers=GOOD).status_code == 405
+
+
+# ---- CSRF defence -----------------------------------------------------------------------------------------
+
+DRIVER = {"full_name": "Csrf Driver", "license_number": "CSRF-1"}
+
+
+def test_cross_site_post_with_valid_credentials_is_403(anon):
+    for h in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "http://evil.example"},
+              {"Origin": "null"}, {"Origin": "http://testserver:9999"}, {"Origin": "https://testserver"} if False else {"Origin": "http://evil.example", "Sec-Fetch-Site": "none"}):
+        r = anon.post("/drivers", json=DRIVER, headers={**GOOD, **h})
+        assert r.status_code == 403, h
+        assert r.json() == {"detail": "Požiadavka z inej stránky sa nepovolila."}
+
+
+def test_cross_site_multipart_import_and_delete_and_put_are_403(anon):
+    h = {**GOOD, "Origin": "http://evil.example"}
+    assert anon.post("/backup/import", files=backup_file({"x": 1}), headers=h).status_code == 403
+    assert anon.delete("/vehicles/1", headers=h).status_code == 403
+    assert anon.put("/settings", json={}, headers=h).status_code == 403
+
+
+def test_same_origin_post_is_allowed(anon):
+    for h in ({"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"}, {"Origin": "http://testserver"}, {}):
+        r = anon.post("/drivers", json={**DRIVER, "license_number": f"L-{len(h)}-{id(h)}"}, headers={**GOOD, **h})
+        assert r.status_code == 200, (h, r.text)
+
+
+def test_cross_site_get_is_not_blocked_and_wrong_credentials_win_over_csrf(anon):
+    assert anon.get("/trips", headers={**GOOD, "Sec-Fetch-Site": "cross-site", "Origin": "http://evil.example"}).status_code == 200
+    bad = basic_header("zly", "zle-heslo-123456")
+    assert_challenge(anon.post("/drivers", json=DRIVER, headers={**bad, "Origin": "http://evil.example"}))
+
+
+# ---- structure ---------------------------------------------------------------------------------------------
+
+def test_middleware_is_pure_asgi_and_registered():
+    from app.auth import BasicAuthMiddleware
+
+    assert not issubclass(BasicAuthMiddleware, BaseHTTPMiddleware)
+    assert [m.cls for m in app.user_middleware] == [BasicAuthMiddleware]
+
+
+def test_failure_waits_before_answering(monkeypatch):
+    import app.auth
+
+    delays = []
+    real_sleep = asyncio.sleep
+
+    async def fake_sleep(seconds):
+        delays.append(seconds)
+        await real_sleep(0)
+
+    monkeypatch.setattr(app.auth.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 1.0)
+    assert _mini("a", "heslo-1234567").get("/x").status_code == 401
+    assert delays == [1.0]
+    assert _mini("a", "heslo-1234567").get("/x", headers=basic_header("a", "heslo-1234567")).status_code == 200
+    assert delays == [1.0]
+
+
+def test_default_failure_delay_is_one_second():
+    import importlib
+
+    import app.auth
+
+    src = Path(app.auth.__file__).read_text(encoding="utf-8")
+    assert "AUTH_FAILURE_DELAY_SECONDS = 1.0" in src
+
+
+def test_websocket_without_credentials_is_closed():
+    from starlette.websockets import WebSocketDisconnect
+
+    mini = _mini("a", "heslo-1234567")
+    with pytest.raises(WebSocketDisconnect):
+        with mini.websocket_connect("/ws"):
+            pass
+
+
+def test_lifespan_passes_through():
+    with _mini("a", "heslo-1234567") as c:  # runs startup/shutdown through the middleware
+        assert c.get("/x", headers=basic_header("a", "heslo-1234567")).status_code == 200
+
+
+def _all_route_requests():
+    out = []
+
+    def fill(path):
+        import re
+
+        return re.sub(r"\{[^}]+\}", "1", path)
+
+    def walk(routes, prefix=""):
+        for r in routes:
+            if isinstance(r, Mount):
+                out.append(("GET", prefix + r.path + "/x"))
+                walk(getattr(r, "routes", []) or [], prefix + r.path)
+                continue
+            for m in sorted(getattr(r, "methods", None) or ["GET"]):
+                out.append((m, prefix + fill(r.path)))
+
+    walk(app.routes)
+    return out
+
+
+def test_every_route_except_the_two_exempt_requires_login(anon):
+    reqs = _all_route_requests()
+    assert len(reqs) > 50 and ("GET", "/health") in reqs and ("GET", "/meta") in reqs and ("POST", "/backup/import") in reqs
+    for method, path in reqs:
+        if (method, path) in EXEMPT:
+            assert anon.request(method, path).status_code == 200
+            continue
+        assert_challenge(anon.request(method, path, follow_redirects=False))
+
+
+# ---- no secret anywhere ----------------------------------------------------------------------------------
+
+def test_password_never_appears_in_any_response_or_log(anon, caplog, seed):
+    caplog.set_level(logging.DEBUG)
+    texts = []
+    for path in ["/settings", "/meta", "/health", "/backup/export", "/openapi.json", "/vehicles", "/assets/missing.png"]:
+        texts.append(anon.get(path, headers=GOOD).text)
+    texts.append(anon.post("/vehicles", json={}, headers=GOOD).text)  # 422
+    texts.append(anon.get("/nope", headers=GOOD).text)  # 404
+    bad = basic_header(TEST_USERNAME, TEST_PASSWORD + "x")
+    r = anon.get("/trips", headers=bad)
+    texts.append(r.text + str(r.headers))
+    texts.append(anon.get("/trips").text)
+    texts.append(caplog.text)
+    token = GOOD["Authorization"].split()[1]
+    for t in texts:
+        assert TEST_PASSWORD not in t and token not in t
+
+
+# ---- configuration: fail closed --------------------------------------------------------------------------
+
+def _settings(**env):
+    from app.config import Settings
+
+    return Settings(**env)
+
+
+@pytest.mark.parametrize(
+    "username,password,variable",
+    [
+        ("", "dlhe-heslo-123", "APP_USERNAME"),
+        ("anna", "", "APP_PASSWORD"),
+        ("anna", "krátke123", "APP_PASSWORD"),  # 9 characters
+        ("an:na", "dlhe-heslo-123", "APP_USERNAME"),
+    ],
+)
+def test_settings_refuse_bad_credentials_and_name_the_variable_without_the_value(username, password, variable):
+    from app.config import ConfigError
+
+    with pytest.raises(ConfigError) as e:
+        _settings(app_username=username, app_password=password)
+    msg = str(e.value)
+    assert variable in msg and "\n" not in msg
+    assert (password not in msg) or password == ""
+
+
+def test_ten_character_password_is_accepted_and_not_in_repr():
+    s = _settings(app_username="anna", app_password="1234567890")
+    assert "1234567890" not in repr(s)
+
+
+def _import_with_env(env_extra, drop=()):
+    import os
+
+    env = {k: v for k, v in os.environ.items() if k not in drop and not k.startswith("APP_")}
+    env.update(env_extra)
+    return subprocess.run([sys.executable, "-c", "import app.main"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+
+
+def test_app_refuses_to_start_without_variables():
+    r = _import_with_env({})
+    assert r.returncode != 0 and "APP_USERNAME" in r.stderr
+
+
+def test_app_refuses_to_start_with_short_password_and_does_not_print_it():
+    r = _import_with_env({"APP_USERNAME": "anna", "APP_PASSWORD": "kratke-9x"})
+    assert r.returncode != 0 and "APP_PASSWORD" in r.stderr and "kratke-9x" not in r.stderr + r.stdout
+
+
+def test_app_starts_with_valid_variables():
+    r = _import_with_env({"APP_USERNAME": "anna", "APP_PASSWORD": "dlhe-heslo-123"})
+    assert r.returncode == 0, r.stderr

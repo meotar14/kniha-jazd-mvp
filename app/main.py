@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from . import fuel, generator, models, schemas
+from .auth import BasicAuthMiddleware
 from .db import Base, engine, get_db
 from .backup import (
     BACKUP_SECTIONS,
@@ -42,6 +43,7 @@ from .exports import (
 from .version import APP_CONTACTS, APP_VERSION
 
 app = FastAPI(title="Kniha jázd API", version=APP_VERSION)
+app.add_middleware(BasicAuthMiddleware)  # login for the whole app (see app/auth.py)
 STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
 
 

@@ -12,6 +12,13 @@ os.environ["POSTGRES_PORT"] = "1"
 os.environ["POSTGRES_DB"] = "test_unused"
 os.environ["POSTGRES_USER"] = "test_unused"
 os.environ["POSTGRES_PASSWORD"] = "test_unused"
+# Login (invented values, set BEFORE the app is imported: the app refuses to start without them).
+TEST_USERNAME = "kniha-test"
+TEST_PASSWORD = "Test-Heslo-123456"
+os.environ["APP_USERNAME"] = TEST_USERNAME
+os.environ["APP_PASSWORD"] = TEST_PASSWORD
+
+import base64  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -22,6 +29,25 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app import models  # noqa: E402
 from app.db import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+
+def basic_header(username: str, password: str) -> dict[str, str]:
+    token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+TEST_AUTH_HEADERS = basic_header(TEST_USERNAME, TEST_PASSWORD)
+
+# ONE central mechanism: every TestClient built anywhere in the tests (fixtures, local imports) sends the test
+# credentials by default. A test that passes its own `headers=` (even `{}`) keeps full control, so the login tests
+# build explicitly unauthenticated clients with `TestClient(app, headers={})`.
+_original_testclient_init = TestClient.__init__
+
+
+def _testclient_init_with_default_auth(self, *args, headers=None, **kwargs):
+    _original_testclient_init(self, *args, headers=TEST_AUTH_HEADERS if headers is None else headers, **kwargs)
+
+
+TestClient.__init__ = _testclient_init_with_default_auth
 
 UPLOADS_DIR = Path(__file__).resolve().parent.parent / "app" / "static" / "uploads"
 TEST_TIMEOUT_SECONDS = 30
