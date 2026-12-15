@@ -128,16 +128,17 @@ def test_download_errors_are_slovak_lines_and_never_open_anything():
 @needs_node
 def test_download_in_flight_guard_and_button_state():
     out = run_node(DL_STUBS, DL_FUNCS, """
-      const btn = { disabled: false, textContent: "Exportovať", isConnected: true, setAttribute() {}, removeAttribute() {} };
+      const btn = { disabled: false, textContent: "Exportovať", isConnected: true, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
       sel.button = btn;
       let release; gate = new Promise(r => { release = r; });
       reply = mk(200, "ab", 'attachment; filename="a.csv"');
       const p1 = openDownload("/a.csv", { currentTarget: btn });
       const p2 = openDownload("/a.csv", { currentTarget: btn });
-      const during = { disabled: btn.disabled, text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
+      const during = { disabled: btn.disabled === false && btn.attrs["aria-disabled"] === "true", text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
       release(); await p1; await p2;
-      console.log(JSON.stringify({ during, after: { disabled: btn.disabled, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
+      console.log(JSON.stringify({ during, after: { disabled: btn.disabled || "aria-disabled" in btn.attrs, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
     """)
+    # round 2 R8: the busy state is aria-disabled (the real `disabled` stays false), so the button keeps the focus the login card gives back
     assert out["during"] == {"disabled": True, "text": "Sťahujem…", "fetches": 1}, out
     assert out["after"] == {"disabled": False, "text": "Exportovať"} and out["fetches"] == 1
 

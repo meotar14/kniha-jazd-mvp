@@ -163,7 +163,7 @@
       button:hover { background: var(--panel); }
       button.btn-primary, .btn-primary, #t_save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       button.btn-primary:hover, #t_save:hover { background: var(--accent-2); border-color: var(--accent-2); }
-      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
       :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
       #main:focus { outline: none; }
       .btn-small { width: auto; min-height: 36px; margin: 0; padding: 6px 12px; font-size: 14px; }
@@ -3830,8 +3830,9 @@
 
       function downloadBusy(button, on) {
         if (!button) return;
-        if (on) { button.__label = button.textContent; button.disabled = true; button.textContent = "Sťahujem…"; }
-        else { button.disabled = false; if (button.__label !== undefined) button.textContent = button.__label; delete button.__label; }
+        // aria-disabled, not disabled: a disabled button loses the focus, and after a login that was asked for by this download the card could not give it back (the guard downloadRunning already drops a second click)
+        if (on) { button.__label = button.textContent; button.setAttribute("aria-disabled", "true"); button.textContent = "Sťahujem…"; }
+        else { button.removeAttribute("aria-disabled"); if (button.__label !== undefined) button.textContent = button.__label; delete button.__label; }
       }
 
       // `ev` is the click event: the button that was clicked (also one inside the Export menu) shows the busy state; a click while a download runs says so in the status line
