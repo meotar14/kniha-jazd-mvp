@@ -165,6 +165,8 @@ globalThis.clearInterval = id => { const t = timers.find(x => x.id === id); if (
 const tick = () => timers.filter(t => t.live).forEach(t => t.fn());
 const file = (type = "image/jpeg", size = 1000, name = "a.jpg") => ({ type, size, name });
 const flush = () => new Promise(r => setTimeout(r, 0));
+// round 1 (U4): a scan with unsaved rows asks first; this is "the user presses Nahradiť"
+const rescan = async f => { await scanReceipt(f); const y = document.getElementById("scan_replace_yes"); if (y && !document.getElementById("scan_confirm").hidden) { y.click(); for (let i = 0; i < 4; i++) await flush(); } };
 const dis = () => ["r_vehicle", "r_date", "r_liters", "r_price", "r_city", "r_foreign", "r_odo", "r_save", "scan_btn"].map(id => document.getElementById(id).disabled);
 handler = async () => OK([DRAFT()]);
 """
@@ -175,8 +177,8 @@ def runq(scenario, names=None, extra=""):
 
 
 def test_scan_goes_through_apifetch_and_runguarded_never_callapi_or_multipart():
-    src = extract_function(SCRIPT, "scanRun") + extract_function(SCRIPT, "scanReceipt")
-    assert "apiFetch(" in src and 'runGuarded("refuelScan"' in src
+    src = extract_function(SCRIPT, "scanRun") + extract_function(SCRIPT, "scanStart")
+    assert "apiFetch(" in src and "runGuarded(`refuelScan#" in src   # round 1 (U10): one key per scan, the literal key of 0.9.0 let a replaced scan release the next one's
     assert "callApi" not in src and "FormData" not in src and "canvas" not in src.lower()
 
 
@@ -185,7 +187,7 @@ def test_original_file_is_the_raw_body_with_its_content_type_and_the_selected_ve
     out = runq("""
       const f = file("application/pdf", 5000, "m.pdf");
       await scanReceipt(f);
-      r_vehicle.value = ""; await scanReceipt(file("image/png")); 
+      r_vehicle.value = ""; await rescan(file("image/png")); 
       console.log(JSON.stringify({ n: calls.length, p: calls[0].path, m: calls[0].cfg.method, ct: calls[0].cfg.headers["Content-Type"], same: calls[0].cfg.body === f, p2: calls[1].path, ct2: calls[1].cfg.headers["Content-Type"] }));
     """)
     assert out == {"n": 2, "p": "/refuels/scan?vehicle_id=1", "m": "POST", "ct": "application/pdf", "same": True, "p2": "/refuels/scan", "ct2": "image/png"}
@@ -205,7 +207,8 @@ def test_fields_and_save_are_disabled_while_scanning_with_a_busy_line_and_second
     """)
     assert all(out["during"]) and out["shown"] and out["cancel"]
     assert re.search(r"Čítam bloček", out["text"]) and "7 s" in out["text"]
-    assert not any(out["after"]) and out["hidden"] and out["timersLive"] == 0
+    # round 1 (U2): two receipts come back as a list, and with only the list shown the save button (index 7) stays off by design
+    assert not any(out["after"][:7]) and out["after"][7] is True and not out["after"][8] and out["hidden"] and out["timersLive"] == 0
 
 
 @needs_node
@@ -253,7 +256,8 @@ def test_a_401_opens_the_login_card_keeps_the_typed_work_and_drops_the_answer():
 
 ERRORS = [
     (400, {"detail": "Súbor je prázdny."}, "Súbor je prázdny."),
-    (413, {"detail": "x"}, "Súbor je príliš veľký (najviac 8 MB)."),
+    (413, {"detail": "Súbor je príliš veľký (najviac 12 MB)."}, "Súbor je príliš veľký (najviac 12 MB)."),   # round 1 (U6): the server's text, its cap is configurable
+    (403, {"detail": "Najprv si zmeň heslo."}, "Najprv si zmeň heslo."),
     (415, {"detail": "x"}, "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF."),
     (422, {"detail": "PDF má viac ako 8 strán."}, "PDF má viac ako 8 strán."),
     (422, {"detail": "Bločkov je príliš veľa, rozdeľ sken."}, "Bločkov je príliš veľa, rozdeľ sken."),
@@ -347,15 +351,15 @@ def test_404_says_so_on_the_dialog_line_even_though_the_button_is_gone_and_stays
 def test_unsupported_empty_and_oversize_pdf_are_refused_before_any_request():
     out = runq("""
       const res = [];
-      for (const f of [file("image/heic", 100), file("", 100), file("image/jpeg", 0), file("application/pdf", 9 * 1024 * 1024)]) {
+      for (const f of [file("image/heic", 100), file("", 100, "a.bin"), file("image/jpeg", 0)]) {
         await scanReceipt(f); res.push(document.getElementById("scan_msg").textContent);
       }
       console.log(JSON.stringify({ res, calls: calls.length }));
     """)
+    # round 1: an empty type is read by extension (U7, so the file is named a.bin here), and a PDF over 8 MB is no longer refused by the page (U6, the server decides)
     assert out["calls"] == 0
     assert out["res"][0] == out["res"][1] == "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF."
     assert out["res"][2] == "Súbor je prázdny."
-    assert out["res"][3] == "PDF má viac ako 8 MB. Rozdeľ ho na menšie súbory, PDF sa v prehliadači nezmenšuje."
 
 
 @needs_node
@@ -390,7 +394,7 @@ def test_photo_over_the_cap_is_sent_reduced_and_a_photo_under_the_cap_untouched(
       scanBrowserEnv = () => ({ decode: async () => ({ width: 3000, height: 2000 }), render: async (b, w, h) => { used += 1; return { size: 2 * MB, type: "image/jpeg" }; } });
       const small = file("image/jpeg", 3 * MB); await scanReceipt(small);
       const afterSmall = { used, same: calls[0].cfg.body === small };
-      await scanReceipt(file("image/png", 10 * MB, "p.png"));
+      await rescan(file("image/png", 10 * MB, "p.png"));
       console.log(JSON.stringify({ afterSmall, used, ct: calls[1].cfg.headers["Content-Type"], size: calls[1].cfg.body.size }));
     """)
     assert out == {"afterSmall": {"used": 0, "same": True}, "used": 1, "ct": "image/jpeg", "size": 2 * 1024 * 1024}
@@ -423,10 +427,10 @@ def test_summary_wording_for_counts_and_for_no_receipt():
       const words = [];
       for (const [n, m] of [[1, 0], [3, 1], [5, 5], [2, 0]]) {
         handler = async () => OK(Array.from({ length: n }, (_, i) => DRAFT({ index: i + 1 })), { non_fuel_skipped: m });
-        await scanReceipt(file()); words.push(document.getElementById("scan_summary").textContent);
+        await rescan(file()); words.push(document.getElementById("scan_summary").textContent);
       }
       handler = async () => OK([], { non_fuel_skipped: 1, pages: 1 });
-      await scanReceipt(file());
+      await rescan(file());
       console.log(JSON.stringify({ words, none: document.getElementById("scan_summary").textContent, noButtons: document.getElementById("scan_list").byTag("button").length, noTable: document.getElementById("scan_list").byTag("table").length }));
     """)
     assert out["words"][1:] == ["Našiel som 3 tankovania, 1 iný bloček preskočený", "Našiel som 5 tankovaní, 5 iných bločkov preskočených", "Našiel som 2 tankovania"]
@@ -481,14 +485,14 @@ def test_choosing_a_row_loads_it_and_a_missing_field_is_emptied_never_the_value_
       document.getElementById("scan_list").byTag("button")[0].click();
       const a = vals();
       r_odo.value = "123456";
-      scanShowList();
+      scanShowList(true);
       document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[1].click();
       console.log(JSON.stringify({ afterScan, a, b: vals(), liters: noteOf("r_liters"), price: noteOf("r_price"), city: noteOf("r_city"), date: noteOf("r_date"), odo: r_odo.value }));
     """)
     assert out["afterScan"]["liters"] == "" and out["a"]["liters"] == "41.23"
     assert out["b"] == {"date": "2026-12-05", "liters": "", "price": "", "city": "", "foreign": False}
     assert out["liters"]["text"] == "chýba" and out["price"]["text"] == "chýba" and out["city"]["text"] == "chýba" and "scan-missing" in out["liters"]["input"]
-    assert out["date"]["text"].startswith("z bločku – skontroluj") and out["odo"] == "123456"   # the odometer is not a scan field
+    assert out["date"]["text"].startswith("z bločku – skontroluj") and out["odo"] == ""   # round 1 (U2): the odometer typed on row A never travels to row B
 
 
 @needs_node
@@ -553,7 +557,7 @@ def test_duplicate_hint_counts_only_for_the_vehicle_that_was_scanned_and_the_pla
     """)
     assert out["c1"] == ["možný duplikát", "nové"] and out["c2"] == ["nové", "nové"]
     assert out["w1"][1] is True   # plan for vehicle 1 in 2026-12 exists
-    assert out["w2"] == ["Pre tento mesiac nemáš plán, tankovanie sa neuloží.", False]
+    assert out["w2"] == ["Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.", False]
     assert out["w3"][1] is True and out["w4"][0].startswith("Pre tento mesiac nemáš plán") and out["w4"][1] is False
     assert out["dupNote"] is False
 
@@ -567,12 +571,12 @@ def test_receipt_is_a_thumbnail_of_the_original_with_zoom_or_a_pdf_link_to_the_p
       const img = draftEl().byTag("img")[0], thumb = draftEl().byClass("scan-thumb")[0];
       const res = { img: img.getAttribute("src"), made: urls.made.slice(), zoom0: thumb.className };
       thumb.click(); res.zoom1 = thumb.className; res.pressed = thumb.getAttribute("aria-pressed");
-      scanShowList(); await scanReceipt(file("application/pdf", 10, "x.pdf"));
+      scanShowList(); await rescan(file("application/pdf", 10, "x.pdf"));
       document.getElementById("scan_list").byTag("button")[1].click();
       const a = draftEl().byTag("a")[0];
       res.pdf = { href: a.getAttribute("href"), target: a.getAttribute("target"), rel: a.getAttribute("rel"), imgs: draftEl().byTag("img").length, text: a.textContent };
       res.revokedAfterNew = urls.revoked.slice();
-      closeModalById("modal_refuel"); closeModalById("modal_refuel");
+      closeModalById("modal_refuel"); document.getElementById("scan_confirm_leave").click();   // round 1 (U3): only the explicit button closes
       res.revokedAfterClose = urls.revoked.slice(); res.made2 = urls.made.slice();
       console.log(JSON.stringify(res));
     """)
@@ -632,8 +636,9 @@ def test_closing_with_unsaved_rows_asks_once_in_the_page_and_never_with_a_native
       res.first = { open: activeModalId, ask: document.getElementById("scan_confirm").textContent, shown: !document.getElementById("scan_confirm").hidden, rows: scan.rows.length };
       document.getElementById("scan_confirm_back").click();                       // stay
       res.back = { shown: !document.getElementById("scan_confirm").hidden, open: activeModalId };
-      closeModalById("modal_refuel"); res.again = activeModalId;                 // asks again after "Späť", once per attempt
-      closeModalById("modal_refuel"); res.closed = { open: activeModalId, rows: scan.rows.length };
+      closeModalById("modal_refuel"); res.again = activeModalId;                 // asks again after "Späť"
+      closeModalById("modal_refuel"); res.second = { open: activeModalId, rows: scan.rows.length, shown: !document.getElementById("scan_confirm").hidden };   // round 1 (U3): a second Esc only dismisses the question
+      closeModalById("modal_refuel"); document.getElementById("scan_confirm_leave").click(); res.closed = { open: activeModalId, rows: scan.rows.length };   // only "Zavrieť aj tak" closes
       // nothing unsaved: closes at once
       activeModalId = "modal_refuel"; syncScanFeature(); handler = async () => OK([DRAFT()]); await scanReceipt(file());
       scan.rows[0].state = "saved"; closeModalById("modal_refuel"); res.nothingUnsaved = activeModalId;
@@ -642,6 +647,7 @@ def test_closing_with_unsaved_rows_asks_once_in_the_page_and_never_with_a_native
     """)
     assert out["first"]["open"] == "modal_refuel" and out["first"]["shown"] is True and out["first"]["rows"] == 2 and "2" in out["first"]["ask"]
     assert out["back"] == {"shown": False, "open": "modal_refuel"} and out["again"] == "modal_refuel"
+    assert out["second"] == {"open": "modal_refuel", "rows": 2, "shown": False}
     assert out["closed"] == {"open": None, "rows": 0} and out["nothingUnsaved"] is None and out["native"] == 0
 
 
@@ -652,7 +658,7 @@ def test_a_new_scan_replaces_all_scan_fields_of_the_loaded_draft_and_empties_wha
       await scanReceipt(file());
       const first = vals();
       handler = async () => OK([DRAFT({ fields: { refuel_date: "2026-12-07", liters: null, total_price_eur: 55.1, location_city: null, is_foreign: null }, marks: { date: "ok", liters: "missing", unit_price: "missing", total: "ok", country: "ok" } })]);
-      await scanReceipt(file());
+      await rescan(file());
       console.log(JSON.stringify({ first, second: vals(), liters: noteOf("r_liters"), city: noteOf("r_city"), marks: fieldState.marks.length }));
       handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]);
       await scanReceipt(file("application/pdf", 10));
@@ -704,7 +710,7 @@ def test_pure_helpers_next_unsaved_and_no_plan_warning():
         p1: scanNoPlanWarning("2026-12-03", 1, allPlansCache), p2: scanNoPlanWarning("2026-11-03", 1, allPlansCache), p3: scanNoPlanWarning("2026-12-03", 2, allPlansCache),
         p4: scanNoPlanWarning("", 1, allPlansCache), p5: scanNoPlanWarning("2026-12-03", 0, allPlansCache) }));
     """)
-    assert out == {"a": 2, "b": -1, "c": -1, "d": 0, "e": 0, "p1": "", "p2": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p3": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p4": "", "p5": ""}
+    assert out == {"a": 2, "b": -1, "c": -1, "d": 0, "e": 0, "p1": "", "p2": "Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.", "p3": "Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.", "p4": "", "p5": ""}
 
 
 @needs_node
@@ -744,12 +750,205 @@ def test_the_readout_also_shows_the_city_and_the_users_own_foreign_tick_wins_ove
       await scanReceipt(file());
       const city = draftEl().textContent.includes("Bratislava");
       r_foreign.checked = true;                         // the user ticks it while the row is loaded
-      handler = async () => OK([DRAFT()]); await scanReceipt(file());   // a re-scan with null leaves it alone
+      handler = async () => OK([DRAFT()]); await rescan(file());   // a re-scan with null leaves it alone
       const afterRescan = r_foreign.checked;
       const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } });
-      handler = async () => OK([fr, DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      handler = async () => OK([fr, DRAFT({ page: 2 })]); await rescan(file("application/pdf", 10));
       document.getElementById("scan_list").byTag("button")[0].click(); r_foreign.checked = false;   // the user unticks the scan's tick
       scanShowList(false); document.getElementById("scan_list").byTag("button")[1].click();
       console.log(JSON.stringify({ city, afterRescan, afterUntick: r_foreign.checked }));
     """)
     assert out == {"city": True, "afterRescan": True, "afterUntick": False}
+
+
+# ------------------------------------------------------------------ round 1 corrections after the reviews (U1 to U13)
+
+@needs_node
+def test_u1_reset_empties_what_a_loaded_row_and_the_typing_on_top_put_into_the_form_and_only_then():
+    out = runc("""
+      r_liters.value = "5"; r_city.value = "Zvolen"; r_odo.value = "100";              // a dialog where no scan row was ever loaded keeps its values
+      scanReset();
+      const untouched = { ...vals(), odo: r_odo.value };
+      handler = async () => OK([DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } })]);
+      await scanReceipt(file());
+      r_odo.value = "123456"; r_city.value = "Typed";                                   // typing on top of the row
+      scanReset();
+      console.log(JSON.stringify({ untouched, after: { ...vals(), odo: r_odo.value }, marks: fieldState.marks.length }));
+    """)
+    assert out["untouched"] == {"date": "2026-12-01", "liters": "5", "price": "", "city": "Zvolen", "foreign": False, "odo": "100"}
+    assert out["after"] == {"date": "", "liters": "", "price": "", "city": "", "foreign": False, "odo": ""} and out["marks"] == 0
+
+
+@needs_node
+def test_u1_the_feature_switched_off_empties_the_scanned_fields_too():
+    out = runc("""
+      handler = async () => OK([DRAFT()]); await scanReceipt(file());
+      r_odo.value = "777";
+      auth.session.features = { scan: false }; syncScanFeature();
+      console.log(JSON.stringify({ ...vals(), odo: r_odo.value }));
+    """)
+    assert out == {"date": "", "liters": "", "price": "", "city": "", "foreign": False, "odo": ""}
+
+
+@needs_node
+def test_u2_loading_a_row_empties_the_odometer_and_list_or_skip_empty_date_and_odometer_and_save_is_off_with_only_the_list():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 1 }), DRAFT({ page: 2 }), DRAFT({ page: 3 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const buttons = () => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať");
+      const res = { listSaveDisabled: r_save.disabled };
+      buttons()[0].click(); res.openSaveDisabled = r_save.disabled;
+      r_odo.value = "777";
+      document.getElementById("scan_back").click();
+      res.back = { ...vals(), odo: r_odo.value, saveDisabled: r_save.disabled };
+      buttons()[1].click(); res.rowB = { date: r_date.value, odo: r_odo.value };
+      r_odo.value = "555"; document.getElementById("scan_skip").click();
+      res.skip = { ...vals(), odo: r_odo.value, saveDisabled: r_save.disabled };
+      buttons()[2].click(); await createRefuel();
+      res.body = saves[0].body;
+      console.log(JSON.stringify(res));
+    """)
+    assert out["listSaveDisabled"] is True and out["openSaveDisabled"] is False
+    assert out["back"] == {"date": "", "liters": "", "price": "", "city": "", "foreign": False, "odo": "", "saveDisabled": True}
+    assert out["rowB"] == {"date": "2026-12-03", "odo": ""}
+    assert out["skip"] == {"date": "", "liters": "", "price": "", "city": "", "foreign": False, "odo": "", "saveDisabled": True}
+    assert out["body"]["odometer_km"] is None and out["body"]["liters"] == 41.23
+
+
+@needs_node
+def test_u2_save_comes_back_when_nothing_is_left_open_on_the_list_and_after_a_scan_without_rows():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      scan.rows.forEach(r => { r.state = "skipped"; }); scanShowList(true);
+      const allDone = r_save.disabled;
+      handler = async () => OK([]); await scanReceipt(file());
+      console.log(JSON.stringify({ allDone, noRows: r_save.disabled }));
+    """)
+    assert out == {"allDone": False, "noRows": False}
+
+
+@needs_node
+def test_u3_while_the_question_is_shown_esc_and_the_close_button_only_dismiss_it_and_only_zavriet_aj_tak_closes():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const confirmShown = () => !document.getElementById("scan_confirm").hidden;
+      const res = {};
+      modalKeydown({ key: "Escape", preventDefault() {} }); res.first = [activeModalId, confirmShown()];
+      modalKeydown({ key: "Escape", preventDefault() {} }); res.esc2 = [activeModalId, confirmShown(), scan.rows.length];
+      closeModalById("modal_refuel"); res.third = [activeModalId, confirmShown()];            // the header close button
+      closeModalById("modal_refuel"); res.fourth = [activeModalId, confirmShown(), scan.rows.length];
+      closeModalById("modal_refuel"); document.getElementById("scan_confirm_leave").click(); res.leave = [activeModalId, scan.rows.length];
+      console.log(JSON.stringify(res));
+    """)
+    assert out["first"] == ["modal_refuel", True] and out["esc2"] == ["modal_refuel", False, 2]
+    assert out["third"] == ["modal_refuel", True] and out["fourth"] == ["modal_refuel", False, 2]
+    assert out["leave"] == [None, 0]
+
+
+@needs_node
+def test_u4_a_new_scan_with_open_rows_asks_in_the_page_before_it_replaces_them():
+    out = runc("""
+      let native = 0; globalThis.confirm = () => { native += 1; return true; };
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const res = {};
+      handler = async () => OK([DRAFT({ page: 9 })]);
+      await scanReceipt(file());
+      res.asked = { calls: calls.length, rows: scan.rows.length, text: document.getElementById("scan_confirm").textContent, shown: !document.getElementById("scan_confirm").hidden };
+      document.getElementById("scan_replace_keep").click();
+      res.kept = { calls: calls.length, rows: scan.rows.length, shown: !document.getElementById("scan_confirm").hidden };
+      await scanReceipt(file());
+      document.getElementById("scan_replace_yes").click(); await flush(); await flush();
+      res.replaced = { calls: calls.length, rows: scan.rows.length, page: scan.rows[0].draft.page };
+      scan.rows.forEach(r => { r.state = "saved"; });                       // nothing open: no question
+      await scanReceipt(file()); res.noQuestion = calls.length;
+      res.native = native;
+      console.log(JSON.stringify(res));
+    """)
+    assert out["asked"]["calls"] == 1 and out["asked"]["rows"] == 2 and out["asked"]["shown"] is True and "Nahradiť" in out["asked"]["text"] and "Ponechať" in out["asked"]["text"]
+    assert out["kept"] == {"calls": 1, "rows": 2, "shown": False}
+    assert out["replaced"] == {"calls": 2, "rows": 1, "page": 9}
+    assert out["noQuestion"] == 3 and out["native"] == 0
+
+
+@needs_node
+def test_u6_413_shows_the_server_text_and_a_large_pdf_is_not_refused_by_the_page():
+    out = runq("""
+      handler = async () => resp(413, { detail: "Súbor je príliš veľký (najviac 16 MB)." });
+      await scanReceipt(file("application/pdf", 12 * 1024 * 1024));
+      console.log(JSON.stringify({ calls: calls.length, msg: document.getElementById("scan_msg").textContent }));
+    """)
+    assert out == {"calls": 1, "msg": "Súbor je príliš veľký (najviac 16 MB)."}
+
+
+@needs_node
+def test_u7_an_empty_type_is_read_by_the_extension_and_any_other_empty_type_stays_refused():
+    out = runq("""
+      const res = [];
+      for (const name of ["a.pdf", "b.JPG", "c.jpeg", "d.png", "e.webp", "f.txt", "g"]) {
+        calls.length = 0; handler = async () => OK([]);
+        await scanReceipt(file("", 100, name));
+        res.push([name, calls.length ? calls[0].cfg.headers["Content-Type"] : document.getElementById("scan_msg").textContent]);
+      }
+      console.log(JSON.stringify(res));
+    """)
+    refused = "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF."
+    assert out == [["a.pdf", "application/pdf"], ["b.JPG", "image/jpeg"], ["c.jpeg", "image/jpeg"], ["d.png", "image/png"], ["e.webp", "image/webp"], ["f.txt", refused], ["g", refused]]
+
+
+@needs_node
+def test_u8_the_no_plan_line_is_not_a_certainty_and_stays_silent_while_the_plans_are_not_loaded():
+    out = run("""
+      console.log(JSON.stringify({ none: scanNoPlanWarning("2026-12-03", 1, []), unloaded: scanNoPlanWarning("2026-12-03", 1, undefined), known: scanNoPlanWarning("2026-11-03", 1, allPlansCache) }));
+    """)
+    assert out == {"none": "", "unloaded": "", "known": "Pre tento mesiac nemáš plán, tankovanie sa možno neuloží."}
+
+
+@needs_node
+def test_u10_a_replaced_scan_never_deletes_the_key_of_the_new_one():
+    out = runq("""
+      let release1, release2;
+      handler = () => new Promise(r => { if (!release1) release1 = r; else release2 = r; });
+      const first = scanReceipt(file());
+      await flush();
+      const second = scanReceipt(file());      // replaces the first (its answer is dropped)
+      await flush();
+      release1(OK([DRAFT()])); await first; await flush();
+      const keys = Array.from(runGuarded.busy);
+      const running = scan.running;
+      release2(OK([DRAFT({ page: 4 })])); await second;
+      console.log(JSON.stringify({ running, keyLive: keys.some(k => k.startsWith("refuelScan")), rows: scan.rows.length, page: scan.rows[0].draft.page }));
+    """)
+    assert out == {"running": True, "keyLive": True, "rows": 1, "page": 4}
+
+
+def test_u10_object_urls_are_released_when_the_session_ends_and_when_the_page_reloads_for_another_account():
+    sign_out = extract_function(SCRIPT, "signOut")
+    enter = extract_function(SCRIPT, "enterApp")
+    assert "scanReset" in sign_out
+    assert enter.index("scanReset") < enter.index("location.reload")
+
+
+@needs_node
+def test_u11_an_impossible_calendar_date_is_treated_as_not_found_with_a_fixed_note():
+    out = runc("""
+      const bad = DRAFT({ fields: { ...DRAFT().fields, refuel_date: "2026-02-31" } });
+      handler = async () => OK([bad]); await scanReceipt(file());
+      console.log(JSON.stringify({ v: vals(), date: noteOf("r_date"), reasons: scan.rows[0].draft.reasons, mark: scan.rows[0].draft.marks.date, notes: document.getElementById("scan_notes").textContent }));
+    """, names=["u431Valid"])
+    assert out["v"]["date"] == "" and out["mark"] == "check"
+    assert out["reasons"]["date"] == "Dátum z bločku nie je platný dátum."
+    assert out["date"]["text"] == "z bločku – skontroluj: Dátum z bločku nie je platný dátum." and "scan-check" in out["date"]["input"]
+    assert "Dátum z bločku nie je platný dátum." in out["notes"]
+
+
+@needs_node
+def test_u13_the_single_row_path_settles_the_foreign_tick_like_the_list_path():
+    out = runc("""
+      const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } });
+      handler = async () => OK([fr]); await scanReceipt(file());
+      const first = { tick: r_foreign.checked, base: scan.foreignBase, left: scan.foreignLeft };
+      handler = async () => OK([DRAFT()]); await rescan(file());      // the scan's own tick does not travel to the next single row
+      console.log(JSON.stringify({ first, second: { tick: r_foreign.checked, base: scan.foreignBase, left: scan.foreignLeft } }));
+    """)
+    assert out["first"] == {"tick": True, "base": False, "left": True}
+    assert out["second"] == {"tick": False, "base": False, "left": False}

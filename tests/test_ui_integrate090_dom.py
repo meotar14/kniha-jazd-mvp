@@ -49,9 +49,14 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     const openDialog = async page => { await page.evaluate(() => openAddRefuel()); await sleep(80); };
     const scanOf = async (page, scenario) => {
       await ctl('scenario=' + scenario);
+      const before = (await ctl('x=1')).scan_calls;
       await page.setInputFiles('#scan_file', { name: 'r.png', mimeType: 'image/png', buffer: PNG });
+      await sleep(200);
+      // a scan with unsaved rows asks first (round 1, U4): the person presses "Nahradiť"
+      await page.evaluate(() => { const y = document.getElementById('scan_replace_yes'); if (y && !document.getElementById('scan_confirm').hidden) y.click(); });
+      for (let i = 0; i < 60 && (await ctl('x=1')).scan_calls <= before; i++) await sleep(100);
       await page.waitForFunction(() => !!document.getElementById('scan_summary') || !!document.getElementById('scan_readout'), null, { timeout: 15000 });
-      await sleep(150);
+      await sleep(350);
     };
     const vis = id => `document.getElementById('${id}').previousElementSibling.querySelector('.u431-text')`;
     const visText = (page, id) => page.evaluate(`${vis(id)}.value`);
@@ -252,6 +257,146 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     out.f_text_after_scan = await visText(p, 'r_date');
     await shot(p, 'f-after-scan');
     await p._ctx.close();
+
+    // ---- round 1 (U1 to U4, U9, U11, U12) ----
+    const closeBtn = page => page.evaluate(() => document.querySelector('#modal_refuel .modal-head button').click());
+    const formState = page => page.evaluate(`(() => ({ date: ${vis('r_date')}.value, real: r_date.value, liters: r_liters.value, price: r_price.value, city: r_city.value, odo: r_odo.value, foreign: r_foreign.checked }))()`);
+    const confirmShown = page => page.evaluate(() => !document.getElementById('scan_confirm').hidden);
+    const savedBodies = async () => (await ctl('x=1')).saved_bodies;
+
+    try {
+    // U1: close with confirmation, reopen: all empty; the dialog where no scan row was loaded keeps its values
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'one');
+    await p.fill('#r_odo', '123456');
+    await p.evaluate(() => { r_foreign.checked = true; });
+    await closeBtn(p); await sleep(100);
+    out.u1_asked = await confirmShown(p);
+    await p.evaluate(() => document.getElementById('scan_confirm_leave').click()); await sleep(150);
+    out.u1_closed = !(await dialogOpen(p));
+    await openDialog(p);
+    out.u1_reopened = await formState(p);
+    await shot(p, 'u1-reopened-empty');
+    await p._ctx.close();
+    p = await open();
+    await openDialog(p);
+    await p.fill('#r_liters', '5'); await p.fill('#r_city', 'Zvolen');
+    await p.keyboard.press('Escape'); await sleep(100);
+    out.u1_plain_closed = !(await dialogOpen(p));
+    await openDialog(p);
+    out.u1_plain_kept = await formState(p);
+    await p._ctx.close();
+    p = await open();                                   // the feature goes off under a loaded row
+    await openDialog(p);
+    await scanOf(p, 'one');
+    await p.fill('#r_odo', '999');
+    await p.evaluate(() => { auth.session.features = { scan: false }; syncScanFeature(); }); await sleep(100);
+    out.u1_off = await formState(p);
+    await p._ctx.close();
+    } catch (e) { out.err_U1 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+    try {
+    // U2: odometer typed on row A never reaches row B; list/skip empty the form; save is off with only the list; the POST body proves it
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    out.u2_list_save_disabled = await p.evaluate(() => document.getElementById('r_save').disabled);
+    await rowButton(p, 0);
+    out.u2_row_save_disabled = await p.evaluate(() => document.getElementById('r_save').disabled);
+    await p.fill('#r_odo', '777');
+    await backToList(p);
+    out.u2_back = await formState(p);
+    out.u2_back_save_disabled = await p.evaluate(() => document.getElementById('r_save').disabled);
+    await shot(p, 'u2-list-save-off');
+    await rowButton(p, 1);
+    out.u2_rowB_odo = await p.evaluate(() => r_odo.value);
+    await p.fill('#r_odo', '555');
+    await p.evaluate(() => document.getElementById('scan_skip').click()); await sleep(100);
+    out.u2_skip = await formState(p);
+    await rowButton(p, 2);
+    await p.evaluate(() => document.getElementById('r_save').click());
+    await p.waitForFunction(() => /uložen/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 }).catch(() => {});
+    await sleep(200);
+    const bodies = await savedBodies();
+    out.u2_post = bodies.length ? bodies[bodies.length - 1] : null;
+    out.u2_after_save_form = await formState(p);
+    await p._ctx.close();
+    } catch (e) { out.err_U2 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+    try {
+    // U3: while the question is shown Esc and the close button only dismiss it; only "Zavrieť aj tak" closes
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    await p.keyboard.press('Escape'); await sleep(100);
+    out.u3_esc1 = [await dialogOpen(p), await confirmShown(p)];
+    await p.keyboard.press('Escape'); await sleep(100);
+    out.u3_esc2 = [await dialogOpen(p), await confirmShown(p)];
+    await p.keyboard.press('Escape'); await sleep(100);
+    out.u3_esc3 = [await dialogOpen(p), await confirmShown(p)];
+    await closeBtn(p); await sleep(100);
+    out.u3_close = [await dialogOpen(p), await confirmShown(p)];
+    await closeBtn(p); await sleep(100);
+    out.u3_close2 = [await dialogOpen(p), await confirmShown(p)];
+    await p.evaluate(() => document.getElementById('scan_confirm_leave').click()); await sleep(150);
+    out.u3_leave = await dialogOpen(p);
+    await p._ctx.close();
+    } catch (e) { out.err_U3 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+    try {
+    // U4: a new scan with open rows asks before it replaces them
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    const u4base = (await ctl('x=1')).scan_calls;
+    await ctl('scenario=one');
+    await p.setInputFiles('#scan_file', { name: 'r2.png', mimeType: 'image/png', buffer: PNG });
+    await sleep(300);
+    out.u4_asked = { shown: await confirmShown(p), text: await p.evaluate(() => document.getElementById('scan_confirm').textContent), calls: (await ctl('x=1')).scan_calls - u4base };
+    await shot(p, 'u4-replace-question');
+    await p.evaluate(() => document.getElementById('scan_replace_keep').click()); await sleep(100);
+    out.u4_kept = { shown: await confirmShown(p), rows: await p.evaluate(() => scan.rows.length), calls: (await ctl('x=1')).scan_calls - u4base };
+    await p.setInputFiles('#scan_file', { name: 'r2.png', mimeType: 'image/png', buffer: PNG });
+    await sleep(300);
+    await p.evaluate(() => document.getElementById('scan_replace_yes').click());
+    await p.waitForFunction(() => scan.rows.length === 1, null, { timeout: 8000 });
+    out.u4_replaced = { rows: await p.evaluate(() => scan.rows.length), calls: (await ctl('x=1')).scan_calls - u4base };
+    await p._ctx.close();
+    } catch (e) { out.err_U4 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+    try {
+    // U9: form.reset() refreshes the visible text; U12: observers of the edit forms do not pile up
+    p = await open();
+    out.u9 = await p.evaluate(async () => {
+      const f = document.createElement('form'); f.id = 'tf';
+      f.innerHTML = '<label>Dátum</label><input id="tf_date" type="date" value="2026-12-02" />';
+      document.body.appendChild(f);
+      await new Promise(r => setTimeout(r, 100));
+      const t = () => document.getElementById('tf_date').previousElementSibling.querySelector('.u431-text').value;
+      const res = { start: t() };
+      document.getElementById('tf_date').value = '2026-12-09';
+      res.set = t();
+      f.reset();
+      await new Promise(r => setTimeout(r, 100));
+      res.afterReset = t(); res.realAfterReset = document.getElementById('tf_date').value;
+      f.remove();
+      return res;
+    });
+    const liveBefore = await p.evaluate(() => u431.live);
+    await p.evaluate(async () => { list_mid_refuels.value = '7'; await loadRefuelsByMonth(); });
+    for (let i = 0; i < 20; i++) { await p.evaluate(async () => { await editRefuel(1); }); await sleep(30); await p.evaluate(() => closeFormModal()); await sleep(30); }
+    await sleep(200);
+    out.u12 = { before: liveBefore, after: await p.evaluate(() => u431.live) };
+    await p._ctx.close();
+    } catch (e) { out.err_U9 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+    try {
+    // U11: an impossible calendar date from the scan is "not found": empty field, amber check mark, the fixed note
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'baddate');
+    out.u11 = { text: await visText(p, 'r_date'), real: await real(p, 'r_date'), mark: await markInfo(p, 'r_date'), notes: await p.evaluate(() => document.getElementById('scan_notes').textContent) };
+    await shot(p, 'u11-invalid-date-from-scan');
+    await p._ctx.close();
+    } catch (e) { out.err_U11 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
     out.errors = errors;
   }
   await browser.close();
@@ -357,7 +502,8 @@ def test_c_esc_closes_only_the_calendar_then_the_guard_asks_once_then_the_dialog
     assert r["c_calendar_open"] is True
     assert r["c_esc1_pop"] is False and r["c_esc1_dialog"] is True and r["c_esc1_confirm"] is False
     assert r["c_esc2_dialog"] is True and r["c_esc2_confirm"] is True
-    assert r["c_esc3_dialog"] is False
+    # round 1 (U3): the third Esc used to close the dialog and discard the rows; now it only dismisses the question (the owner chooses "Zavrieť aj tak")
+    assert r["c_esc3_dialog"] is True
 
 
 def _order(seq, wanted):
@@ -370,9 +516,11 @@ def test_c_tab_order_with_the_list_shown(r):
     seq = r["c_tabs_list"]
     # button, list buttons ... "Ďalší", then the form with the calendar button after the date field
     assert _order(seq, ["#scan_next", "text:r_date", "cal:r_date"])
-    for need in ("text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo", "#r_save"):
+    # round 1 (U2): with only the list shown the save button is off, so Tab skips it
+    for need in ("text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo"):
         assert need in seq, (need, seq)
-    assert _order(seq, ["text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo", "#r_save"])
+    assert "#r_save" not in seq
+    assert _order(seq, ["text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo"])
 
 
 @needs_browser
@@ -433,3 +581,66 @@ def test_f_an_invalid_typed_entry_is_cleared_by_the_next_scan(r):
     assert r["f_hint_after_scan"] in (False, None)
     assert r["f_invalid_after_scan"] is None
     assert r["f_text_after_scan"] == "03.12.2026"
+
+
+# ---- round 1 corrections ----
+@needs_browser
+def test_u1_closing_a_scanned_dialog_leaves_no_value_for_a_later_manual_entry(r):
+    assert r["u1_asked"] is True and r["u1_closed"] is True
+    assert r["u1_reopened"] == {"date": "", "real": "", "liters": "", "price": "", "city": "", "odo": "", "foreign": False}
+
+
+@needs_browser
+def test_u1_a_dialog_without_a_scan_row_keeps_its_values_as_before(r):
+    assert r["u1_plain_closed"] is True
+    assert r["u1_plain_kept"]["liters"] == "5" and r["u1_plain_kept"]["city"] == "Zvolen"
+
+
+@needs_browser
+def test_u1_the_scan_switched_off_under_a_loaded_row_empties_the_form(r):
+    assert r["u1_off"] == {"date": "", "real": "", "liters": "", "price": "", "city": "", "odo": "", "foreign": False}
+
+
+@needs_browser
+def test_u2_an_odometer_typed_on_one_row_never_reaches_another_row_or_the_saved_record(r):
+    empty = {"date": "", "real": "", "liters": "", "price": "", "city": "", "odo": "", "foreign": False}
+    assert r["u2_list_save_disabled"] is True and r["u2_row_save_disabled"] is False
+    assert r["u2_back"] == empty and r["u2_back_save_disabled"] is True
+    assert r["u2_rowB_odo"] == ""
+    assert r["u2_skip"] == empty
+    body = r["u2_post"]
+    assert body is not None and body["odometer_km"] is None and body["liters"] == 22.1 and body["refuel_date"] == "2026-12-07"
+    assert r["u2_after_save_form"]["odo"] == "" and r["u2_after_save_form"]["liters"] == ""
+
+
+@needs_browser
+def test_u3_the_question_cannot_be_bypassed_by_esc_or_the_close_button(r):
+    assert r["u3_esc1"] == [True, True] and r["u3_esc2"] == [True, False] and r["u3_esc3"] == [True, True]
+    assert r["u3_close"] == [True, False] and r["u3_close2"] == [True, True]
+    assert r["u3_leave"] is False
+
+
+@needs_browser
+def test_u4_a_new_scan_asks_before_it_replaces_open_rows(r):
+    assert r["u4_asked"]["shown"] is True and "Nahradiť" in r["u4_asked"]["text"] and "Ponechať" in r["u4_asked"]["text"]
+    assert r["u4_asked"]["calls"] == 0                               # nothing was sent before the answer
+    assert r["u4_kept"] == {"shown": False, "rows": 7, "calls": 0}
+    assert r["u4_replaced"] == {"rows": 1, "calls": 1}
+
+
+@needs_browser
+def test_u9_form_reset_refreshes_the_visible_date_text(r):
+    assert r["u9"] == {"start": "02.12.2026", "set": "09.12.2026", "afterReset": "02.12.2026", "realAfterReset": "2026-12-02"}
+
+
+@needs_browser
+def test_u12_edit_dialogs_opened_twenty_times_do_not_leak_field_observers(r):
+    assert r["u12"]["after"] <= r["u12"]["before"] + 2, r["u12"]
+
+
+@needs_browser
+def test_u11_an_impossible_date_from_the_scan_empties_the_field_with_a_check_mark_and_a_fixed_note(r):
+    u11 = r["u11"]
+    assert u11["text"] == "" and u11["real"] == ""
+    assert "scan-check" in u11["mark"]["cls"] and u11["mark"]["note"] == "z bločku – skontroluj: Dátum z bločku nie je platný dátum."
+    assert "Dátum z bločku nie je platný dátum." in u11["notes"]

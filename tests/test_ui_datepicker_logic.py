@@ -51,11 +51,13 @@ TYPED = [
     ("", None),
     ("   ", None),
     ("3..12.2026", "2026-12-03"),     # a doubled separator is read as one
-    # seven digits: one-digit day first (d mm yyyy); only when that is no real date, dd m yyyy
-    ("1112026", "2026-11-01"),
+    # seven digits: read only when exactly ONE of d mm yyyy and dd m yyyy is a real date; both real (1.11 or 11.1) is not read (round 1, U5: a legal record never guesses)
+    ("1112026", None),
+    ("1122026", None),
     ("3122026", "2026-12-03"),
-    ("3112026", "2026-11-03"),
+    ("3112026", None),
     ("3102026", "2026-10-03"),
+    ("3012026", None),      # 3.01.2026 and 30.1.2026 are both real
 ]
 
 
@@ -67,7 +69,8 @@ def test_parse_typed(text, expected):
 
 @needs_node
 def test_parse_seven_digits_fallback_and_refusal():
-    # 3|12|2026 is a date (31|2|2026 is not); 3|00|2026 and 30|0|2026 are both nothing
+    # 3|12|2026 is a date (31|2|2026 is not); 3|00|2026 and 30|0|2026 are both nothing; 1|11|2026 and 11|1|2026 are both dates: not read (U5)
+    assert call(PARSE, 'u431ParseTyped("1112026")') is None
     assert call(PARSE, 'u431ParseTyped("3122026")') == "2026-12-03"
     assert call(PARSE, 'u431ParseTyped("3002026")') is None
     assert call(PARSE, 'u431ParseTyped("2902024")') is None

@@ -69,6 +69,8 @@ def scenario(name: str) -> dict:
                 draft(1, 2, None, 40.0, None, "Trnava", warnings=[{"code": "date_invalid", "text": "Dátum na bločku sa nepodarilo prečítať."}]),
                 draft(2, 1, "2026-12-09", 33.3, 55.9, "Nitra", duplicate={"refuel_id": 12, "month_plan_id": 7})]
         return {"drafts": rows, "non_fuel_skipped": 0, "pages": 2, "page_errors": []}
+    if name == "baddate":
+        return {"drafts": [draft(1, 1, "2026-02-31", 41.23, 69.4, "Bratislava")], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "nodate":
         return {"drafts": [draft(1, 1, None, 41.23, 69.4, "Bratislava"), draft(1, 2, "2026-12-05", 38.5, 64.8, "Trnava")], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     raise KeyError(name)
@@ -128,7 +130,7 @@ def make_handler(state: State):
                     state.scan_on = query["scan"][0] != "off"
                 if "delay" in query:
                     state.delay = float(query["delay"][0])
-                self.send_json({"ok": True, "scenario": state.scenario, "scan_on": state.scan_on, "scan_calls": state.scan_calls, "saved": len(state.saved)})
+                self.send_json({"ok": True, "scenario": state.scenario, "scan_on": state.scan_on, "scan_calls": state.scan_calls, "saved": len(state.saved), "saved_bodies": state.saved})
             elif url.path in gets:
                 self.send_json(gets[url.path])
             else:
