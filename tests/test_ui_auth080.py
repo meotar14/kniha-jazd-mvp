@@ -83,6 +83,7 @@ class El {
   setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } removeAttribute(k) { delete this.attrs[k]; }
   focus() { focusLog.push(this.id); } select() { focusLog.push("select:" + this.id); }
   addEventListener() {} querySelector() { return null; }
+  contains(el) { return el === this || (this.kids || []).includes(el); }   // round 2 R4: showLoginCard asks whether the focus is inside the card
 }
 const focusLog = [];
 const dom = {};

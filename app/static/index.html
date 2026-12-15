@@ -3970,8 +3970,8 @@
         const o = opts || {};
         auth.prompting = true;
         stopLoginWait();
-        // remember who had the focus before the card (once: a second show for another mode must not replace it); hideLoginCard gives it back
-        if (!auth.returnFocus && document.activeElement && document.activeElement !== document.body) auth.returnFocus = document.activeElement;
+        // remember who had the focus before the card (once: a second show for another mode must not replace it, and a focus already inside the card is not the one to give back); hideLoginCard gives it back
+        if (!auth.returnFocus && document.activeElement && document.activeElement !== document.body && !login_view.contains(document.activeElement)) auth.returnFocus = document.activeElement;
         const mode = o.mode || (o.mustChange ? "change" : "login");
         setLoginMode(mode);
         login_lead.textContent = o.expired ? "Platnosť prihlásenia vypršala." : o.mustChange ? "Správca ti nastavil dočasné heslo. Zvoľ si vlastné, aby si mohol pokračovať." : "";
