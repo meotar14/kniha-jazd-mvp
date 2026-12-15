@@ -26,7 +26,7 @@ Pri otvorení aplikácie uvidíš prihlasovaciu obrazovku. Napíš `Meno` a `Hes
 
 Po dlhšej nečinnosti ťa aplikácia odhlási. Obrazovka sa vtedy otvorí znova s textom `Platnosť prihlásenia vypršala.` Prihlás sa a pokračuj. To, čo si mal rozpísané, ostane. Ak ti prihlásenie vypršalo práve vtedy, keď si niečo ukladal, po novom prihlásení uvidíš `Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.` Skontroluj, či sa akcia uložila, a ak nie, zopakuj ju.
 
-Odhlásiš sa tlačidlom `Odhlásiť` v ponuke s tvojím menom vpravo hore. Ak sa odhlásenie nepodarí, uvidíš `Odhlásenie sa nepodarilo, skús to znova.` a ostaneš prihlásený. Ak je server práve bez databázy, stránka ťa odhlási, ale cookie, ktorú by si niekto skopíroval, platí na serveri až do vypršania prihlásenia. Na zdieľanom počítači preto zavri aj prehliadač.
+V ponuke s tvojím menom vpravo hore sa dlhé meno skráti, celé meno ukáže popis pri nastavení myši. Odhlásiš sa tlačidlom `Odhlásiť` v tejto ponuke. Ak sa odhlásenie nepodarí, uvidíš `Odhlásenie sa nepodarilo, skús to znova.` a ostaneš prihlásený. Ak je server práve bez databázy, stránka ťa odhlási, ale cookie, ktorú by si niekto skopíroval, platí na serveri až do vypršania prihlásenia. Na zdieľanom počítači preto zavri aj prehliadač.
 
 Ak ti správca nastavil nové alebo dočasné heslo, po prihlásení uvidíš obrazovku `Zmena hesla`. Napíš súčasné (dočasné) heslo, dvakrát nové heslo (aspoň 15 znakov, iné ako súčasné) a stlač `Zmeniť heslo`. Dovtedy sa do aplikácie nedostaneš. Ak si heslo nechceš meniť hneď, tlačidlom `Odhlásiť sa` na tej istej obrazovke sa odhlásiš.
 
@@ -43,7 +43,7 @@ Okrem toho existuje jeden záložný účet, ktorý spravuje ten, kto aplikáciu
 
 ### Používatelia (správca)
 
-V `Nastaveniach` je karta `Používatelia`. Správca v nej vidí všetkých, ich rolu, stav (aktívny, vypnutý, dočasne zamknutý, musí zmeniť heslo) a posledné prihlásenie.
+V `Nastaveniach` je karta `Používatelia`. Správca v nej vidí všetkých, ich rolu, stav (aktívny, vypnutý, dočasne zamknutý, musí zmeniť heslo) a posledné prihlásenie (v tvojom miestnom čase).
 
 - `Pridať používateľa`: napíš `Prihlasovacie meno` (3 až 32 znakov: písmená bez diakritiky, číslice, bodka, podčiarkovník, pomlčka), voliteľne `Zobrazované meno` a vyber `Rolu`. Heslo aplikácia vygeneruje. Môžeš ho nahradiť vlastným (aspoň 15 znakov) alebo stlačiť `Vygenerovať nové heslo`. Po `Vytvoriť` sa heslo ukáže len raz. Odovzdaj ho používateľovi. Pri prvom prihlásení si zvolí vlastné.
 - `Nové heslo`: nastaví používateľovi nové dočasné heslo (ukáže sa len raz) a odhlási ho všade. Pri vlastnom účte je tlačidlo vypnuté, svoje heslo meň v `Môj účet`.
@@ -99,7 +99,7 @@ Koncový stav môžeš nechať prázdny, kým mesiac beží. Plán sa uloží s 
 
 Voliteľne zapni `Zohľadniť 10 % súkromných km mimo evidencie jázd`. Samotné uloženie plánu súkromné jazdy nevytvorí. Vzniknú až pri generovaní (časť 7): 10 % mesačného nájazdu sa vtedy vytvorí ako súkromné jazdy, ak je pri tlačidle `Generovať jazdy (uprednostniť pracovné dni)` zapnuté políčko `Pri generovaní započítať 10 % súkromných km mimo evidencie jázd`. Vidno ich v zozname jázd. V exportoch majú účel `Súkromná jazda` a bez adries. Počítajú sa do celkového nájazdu.
 
-Zmazanie plánu zmaže aj jeho jazdy a tankovania. Aplikácia sa pred tým spýta a upozorní, že sa zmažú aj jazdy a tankovania plánu. Po zmazaní jedného alebo viacerých plánov napíše napríklad `Zmazané: 2 plány (aj s jazdami a tankovaniami).`
+Zmazanie plánu zmaže aj jeho jazdy a tankovania. Aplikácia sa pred tým spýta a upozorní, že sa zmažú aj jazdy a tankovania plánu. Po zmazaní jedného plánu aplikácia napíše `Plán bol zmazaný (aj s jazdami a tankovaniami).`, po zmazaní viacerých napríklad `Zmazané: 2 plány (aj s jazdami a tankovaniami).`
 
 ## 5. Tankovania
 
@@ -158,7 +158,7 @@ V kroku `Kontrola` tlačidlo `Načítať report znova` ukáže:
 
 ## 9. Exporty
 
-Exporty v kroku `Export` (alebo v ponuke `Export`) patria k vybranému plánu. Súbor sa stiahne priamo zo stránky, nový panel sa neotvára. Tlačidlo počas sťahovania ukazuje `Sťahujem…`. Ak ti medzitým vypršalo prihlásenie, objaví sa prihlasovacia obrazovka. Ak sa súbor nedá vytvoriť, aplikácia napíše dôvod.
+Exporty v kroku `Export` (alebo v ponuke `Export`) patria k vybranému plánu. Súbor sa stiahne priamo zo stránky, nový panel sa neotvára. Tlačidlo počas sťahovania ukazuje `Sťahujem…`. Ak ti medzitým vypršalo prihlásenie, objaví sa prihlasovacia obrazovka. Keď sa sťahovanie spustí, aplikácia napíše `Sťahovanie sa spustilo.` Ak sa súbor nedá vytvoriť, aplikácia napíše dôvod.
 
 
 - `Jazdy plánu (CSV)`: jazdy plánu. Stĺpce: `Meno vodiča`, `ŠPZ`, `Dátum cesty`, `Km na začiatku`, `Km na konci`, `Účel cesty`, `Štartová adresa`, `Cieľová adresa`, `Vzdialenosť (km)`.
@@ -174,7 +174,7 @@ Každý mesačný hárok v Exceli (aj bez plánu) má nastavenú tlač: A4 na š
 
 ## 10. Logo a vodotlač
 
-Do `Nastavení` môžeš zadať adresu loga a stlačiť `Uložiť nastavenia`. Alebo logo nahraj zo súboru: tlačidlom `Vybrať súbor` vyber obrázok (kým nič nevyberieš, stojí vedľa `Nevybraný súbor`) a stlač `Nahrať logo zo súboru`. Podporované sú PNG, JPG, JPEG, WEBP a SVG. Logo smie mať najviac 2 MB.
+Do `Nastavení` môžeš zadať adresu loga a stlačiť `Uložiť nastavenia`. Alebo logo nahraj zo súboru: tlačidlom `Vybrať súbor` vyber obrázok (kým nič nevyberieš, stojí vedľa `Nevybraný súbor`) a stlač `Nahrať logo zo súboru`. Podporované sú PNG, JPG, JPEG, WEBP a SVG. Logo smie mať najviac 2 MB. Nahradené logo sa ukáže hneď, prehliadač si ho pri každom načítaní overí.
 
 - Logo je v rohu aplikácie a ako slabá šikmá vodotlač na pozadí.
 - Bez vlastného loga, alebo ak sa vlastné nenačíta, sa použije predvolené logo.
@@ -204,9 +204,9 @@ Súbor môže mať najviac 2 MB a 1000 riadkov s údajmi (bez hlavičky). Väč�
 
 - Zákazník s rovnakým názvom a adresou sa neduplikuje, len sa mu zmení vzdialenosť. Ak sa ten istý zákazník nachádza v súbore dvakrát, druhý výskyt sa vynechá a v zozname problémov je `duplicita v súbore`.
 - Názov môže mať najviac 128 znakov a adresa najviac 256. Dlhší riadok sa vynechá s dôvodom a ostatné sa naimportujú.
-- Vzdialenosť zo súboru sa nekontroluje na „viac ako 0“: nula alebo záporné číslo sa uloží tak, ako je, a takého zákazníka generátor nepoužije.
-- Ak vzdialenosť chýba a je zadaná adresa základne, aplikácia ju odhadne cez verejné mapové služby. Každý odhad vyžaduje spojenie s mapovými službami cez internet, preto import mnohých riadkov bez vzdialenosti môže trvať dlho.
-- Po importe aplikácia napíše počty, napríklad `Import dokončený: vytvorené 5, aktualizované 2, chybné 2.` Za nimi uvedie prvých päť riadkov s problémom a dôvodom, napríklad `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: vzdialenosť chýba a automatický odhad zlyhal.` Ak ich je viac, pripojí `a ďalších N.` Číslo riadku je poradie záznamu v súbore: hlavička je riadok 1 a úplne prázdne riadky sa nerátajú. Zoznam problémov ukazuje prvých pár riadkov, `N` v texte `a ďalších N` je počet ďalších riadkov s problémom. Dôvod sa môže uviesť aj pri riadku, ktorý sa napriek tomu naimportoval, napríklad pri neplatnej vzdialenosti, ktorú nahradil odhad.
+- Vzdialenosť, ktorú nemožno prečítať (napríklad `abc`) alebo ktorá nie je väčšia ako 0, urobí z riadka chybný riadok: nenaimportuje sa a odhadom sa nenahradí.
+- Ak je bunka vzdialenosti prázdna a je zadaná adresa základne, aplikácia ju odhadne cez verejné mapové služby. Každý odhad vyžaduje spojenie s mapovými službami cez internet, preto import mnohých riadkov bez vzdialenosti môže trvať dlho.
+- Po importe aplikácia napíše počty, napríklad `Import dokončený: vytvorené 5, aktualizované 2, chybné 2.` Za nimi uvedie prvých päť riadkov s problémom a dôvodom, napríklad `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: vzdialenosť chýba a automatický odhad zlyhal.` Ak ich je viac, pripojí `a ďalších N.` Číslo riadku je poradie záznamu v súbore: hlavička je riadok 1 a úplne prázdne riadky sa nerátajú. Zoznam problémov ukazuje prvých pár riadkov, `N` v texte `a ďalších N` je počet ďalších riadkov s problémom.
 
 ## 14. Dni pracovného voľna
 
@@ -222,6 +222,6 @@ V `Nastaveniach` v časti `Záloha a obnova` zálohuješ aj obnovuješ. Zálohu 
 
 - **Doplnenie** (voľba vypnutá): `Vybrané sekcie sa zlúčia so súčasnými dátami, bez mazania.` Nič sa nemaže, údaje zo súboru sa len pridajú alebo aktualizujú.
 - **Nahradenie jázd a tankovaní** (voľba zapnutá a vybrané len niektoré sekcie): `Nahradia sa jazdy a tankovania z plánov v súbore, ostatné sekcie sa zlúčia.` Pri zaškrtnutých sekciách `Jazdy` a `Tankovania` sa jazdy a tankovania tých plánov, ktoré sú v súbore, nahradia údajmi zo súboru. Ostatné vybrané sekcie sa len doplnia.
-- **Úplná obnova** (voľba zapnutá a zaškrtnutých všetkých osem sekcií): `Úplná obnova: celá databáza sa nahradí obsahom súboru.` Riadok je červený a pod ním je červené upozornenie `Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.` Súbor musí byť úplná záloha (nastavenia, vodiči, autá, zákazníci, plány, jazdy a tankovania; sviatky sú voliteľné). Ak čosi chýba, aplikácia obnovu odmietne a nič sa nezmení. Ak súbor sviatky nemá, ostanú tie, ktoré v aplikácii už sú.
+- **Úplná obnova** (voľba zapnutá a zaškrtnutých všetkých osem sekcií): `Úplná obnova: celá databáza sa nahradí obsahom súboru.` Riadok je červený a pod ním je červené upozornenie `Úplná obnova zmaže všetky aktuálne dáta a nahradí ich súborom.` Súbor musí byť úplná záloha (nastavenia, vodiči, autá, zákazníci, plány, jazdy a tankovania; sviatky sú voliteľné). Ak čosi chýba, aplikácia obnovu odmietne a nič sa nezmení. Číslo, ktoré nie je konečné alebo sa nedá prečítať (napríklad NaN), aplikácia odmietne tiež: celý súbor ostane nezapísaný a text pomenuje sekciu, riadok a pole. Pri inej chybe napíše všeobecný text a nič sa nezmení. Ak záznam v aplikácii obsahuje neplatné číslo, záloha sa nevytvorí a text pomenuje prvý takýto záznam. Ak súbor sviatky nemá, ostanú tie, ktoré v aplikácii už sú.
 
 Sekcia, ktorá je zaškrtnutá, ale súbor ju neobsahuje, sa preskočí. Údaje sa pri doplnení priraďujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, mesiaca plánu a dátumu sviatku. Záznam, ku ktorému súbor nemá nadradený záznam, sa preskočí. Používatelia a ich heslá nie sú súčasťou zálohy a obnova ich nikdy nemení.
