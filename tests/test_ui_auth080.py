@@ -617,3 +617,17 @@ def test_download_goes_through_only_after_a_200_session_check():
     assert runs["down"][:3] == ["open:", "fetch:/auth/session", "close"] and runs["down"][3].startswith("error:") and not any(e.startswith("go:") for e in runs["down"])
     assert runs["blocked"] == ["open:", "fetch:/auth/session", "open:/a.xlsx"]
     assert runs["net"][-1].startswith("error:") and not any(e.startswith("go:") or e.startswith("open:/") for e in runs["net"])
+
+
+# ---------------------------------------------------------------- P7: the Sviatky list scrolls inside a fixed height
+
+def test_holiday_table_wrapper_has_a_fixed_height_with_its_own_scrollbar_and_a_sticky_header():
+    style = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    rule = re.search(r"\.card-holidays \.table-wrap\s*\{([^}]*)\}", style).group(1)
+    height = int(re.search(r"max-height:\s*(\d+)px", rule).group(1))
+    assert 300 <= height <= 380 and re.search(r"overflow-y:\s*auto", rule)
+    assert re.search(r"\.card-holidays th\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0", style)
+    # only that wrapper is limited: the other tables keep growing with their rows, and the card itself has no fixed height
+    assert len(re.findall(r"max-height:\s*\d+px", style)) == len(re.findall(r"max-height:\s*\d+px", re.sub(r"\.card-holidays \.table-wrap\s*\{[^}]*\}", "", style))) + 1
+    assert not re.search(r"\.card-holidays\s*\{[^}]*(?<!-)height", style)
+    assert '<div class="table-wrap"><table id="holidays_table"></table></div>' in HTML

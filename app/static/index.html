@@ -178,6 +178,9 @@
       .card-wide { grid-column: 1 / -1; }
       /* Nastavenia: three normal cards in two columns would leave an empty cell beside the third one (2 columns from 760 px, 3 from 1116 px). */
       @media (min-width: 760px) and (max-width: 1115px) { .card-holidays { grid-column: 1 / -1; } }
+      /* the list of holidays does not grow with their number: a fixed height with its own scrollbar at the side, the header stays in view */
+      .card-holidays .table-wrap { max-height: 340px; overflow-y: auto; }
+      .card-holidays th { position: sticky; top: 0; z-index: 3; }
       h3.sub-h { margin: 16px 0 8px; font-size: var(--fs-label); font-weight: 800; color: var(--ink); }
       .checklist { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 14px; }
       .checklist label { margin: 0; padding: 6px 0; cursor: pointer; }
