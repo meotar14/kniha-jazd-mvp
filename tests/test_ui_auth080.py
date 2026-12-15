@@ -25,14 +25,14 @@ API_FUNCS = ["auth", "apiFetch", "onAuthLost", "onMustChange", "readApiPayload",
 
 
 def enclosing_function(text, pos):
-    """Name of the last top-level `function name(` that starts before pos."""
-    names = [m for m in re.finditer(r"^ {6}(?:async )?function (\w+)\(", text, re.M) if m.start() < pos]
+    """Name of the last `function name(` (any indentation, so a mis-indented one cannot slip past the guard) that starts before pos."""
+    names = [m for m in re.finditer(r"^[ \t]*(?:async )?function (\w+)\(", text, re.M) if m.start() < pos]
     return names[-1].group(1) if names else None
 
 
 def test_every_raw_fetch_sits_in_one_of_the_allowed_functions():
     # callApi and the three uploads go through apiFetch; only the wrapper, the session check, the login, the logout and the download guard fetch directly
-    allowed = {"apiFetch", "startPage", "submitLogin", "sessionAfterLogin", "signOut"}
+    allowed = {"apiFetch", "startPage", "submitLogin", "sessionAfterLogin", "signOut", "onNotAdmin"}   # round 3 G1: onNotAdmin re-reads /auth/session (apiFetch would recurse)
     found = {enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"(?<![\w.])fetch\(", SCRIPT)}
     assert found <= allowed, found - allowed
     assert "apiFetch" in found
@@ -804,3 +804,9 @@ def test_a_busy_server_is_a_plain_message_and_the_lock_keeps_its_ring():
     """)
     assert out["busy"] == {"err": "Server je zaneprázdnený, skús to za chvíľu.", "ring": False, "aria": None, "wait": None}
     assert out["ringAfterLock"] is True and out["calls"] == 2
+
+
+def test_enclosing_function_recognises_any_indentation():
+    text = "      function a() {\n  fetch(1)\n}\n            async function b() {\n fetch(2)\n}\n"
+    assert enclosing_function(text, text.index("fetch(1)")) == "a" and enclosing_function(text, text.index("fetch(2)")) == "b"
+    assert re.search(r"^ {6}async function onNotAdmin\(", SCRIPT, re.M)

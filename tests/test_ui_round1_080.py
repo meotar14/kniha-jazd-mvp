@@ -162,7 +162,7 @@ def test_download_busy_state_goes_to_the_clicked_button_and_a_dropped_click_says
     """)
     assert out["during"] == {"menu": "Sťahujem…", "hidden": "Report (CSV)", "status": "Sťahujem…"}, out
     assert out["dropped"] == ["Sťahujem…"] and out["after"] == "Report (CSV)" and out["hiddenAfter"] == "Report (CSV)"
-    assert out["end"] != "Sťahujem…"
+    assert out["end"] == "Sťahovanie sa spustilo."   # round 3 G4: was "Súbor je stiahnutý." (announced before the browser confirmed anything)
 
 
 def test_every_download_button_passes_its_click_event():

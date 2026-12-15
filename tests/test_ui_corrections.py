@@ -29,7 +29,7 @@ let generateOptionsPlan = null;
 
 SYNC_STUBS = """
 function mkEl(v = "") { return { value: v, checked: false, hidden: false, innerHTML: "", textContent: "", options: [] }; }
-const today_line = mkEl(); const ctx_prev = mkEl(), ctx_next = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
+const today_line = mkEl(); const ctx_prev = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }), ctx_next = Object.assign(mkEl(), { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
 const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl(), holiday_year = mkEl(), m_year = mkEl();
 let vehiclesCache = [], allPlansCache = [], driversCache = [{ id: 1 }];
 const MONTH_NAMES = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];

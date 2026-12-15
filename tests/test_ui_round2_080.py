@@ -238,14 +238,17 @@ def test_switching_the_vehicle_never_leaves_the_other_vehicles_odometer_or_addre
 
 def test_plan_detail_rows_wrap_long_words():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
-    assert re.search(r"\.kv dt, \.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
+    # round 3 G8: the rule was split: the value (dd) keeps min-width 0 + anywhere, the label (dt) gets a minimum width instead
+    assert re.search(r"\.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
+    assert re.search(r"\.kv dt \{[^}]*min-width: 7\.5em;[^}]*overflow-wrap: normal", css)   # real browser at 390/360: "Základná adresa" was 38 px, now 120
 
 
 # ---------------------------------------------------------------- V8: holiday names are not covered by the Akcie column (checked in a real browser at 1440, 1100, 390)
 
 def test_holiday_actions_column_is_not_sticky_and_the_name_wraps():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
-    assert re.search(r"#holidays_table \.actions-col \{ position: static;", css)
+    assert re.search(r"#holidays_table td\.actions-col \{ position: static;", css)   # round 3 G7: only the cells
+    assert re.search(r"#holidays_table th\.actions-col \{ position: sticky; top: 0;", css)
     assert re.search(r"#holidays_table td:nth-child\(3\) \{ white-space: normal; min-width: 150px;", css)
 
 
@@ -285,8 +288,21 @@ def test_month_arrows_do_not_leave_the_year_range_and_a_typed_year_outside_it_is
     assert out["ok"] == [] and out["okYear"] == 2030
 
 
-def test_arrows_are_disabled_at_the_ends():
-    assert re.search(r'ctx_prev\.disabled = guideCtx\.year === 2000 && guideCtx\.month === 1;\s*ctx_next\.disabled = guideCtx\.year === 2100 && guideCtx\.month === 12;', SCRIPT)
+def test_arrows_are_aria_disabled_at_the_ends():   # round 3 G3: was `disabled` (dropped the focus)
+    assert re.search(r'setAriaDisabled\(ctx_prev, guideCtx\.year === 2000 && guideCtx\.month === 1\);\s*setAriaDisabled\(ctx_next, guideCtx\.year === 2100 && guideCtx\.month === 12\);', SCRIPT)
+    assert ".disabled" not in SCRIPT[SCRIPT.index("setAriaDisabled(ctx_prev"):][:200]
+
+
+@needs_node
+def test_a_stale_last_button_is_not_given_the_focus_back():
+    out = run_node(CARD_STUBS + "login_view.classList.contains = () => true;\n", CARD_FUNCS + ["focusPageHeading"], """
+      const save = mkEl("t_save"); document.activeElement = document.body; document.querySelector = () => null;
+      auth.lastButton = save; auth.lastButtonAt = Date.now() - 60000; showLoginCard({}); const stale = auth.returnFocus;
+      hideLoginCard(); auth.returnFocus = null;
+      auth.lastButtonAt = Date.now() - 2000; showLoginCard({}); const fresh = auth.returnFocus && auth.returnFocus.id;
+      console.log(JSON.stringify({ stale, fresh }));
+    """)
+    assert out == {"stale": None, "fresh": "t_save"}, out
 
 
 # ---------------------------------------------------------------- V11: keyboard focus after login, forced change, user delete and a 401 from a dialog
@@ -312,9 +328,9 @@ def test_a_button_that_was_disabled_by_its_request_still_gets_the_focus_back_aft
     out = run_node(CARD_STUBS + "login_view.classList.contains = () => true;\n", CARD_FUNCS + ["focusPageHeading"], """
       const save = mkEl("t_save"), inCard = mkEl("login_submit"); login_view.children.push(inCard);
       document.activeElement = document.body;                  // the disabled button lost the focus
-      auth.lastButton = save; showLoginCard({ expired: true }); const held = auth.returnFocus && auth.returnFocus.id;
+      auth.lastButton = save; auth.lastButtonAt = Date.now(); showLoginCard({ expired: true }); const held = auth.returnFocus && auth.returnFocus.id;
       hideLoginCard(); auth.returnFocus = null;
-      auth.lastButton = inCard; document.activeElement = document.body; showLoginCard({}); const fromCard = auth.returnFocus;
+      auth.lastButton = inCard; auth.lastButtonAt = Date.now(); document.activeElement = document.body; showLoginCard({}); const fromCard = auth.returnFocus;
       console.log(JSON.stringify({ held, fromCard }));
     """)
     assert out == {"held": "t_save", "fromCard": None}, out
@@ -328,3 +344,90 @@ def test_forced_change_and_user_delete_hand_the_focus_on():
     action = action[:action.index("function fillGeneratedPassword")]
     assert "users_add.focus()" in action and action.index("await loadUsers();") < action.index("users_add.focus()")
     assert HTML.count('<h2 class="page-title" tabindex="-1">') == HTML.count('class="page-title"') >= 1
+
+
+# ---------------------------------------------------------------- round 3 G2: the "role changed" suppression lasts for one action only
+
+def test_the_next_click_resets_the_role_changed_flag():
+    m = re.search(r'document\.addEventListener\("click", event => \{.*?auth\.roleChanged = false;', SCRIPT, re.S)
+    assert m, "the click listener must clear auth.roleChanged"
+
+
+@needs_node
+def test_a_second_admin_only_403_after_a_new_action_shows_its_normal_line():
+    out = run_node(ROLE_STUBS, ROLE_FUNCS, """
+      auth.session = { name: "anna", role: "admin" };
+      try { await callApi("/users", "POST", { name: "x" }); } catch (e) { showError(e); }           // role change found, line "Tvoja rola sa zmenila."
+      said.length = 0;
+      auth.roleChanged = false;                                                                      // what the click listener does at the next action
+      auth.session = { name: "anna", role: "admin" };                                               // (the stub session is still admin-like for the check)
+      sessionNow = { name: "anna", role: "admin" };                                                  // nothing changes this time
+      try { await callApi("/users", "POST", { name: "y" }); } catch (e) { showError(e); }
+      console.log(JSON.stringify({ said }));
+    """)
+    assert out["said"] == [["Chyba 403: Na túto akciu treba oprávnenie správcu.", True]], out
+
+
+# ---------------------------------------------------------------- round 3 G5: a finished request always leaves the login button usable
+
+@needs_node
+def test_network_error_and_busy_answer_during_a_countdown_clear_aria_disabled():
+    from test_ui_auth080 import LOGIN_STUBS, LOGIN_FUNCS
+    out = run_node(LOGIN_STUBS, LOGIN_FUNCS, """
+      login_name.value = "anna"; login_password.value = "x";
+      reply = { status: 429, body: { detail: "Prihlásenie je dočasne zamknuté, skús o 30 s.", retry_after: 30 } };
+      await submitLogin({ preventDefault() {} });
+      const rows = { countdown: login_submit.getAttribute("aria-disabled") };
+      reply = null;                                                       // the request fails (network error)
+      await submitLogin({ preventDefault() {} });
+      rows.network = { aria: login_submit.getAttribute("aria-disabled"), busy: login_submit.getAttribute("aria-busy"), wait: auth.wait !== null };
+      reply = { status: 429, body: { detail: "Server je zaneprázdnený, skús to za chvíľu.", retry_after: 2, busy: true } };
+      await submitLogin({ preventDefault() {} });
+      rows.busyAnswer = { aria: login_submit.getAttribute("aria-disabled"), err: login_error.textContent };
+      console.log(JSON.stringify(rows));
+    """)
+    assert out["countdown"] is None
+    assert out["network"] == {"aria": None, "busy": None, "wait": True}   # the countdown stays informational
+    assert out["busyAnswer"]["aria"] is None and "zaneprázdnený" in out["busyAnswer"]["err"]
+
+
+# ---------------------------------------------------------------- round 3 G6: the chip is capped for any name (real browser: 5, 18 and 33 characters all give a 78 px header at 1440)
+
+def test_chip_is_capped_and_keeps_the_full_name_for_the_mouse_and_screen_readers():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"\.user-menu summary \{[^}]*max-width: 150px;", css)
+    assert re.search(r"\.chip-name \{[^}]*max-width: 84px; overflow: hidden; text-overflow: ellipsis", css)
+    assert 'user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`)' in SCRIPT
+
+
+# ---------------------------------------------------------------- round 3 G9: single plan delete says it plainly, also after the reload
+
+@needs_node
+def test_single_plan_delete_status_names_trips_and_refuels_and_survives_the_reload():
+    out = run_node("""
+let line = ""; const calls = [];
+function confirm() { return true; } function show(t) { line = typeof t === "string" ? t : "Záznam #4 bol zmazaný."; } function showError(e) { line = "CHYBA"; }
+function clearStatus() { line = ""; }
+async function callApi(path, method) { calls.push(method + " " + path); return { message: "Záznam #4 bol zmazaný." }; }
+async function loadMonthPlans() { clearStatus(); } async function loadTripsFiltered() { clearStatus(); } function clearRefuelsView() {}
+""", ["deletePlan"], """
+      await deletePlan(4);
+      console.log(JSON.stringify({ line, calls }));
+    """)
+    assert out == {"line": "Plán bol zmazaný (aj s jazdami a tankovaniami).", "calls": ["DELETE /month-plans/4"]}, out
+
+
+# ---------------------------------------------------------------- round 3 G10: naive server datetimes are UTC
+
+@needs_node
+def test_last_login_time_is_shown_in_local_time_from_a_naive_utc_string():
+    import os, subprocess, shutil, json as _json
+    from ui_helpers import extract_function
+    code = extract_function(SCRIPT, "parseServerTime") + "\n" + extract_function(SCRIPT, "formatLoginTime") + """
+console.log(JSON.stringify({ winter: formatLoginTime("2026-12-15T18:24:58"), summer: formatLoginTime("2026-07-01T10:00:00.123456"), withZ: formatLoginTime("2026-12-15T18:24:58Z"),
+  offset: formatLoginTime("2026-12-15T18:24:58+02:00"), never: formatLoginTime(null), junk: formatLoginTime("xyz"), space: formatLoginTime("2026-12-15 18:24:58") }));
+"""
+    res = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True, env={**os.environ, "TZ": "Europe/Bratislava"})
+    assert res.returncode == 0, res.stderr
+    out = _json.loads(res.stdout)
+    assert out == {"winter": "15.12.2026 19:24", "summer": "01.07.2026 12:00", "withZ": "15.12.2026 19:24", "offset": "15.12.2026 17:24", "never": "nikdy", "junk": "xyz", "space": "15.12.2026 19:24"}, out

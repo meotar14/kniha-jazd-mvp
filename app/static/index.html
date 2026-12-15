@@ -359,7 +359,8 @@
       .summary .period { margin: 4px 0 16px; font-size: 19px; color: var(--ink); }
       .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 16px; }
       .kv dt { color: var(--ink); margin: 0; }
-      .kv dt, .kv dd { min-width: 0; overflow-wrap: anywhere; }   /* a long unbroken word (a base address) wraps instead of widening the page */
+      .kv dd { min-width: 0; overflow-wrap: anywhere; }
+      .kv dt { flex: 0 1 auto; min-width: 7.5em; overflow-wrap: normal; }   /* the label keeps a readable width; only the value (a long address) gives way */   /* a long unbroken word (a base address) wraps instead of widening the page */
       .kv dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; font-size: 18px; }
       .kv.sub { padding-left: 14px; font-size: 16px; color: var(--muted); }
       .kv.sub dt { color: var(--muted); } .kv.sub dd { font-weight: 500; font-size: 17px; }
@@ -397,7 +398,8 @@
       body:not([data-role="admin"]) #vehicles_table .actions-col,
       body:not([data-role="admin"]) #drivers_table .actions-col,
       body:not([data-role="admin"]) #holidays_table .actions-col { display: none !important; }   /* no :has() anywhere in these rules: a browser that cannot parse it would drop the whole rule and show the admin controls */
-      #holidays_table .actions-col { position: static; box-shadow: none; }   /* a sticky Akcie column covered the end of the names in the narrow card */
+      #holidays_table td.actions-col { position: static; box-shadow: none; }
+      #holidays_table th.actions-col { position: sticky; top: 0; right: auto; box-shadow: none; }   /* the header cell stays at the top like the other headers, only the cells below are not sticky */   /* a sticky Akcie column covered the end of the names in the narrow card */
       #holidays_table td:nth-child(3) { white-space: normal; min-width: 150px; }   /* only the name wraps; ID, date and the button stay on one line */
       #holidays_table td:not(:nth-child(3)), #holidays_table th { white-space: nowrap; }
       #users_table .actions-col { position: static; box-shadow: none; }   /* the buttons wrap in the cell; a sticky column would cover the names on a narrow screen */
@@ -424,10 +426,10 @@
       .confirm-card h2 { margin: 0 0 8px; }
 
       /* user chip in the header (0.8.0): the existing .menu pattern with a round initial and two lines of text */
-      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 200px; }
+      .user-menu summary { min-height: 46px; padding: 4px 8px 4px 5px; gap: 6px; max-width: 150px; }   /* any name: the chip never grows past this, so the header keeps one row at 1440 */
       .chip-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
-      .chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-      .chip-name { font-size: 14px; font-weight: 800; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip-text { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; line-height: 1.15; }
+      .chip-name { font-size: 14px; font-weight: 800; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .chip-role { align-self: flex-start; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 0 6px; margin-top: 1px; white-space: nowrap; }   /* the role as a small badge */
       .menu-items button.menu-logout { color: var(--danger); }
       .menu-items button.menu-logout:hover { background: var(--panel); }
@@ -1927,6 +1929,8 @@
         if (typed !== "" && !yearInRange(Number(typed))) announce("Rok musí byť 2000 až 2100.", true);
       }
 
+      function setAriaDisabled(el, on) { if (on) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled"); }
+
       function yearInRange(year) { return Number.isInteger(year) && year >= 2000 && year <= 2100; }
 
       function onContextPlanChange() {
@@ -2007,8 +2011,9 @@
           ctx_vehicle.title = shownVehicle ? `${shownVehicle.plate_number} | ${shownVehicle.model}` : "";   // the full text when the select cuts it
           ctx_month.value = guideCtx.month === null ? "" : String(guideCtx.month);
           ctx_year.value = guideCtx.year === null ? "" : String(guideCtx.year);
-          ctx_prev.disabled = guideCtx.year === 2000 && guideCtx.month === 1;
-          ctx_next.disabled = guideCtx.year === 2100 && guideCtx.month === 12;
+          // aria-disabled, not disabled: a disabled arrow would drop the keyboard focus at the end of the range (shiftContextMonth refuses the step)
+          setAriaDisabled(ctx_prev, guideCtx.year === 2000 && guideCtx.month === 1);
+          setAriaDisabled(ctx_next, guideCtx.year === 2100 && guideCtx.month === 12);
           const resolved = guideCtx.vehicleId === null ? { matches: [], planId: null, state: "missing" } : resolveContextPlan(allPlansCache, guideCtx);
           guideCtx.planId = resolved.planId;
           ctx_plan_wrap.hidden = resolved.matches.length < 2;
@@ -2202,7 +2207,7 @@
       }
 
       // The server answers 403 with "Na túto akciu treba oprávnenie správcu." when an admin-only call comes from a session that is no longer admin (the role was changed while the page stayed open).
-            async function onNotAdmin() {
+      async function onNotAdmin() {
         if (!auth.session || auth.session.role !== "admin" || auth.roleChecking) return;   // a page that does not think it is admin has nothing to correct
         auth.roleChecking = true;
         try {
@@ -2222,7 +2227,8 @@
 
       document.addEventListener("click", event => {
         const button = event.target && event.target.closest ? event.target.closest("button") : null;
-        if (button && !login_view.contains(button)) auth.lastButton = button;
+        if (button && !login_view.contains(button)) { auth.lastButton = button; auth.lastButtonAt = Date.now(); }
+        if (button) auth.roleChanged = false;   // a new user action: its own admin-only 403 (if any) shows its normal line again
       }, true);
 
       function onMustChange() {
@@ -3725,7 +3731,9 @@
 
       async function deletePlan(id) {
         if (!confirm("Zmazať tento plán? Zmažú sa aj všetky jeho jazdy a tankovania. Vrátiť sa to nedá.")) return;
-        try { show(await callApi(`/month-plans/${id}`, "DELETE")); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        // the line is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
+        const message = "Plán bol zmazaný (aj s jazdami a tankovaniami).";
+        try { await callApi(`/month-plans/${id}`, "DELETE"); show(message); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function bulkDeletePlans() {
@@ -3930,7 +3938,7 @@
           link.remove();
           const objectUrl = link.href;
           setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);   // iPhone/iPad Safari may still be reading the blob after the click: revoke late, not at once
-          announce("Súbor je stiahnutý.");
+          announce("Sťahovanie sa spustilo.");   // the browser has been handed the file; whether it was saved is up to the browser
         } catch (e) { showError(e); }
         finally {
           downloadRunning = false;
@@ -4050,7 +4058,7 @@
         stopLoginWait();
         // remember who had the focus before the card (once: a second show for another mode must not replace it, and a focus already inside the card is not the one to give back); hideLoginCard gives it back
         // (a button that was disabled while its request ran has lost the focus: the last button that was pressed outside the card stands in for it)
-        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected ? auth.lastButton : null);
+        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected && Date.now() - (auth.lastButtonAt || 0) < 10000 ? auth.lastButton : null);
         if (!auth.returnFocus && holder && !login_view.contains(holder)) auth.returnFocus = holder;
         const mode = o.mode || (o.mustChange ? "change" : "login");
         setLoginMode(mode);
@@ -4105,7 +4113,7 @@
       function setLoginBusy(on) {
         auth.busy = on;
         if (on) { login_submit.setAttribute("aria-busy", "true"); login_submit.setAttribute("aria-disabled", "true"); }
-        else { login_submit.removeAttribute("aria-busy"); if (!auth.wait) login_submit.removeAttribute("aria-disabled"); }
+        else { login_submit.removeAttribute("aria-busy"); login_submit.removeAttribute("aria-disabled"); }   // the countdown is information only: a finished request always leaves the button usable
         login_submit.textContent = on ? "Overujem…" : "Prihlásiť sa";
       }
 
@@ -4255,7 +4263,8 @@
         user_chip_name.textContent = shown;
         user_chip_role.textContent = roleLabel(session);
         user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
-        user_chip.title = `${shown} (${roleLabel(session)})`;
+        user_chip.title = `${shown} (${roleLabel(session)})`;   // the full name for the mouse
+        user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`);   // and for screen readers (the visible name may be cut)
       }
 
       function closeUserMenu(refocus = false) {
@@ -4362,9 +4371,17 @@
         return result;
       }
 
+      // The server sends its datetimes as naive UTC ("2026-12-15T18:24:58", no Z, no offset); new Date() would read such a string as LOCAL time.
+      // A string with a time but without an offset is UTC; a pure date (YYYY-MM-DD) and a string with an offset are left alone.
+      function parseServerTime(value) {
+        const text = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return new Date(text.replace(" ", "T") + "Z");
+        return new Date(text);
+      }
+
       function formatLoginTime(value) {
         if (!value) return "nikdy";
-        const date = new Date(value);
+        const date = parseServerTime(value);
         if (Number.isNaN(date.getTime())) return String(value);
         return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
       }
