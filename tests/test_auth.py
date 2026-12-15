@@ -19,13 +19,13 @@ from helpers import backup_file
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
 EXEMPT_STATUS = {  # exact answer without any login (0.8.0)
-    ("GET", "/health"): 200, ("GET", "/meta"): 200, ("GET", "/ui"): 200, ("GET", "/"): 302,
-    ("HEAD", "/health"): 200, ("HEAD", "/meta"): 200, ("HEAD", "/ui"): 200, ("HEAD", "/"): 302,
+    ("GET", "/health"): 200, ("GET", "/meta"): 200, ("GET", "/ui"): 200, ("GET", "/ui/"): 200, ("GET", "/"): 302,
+    ("HEAD", "/health"): 200, ("HEAD", "/meta"): 200, ("HEAD", "/ui"): 200, ("HEAD", "/ui/"): 200, ("HEAD", "/"): 302,
     ("POST", "/auth/login"): 400, ("POST", "/auth/logout"): 204, ("GET", "/auth/session"): 401,
 }
 # 0.8.0: the exempt set grew (the page shell /ui, the redirect /, the three auth routes), see tests/test_auth_middleware.py
-EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session"),
-          ("HEAD", "/health"), ("HEAD", "/meta"), ("HEAD", "/ui"), ("HEAD", "/")}  # HEAD routes exist since 0.8.0 (B7)
+EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/ui/"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session"),
+          ("HEAD", "/health"), ("HEAD", "/meta"), ("HEAD", "/ui"), ("HEAD", "/ui/"), ("HEAD", "/")}  # /ui/ comes from fixes-backend; HEAD routes exist since 0.8.0 (B7)
 
 
 @pytest.fixture(autouse=True)
