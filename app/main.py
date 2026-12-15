@@ -17,9 +17,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from . import fuel, generator, models, schemas
+from . import fuel, generator, models, schemas, sessions
 from .auth import BasicAuthMiddleware
-from .db import Base, engine, get_db
+from .config import log_startup_warnings
+from .db import Base, SessionLocal, engine, get_db
 from .backup import (
     BACKUP_SECTIONS,
     FULL_RESTORE_OPTIONAL_SECTIONS,
@@ -168,6 +169,9 @@ def run_lightweight_migrations() -> None:
 def on_startup() -> None:
     Base.metadata.create_all(bind=engine)
     run_lightweight_migrations()
+    app.state.session_factory = SessionLocal  # set at start, never at import: a missing factory must fail loudly
+    sessions.startup_cleanup(SessionLocal)
+    log_startup_warnings()
 
 
 @app.get("/health")

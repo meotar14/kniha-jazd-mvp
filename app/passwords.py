@@ -16,6 +16,8 @@ from .config import hash_concurrency_from_env
 SCRYPT_N = 2**16
 SCRYPT_R = 8
 SCRYPT_P = 2
+# The cost used for NEW hashes and for the dummy work; a module variable so the tests can lower it (opt-in fixture).
+COST: tuple[int, int, int] = (SCRYPT_N, SCRYPT_R, SCRYPT_P)
 SALT_BYTES = 16
 HASH_BYTES = 32
 MAX_PASSWORD_BYTES = 1024
@@ -44,7 +46,8 @@ def _scrypt(password: bytes, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(password, salt=salt, n=n, r=r, p=p, dklen=HASH_BYTES, maxmem=SCRYPT_MAXMEM)
 
 
-def hash_password_sync(password: str, n: int = SCRYPT_N, r: int = SCRYPT_R, p: int = SCRYPT_P) -> str:
+def hash_password_sync(password: str, n: int | None = None, r: int | None = None, p: int | None = None) -> str:
+    n, r, p = (COST[0] if n is None else n), (COST[1] if r is None else r), (COST[2] if p is None else p)
     raw = _normalise(password)
     if len(raw) > MAX_PASSWORD_BYTES:
         raise PasswordTooLong("password too long")
@@ -76,15 +79,21 @@ def verify_password_sync(password: str, stored: str | None) -> bool:
     raw = _normalise(password)
     parsed = _parse(stored)
     if parsed is None or len(raw) > MAX_PASSWORD_BYTES:
-        _scrypt(raw[:MAX_PASSWORD_BYTES], _DUMMY_SALT, SCRYPT_N, SCRYPT_R, SCRYPT_P)
+        _scrypt(raw[:MAX_PASSWORD_BYTES], _DUMMY_SALT, *COST)
         return False
     n, r, p, salt, digest = parsed
     return secrets.compare_digest(_scrypt(raw, salt, n, r, p), digest)
 
 
 _DUMMY_SALT = secrets.token_bytes(SALT_BYTES)
-# a valid-looking hash of a random value nobody knows; used when the name is unknown or the account is off
-DUMMY_HASH = f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${_DUMMY_SALT.hex()}${secrets.token_bytes(HASH_BYTES).hex()}"
+_DUMMY_DIGEST = secrets.token_bytes(HASH_BYTES)
+
+
+def dummy_hash() -> str:
+    """A valid-looking hash of a random value nobody knows, at the current cost: verified when the name is unknown
+    or the account is off, so every failed login does exactly one scrypt."""
+    n, r, p = COST
+    return f"scrypt${n}${r}${p}${_DUMMY_SALT.hex()}${_DUMMY_DIGEST.hex()}"
 
 
 class HashLimiter:

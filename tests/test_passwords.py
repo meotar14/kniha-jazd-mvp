@@ -98,10 +98,15 @@ def test_compare_is_constant_time_function(monkeypatch):
     assert seen
 
 
-def test_dummy_hash_is_valid_and_never_matches():
-    assert passwords.DUMMY_HASH.startswith("scrypt$")
-    assert passwords.verify_password_sync("", passwords.DUMMY_HASH) is False
-    assert passwords.verify_password_sync("dummy", passwords.DUMMY_HASH) is False
+def test_dummy_hash_is_valid_and_never_matches(monkeypatch):
+    monkeypatch.setattr(passwords, "COST", (2**10, 8, 1))
+    assert passwords.dummy_hash().startswith("scrypt$1024$8$1$")
+    assert passwords.verify_password_sync("", passwords.dummy_hash()) is False
+    assert passwords.verify_password_sync("dummy", passwords.dummy_hash()) is False
+
+
+def test_dummy_hash_at_default_cost_is_the_default_parameters():
+    assert passwords.dummy_hash().startswith(f"scrypt${2**16}$8$2$")
 
 
 # ---- bounded admission --------------------------------------------------------------------------------------

@@ -133,9 +133,15 @@ def client(session_factory):
             session.close()
 
     app.dependency_overrides[get_db] = _override_get_db
+    had_factory, previous_factory = hasattr(app.state, "session_factory"), getattr(app.state, "session_factory", None)
+    app.state.session_factory = session_factory  # the middleware looks sessions up here (missing = loud failure)
     # No context manager: startup events (create_all on the real engine + Postgres-only migrations) never run.
     yield TestClient(app)
     app.dependency_overrides.clear()
+    if had_factory:
+        app.state.session_factory = previous_factory
+    else:
+        del app.state.session_factory
 
 
 @pytest.fixture
@@ -179,3 +185,11 @@ def seed(db):
         "customer_ids": [c.id for c in customers],
         "plan_id": plan.id,
     }
+
+
+@pytest.fixture
+def fast_hashing(monkeypatch):
+    """Opt-in: new password hashes and the dummy work use a cheap scrypt cost (stored hashes carry their own)."""
+    from app import passwords
+
+    monkeypatch.setattr(passwords, "COST", (2**10, 8, 1))
