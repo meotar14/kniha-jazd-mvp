@@ -17,10 +17,11 @@ Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa
 ### Autá
 - ŠPZ (jedinečná), model, priemerná spotreba (l/100 km), objem nádrže (predvolene 50 l), hlavný vodič (voliteľný).
 - Auto môže používať vlastný číselník zákazníkov. Pri zapnutí sa naň skopírujú zákazníci zo spoločného číselníka.
+- Pri uložení (nové aj úprava) sa odmietne ŠPZ, ktorú už má iné auto: `Vozidlo so ŠPZ <ŠPZ> už existuje` (409).
 - Auto sa nedá zmazať, ak má mesačné plány alebo ak sa zákazníci z jeho vlastného číselníka používajú v jazdách.
 
 ### Vodiči
-- Meno a číslo vodičského preukazu (jedinečné).
+- Meno a číslo vodičského preukazu (jedinečné). Číslo, ktoré už má iný vodič, sa pri zápise aj úprave odmietne: `Vodič s číslom preukazu <číslo> už existuje` (409). Meno jedinečné nie je.
 - Vodič sa nedá zmazať, ak je v pláne alebo je hlavným vodičom auta.
 
 ### Zákazníci
@@ -56,15 +57,17 @@ Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa
 ## Hlavné funkcie
 
 - Vytváranie, úprava a mazanie všetkých záznamov. Úprava je plný formulár v okne.
-- Tabuľky: výber riadkov, `Shift + klik` na rozsah, hromadné mazanie (aj s hlásením preskočených záznamov), počítadlo `Vybrané: N`.
+- Tabuľky: výber riadkov, `Shift + klik` na rozsah, hromadné mazanie, počítadlo `Vybrané: N`. Ak sa niektoré záznamy nezmazali, stránka napíše napríklad `Zmazané: 2. Preskočené: 3 (2× používa sa v jazdách, je hlavným vodičom vozidla).` (dôvody od servera, rovnaké sa spočítajú). Server vracia `deleted` a `skipped` s dôvodom pri autách, vodičoch a zákazníkoch; plány, jazdy a tankovania sa preskočiť nemôžu.
 - Filtre plánov (auto, vodič, rok, mesiac) a jázd (plán, auto, vodič, rok, mesiac, druh: všetky, ručné, generované služobné, súkromné). Stĺpce zoznamu jázd sa dajú presúvať a skrývať.
 - Pri maze sa aplikácia spýta a jazdu a tankovanie pomenuje dátumom a údajmi.
 - Chyby sa ukážu pri poli a v pruhu pod horným panelom. Počas ukladania je tlačidlo zamknuté (`Ukladám…`). Chybové hlásenia servera sú po slovensky.
-- Logo: adresa alebo nahratie súboru (PNG, JPG, JPEG, WEBP, SVG). Bez loga alebo pri nenačítaní sa použije predvolené logo. To isté logo je v rohu a ako slabý šikmo opakovaný vodotlač na pozadí.
+- Výber súboru (logo, záloha, CSV zákazníkov): tlačidlo `Vybrať súbor` a text `Nevybraný súbor`, po výbere názov súboru.
+- Logo: adresa alebo nahratie súboru (PNG, JPG, JPEG, WEBP, SVG). Nahraný súbor je v adresári `app/static/uploads` v kontajneri; `docker-compose.yml` pre neho nemá zväzok, takže po vytvorení kontajnera nanovo zmizne. Bez loga alebo pri nenačítaní sa použije predvolené logo. To isté logo je v rohu a ako slabý šikmo opakovaný vodotlač na pozadí.
 - Odhad vzdialenosti cez Nominatim a OSRM (pozri README, časť 6): pri jazde, pri zákazníkovi a pri importe zákazníkov bez vzdialenosti.
 
 ### Import zákazníkov z CSV
-- Súbor `.csv`, oddeľovač čiarka alebo bodkočiarka (podľa prvého riadku).
+- Súbor `.csv`, najviac 2 MB (inak 413) a 1000 dátových riadkov (inak 422, nič sa neuloží). Kódovanie UTF-8, inak 400: `Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.`
+- Oddeľovač čiarka alebo bodkočiarka podľa prvého riadku: vyberie sa ten, ktorý dá hlavičke viac polí (pravidlo modulu `csv` v Pythone), pri rovnosti čiarka. Oddeľovač v úvodzovkách sa nepočíta, úvodzovka otvára text len na začiatku poľa, `""` je znak úvodzovky, úvodzovka v strede poľa je obyčajný znak. Stránka číta hlavičku rovnakým pravidlom, aby ponúkla tie isté názvy stĺpcov.
 - Hlavičky `name` alebo `nazov`, `address` alebo `adresa`, voliteľne `distance_from_base_km`, `distance_km` alebo `vzdialenost_km`. Stĺpce sa dajú zvoliť ručne.
 - Zákazník s rovnakým názvom a adresou sa neduplikuje, len sa mu zmení vzdialenosť.
 - Chýbajúca vzdialenosť sa odhadne od adresy základne z nastavení. Ak sa to nepodarí, riadok sa vynechá s dôvodom. Zoznam chýb má najviac 100 riadkov.
@@ -129,6 +132,9 @@ Spoločné pravidlá:
 - Šablóna knihy jázd s hárkami `MM_<rok>`. Hárky sa pomenujú podľa roka plánu.
 - Vyplnia sa všetky plány toho auta v tom roku, nielen vybraný mesiac. Hárky mesiacov bez plánu ostanú také, aké sú v šablóne.
 - Do hlavičky ide vodič, firma, ŠPZ, model, spotreba, mesiac a rok. Tabuľka má 34 riadkov. Pri viac jazdách sa vložia ďalšie riadky a súhrn sa posunie nižšie. Nič sa neorezáva.
+- Hárky mesiacov bez plánu dostanú do hlavičky rok exportu (`J4`) a firmu z nastavení (`J2`, bez nej `Spoločnosť`). Inak ostanú také, aké sú v šablóne.
+- Tlač vyplnených mesačných hárkov: oblasť `A1` až posledný riadok súhrnu (posúva sa s vloženými riadkami), na šírku, jedna strana na šírku, výška automatická. Hárky bez plánu toto nastavenie nemajú, podľa skúšky v LibreOffice sa tlačia na tri strany na šírku.
+- Šablóna má opravené texty `Počiatočný stav km:` a `STAV TACHOMETRA`.
 - Súhrn: spolu km jázd, počiatočný a konečný stav plánu a rozdiel.
 - Názov súboru: `kniha_jazd_<ŠPZ>_<rok>_<mode>.xlsx`.
 
@@ -152,6 +158,14 @@ Spoločné pravidlá:
   - Vypnutá: len dopĺňanie a aktualizácia.
   - Záznam, ku ktorému sa nenájde nadradený záznam (napr. plán bez auta), sa preskočí. Odpoveď to uvádza.
 - Import beží v jednej transakcii.
+
+## Prihlásenie
+
+- Jedno spoločné meno a heslo (`APP_USERNAME`, `APP_PASSWORD`), ktoré platí pre stránku aj pre API. Bez nich sa aplikácia nespustí. Nastavenie je v README, časť Prihlásenie.
+- Bez prihlásenia sú otvorené len `GET` a `HEAD` na `/health` a `/meta`. Všetko ostatné vrátane `/docs`, exportov a zálohy odpovie 401 so správou `Treba sa prihlásiť.`
+- Po zlom hesle server pred odpoveďou chvíľu čaká.
+- Zápisy po prihlásení musia prísť z tej istej stránky. Požiadavka z inej stránky dostane 403 `Požiadavka z inej stránky sa nepovolila.`
+- Odhlásenie neexistuje a história zmien nezaznamenáva osoby.
 
 ## Odporúčaný postup
 
