@@ -71,7 +71,7 @@ Hore sú záložky `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo hore sa
 - Hlavičky `name` alebo `nazov`, `address` alebo `adresa`, voliteľne `distance_from_base_km`, `distance_km` alebo `vzdialenost_km`. Stĺpce sa dajú zvoliť ručne. Hlavička s diakritikou (napríklad `Názov`) sa automaticky nerozpozná, stĺpec sa vtedy vyberie v zozname. Veľké a malé písmená a medzery na okrajoch nevadia.
 - Zákazník s rovnakým názvom a adresou (presne, v ktoromkoľvek číselníku) sa neduplikuje, len sa mu zmení vzdialenosť. Ak je zhodných viac (napríklad kópia v číselníku auta), zmení sa len jeden z nich. Nový zákazník sa vždy založí v spoločnom číselníku.
 - Chýbajúca vzdialenosť sa odhadne od adresy základne z nastavení. Ak sa to nepodarí, riadok sa vynechá. Vzdialenosť zo súboru sa nekontroluje na „viac ako 0“: nula alebo záporné číslo sa uloží tak, ako je, a takého zákazníka generátor nepoužije. Neplatná hodnota vo vzdialenosti sa zapíše do zoznamu dôvodov, aj keď sa potom vzdialenosť podarí odhadnúť a riadok sa naimportuje.
-- Server vráti pri riadkoch s problémom dôvody (`errors`: číslo riadku a dôvod, najviac 100; riadok 1 je hlavička). Stránka po počtoch napíše prvých päť: `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: …` a prípadne `a ďalších N.` Záznam v zozname nemusí znamenať, že sa riadok nenaimportoval. Dôvody sú `chýba názov alebo adresa`, `neplatná vzdialenosť: …` a `vzdialenosť chýba a automatický odhad zlyhal`.
+- Server vráti pri riadkoch s problémom dôvody (`errors`: poradové číslo záznamu a dôvod, najviac 100; hlavička je číslo 1. Úplne prázdne riadky sa nepočítajú a hodnota s viacerými riadkami v úvodzovkách je jeden záznam, takže sa číslo v takom súbore nemusí zhodovať s číslom riadku v tabuľke). Stránka za súhrnom počtov (`Import dokončený: vytvorené …, aktualizované …, chybné ….`) napíše prvých päť dôvodov v tvare `Riadky s problémom: riadok 3: chýba názov alebo adresa; riadok 7: …`; ak je ich viac, pripíše `a ďalších N.` (N je najviac 95). Záznam v zozname nemusí znamenať, že sa riadok nenaimportoval. Dôvody sú `chýba názov alebo adresa`, `neplatná vzdialenosť: …` a `vzdialenosť chýba a automatický odhad zlyhal`.
 
 ## Generovanie jázd
 
@@ -89,7 +89,7 @@ Generátor dopĺňa jazdy do cieľového nájazdu plánu (koncový mínus začia
 - Tankovania: do dňa tankovania vrátane sa generátor snaží mať toľko km, koľko zodpovedá doteraz natankovaným litrom pri deklarovanej spotrebe (najviac po cieľ služobných km).
 - Zvyšok do cieľa sa po vytvorení jázd rozdelí na už vygenerované jazdy, nie nad +20 %. Preto môžu po generovaní kilometre zostať nedorovnané. Ak je rozdiel oproti plánu aspoň 1 km, odpoveď obsahuje upozornenie „Spolu km za mesiac: …, plán na mesiac: … km (menej o … km).“ (pri prekročení plánu „viac o … km“).
 - Upozornenie je aj vtedy, keď sa natankované litre líšia od odhadovanej spotreby o viac než 10 l.
-- Ak ešte chýbajú služobné km a nie je použiteľný zákazník, nevygeneruje sa nič (ani súkromné km). Ak služobné km už chýbať nemajú, súkromné km sa doplnia aj bez zákazníka.
+- Ak ešte chýbajú služobné km a nie je použiteľný zákazník, nevygeneruje sa nič (ani súkromné km). Ak už služobné km nechýbajú, súkromné km sa doplnia aj bez zákazníka.
 
 ### Súkromné km mimo evidencie
 - Zapínajú sa v pláne alebo pri generovaní. Podiel je 0 až 90 % nájazdu plánu (rozhranie používa 10 %).
@@ -155,15 +155,16 @@ Spoločné pravidlá:
 - Import: `POST /backup/import`, len súbory `.json`.
 - Úplná obnova (zapnutá úplná obnova a všetky sekcie): zmaže a nahrá všetko zo súboru vrátane identifikátorov. Súbor musí mať sedem hlavných sekcií, `holidays` je voliteľná. Inak 400 a nič sa nezmení. Prázdne `settings` ani chýbajúce `holidays` uložené údaje neprepíšu.
 - Čiastočný import: sekcia, ktorú súbor nemá, sa preskočí. Záznamy sa párujú podľa ŠPZ, čísla preukazu, názvu a adresy zákazníka (v rámci číselníka), auta a mesiaca plánu, dátumu sviatku a pre jazdy a tankovania podľa ich údajov.
-  - Zapnutá `Úplná obnova vybraných sekcií` pri výbere len niektorých sekcií: ak je vybraná sekcia `Jazdy`, jazdy tých plánov, ku ktorým súbor obsahuje jazdy, sa najprv zmažú a nahradia súborom; to isté platí pre sekciu `Tankovania`. Ostatné vybrané sekcie sa len dopĺňajú a aktualizujú. Dialóg obnovy v stránke sa otvorí so všetkými sekciami zaškrtnutými a s touto voľbou zapnutou, takže bez zmeny nahradí všetky údaje (stránka sa najprv spýta).
+  - Zapnutá `Úplná obnova vybraných sekcií` pri výbere len niektorých sekcií: ak je vybraná sekcia `Jazdy`, jazdy tých plánov, ku ktorým súbor obsahuje jazdy, sa najprv zmažú a nahradia súborom; to isté platí pre sekciu `Tankovania`. Ostatné vybrané sekcie sa len dopĺňajú a aktualizujú.
   - Vypnutá: len dopĺňanie a aktualizácia.
   - Záznam, ku ktorému sa nenájde nadradený záznam (napr. plán bez auta), sa preskočí. Odpoveď to uvádza.
+- Import v časti `Záloha a obnova` v `Nastaveniach` má na začiatku zaškrtnuté všetky sekcie a zapnutú voľbu `Úplná obnova vybraných sekcií`. Ak sa pri tomto nastavení vyberie súbor úplnej zálohy, obnova nahradí všetky údaje (stránka sa najprv spýta); neúplný súbor server odmietne a nič nezmení.
 - Import beží v jednej transakcii.
 
 ## Prihlásenie
 
 - Jedno spoločné meno a heslo (`APP_USERNAME`, `APP_PASSWORD`), ktoré platí pre stránku aj pre API. Bez nich sa aplikácia nespustí. Nastavenie je v README, časť Prihlásenie.
-- Bez prihlásenia je otvorený len `GET` na presné adresy `/health` a `/meta` (bez koncovej lomky a bez parametrov v adrese). `HEAD` na ne prejde cez prihlásenie, ale aplikácia naň odpovie 405. Všetko ostatné vrátane `/docs`, exportov a zálohy odpovie 401 so správou `Treba sa prihlásiť.`
+- Bez prihlásenia prejdú len požiadavky `GET` a `HEAD` na presné adresy `/health` a `/meta` (bez koncovej lomky a bez parametrov v adrese). Na `HEAD` však aplikácia odpovie 405, takže údaje vráti len `GET`. Všetko ostatné vrátane `/docs`, exportov a zálohy odpovie 401 so správou `Treba sa prihlásiť.`
 - Po zlom alebo chýbajúcom prihlásení server pred odpoveďou chvíľu (asi 1 s) čaká.
 - Zápisy po prihlásení musia prísť z tej istej stránky. Požiadavka z inej stránky dostane 403 `Požiadavka z inej stránky sa nepovolila.`
 - Odhlásenie neexistuje a aplikácia nezaznamenáva, kto čo zmenil.
