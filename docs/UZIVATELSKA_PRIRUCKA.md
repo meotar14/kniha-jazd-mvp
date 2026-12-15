@@ -13,6 +13,12 @@ Hore sú štyri záložky: `Mesiac`, `Jazdy`, `Evidencia` a `Nastavenia`. Vpravo
 
 V ľavom hornom rohu je logo. Slabo ho vidno aj na pozadí, ako šikmo opakovaný vodotlač. Ak nenahráš vlastné logo, zobrazí sa predvolené. Postup je v časti 10.
 
+Stránka používa pre to isté slová `auto` aj `vozidlo`. V `Evidencii` je `Auto`, vo výbere hore a v hláseniach `vozidlo`. Príručka používa slovo, ktoré je na danom mieste na obrazovke.
+
+### Prihlásenie
+
+Aplikácia sa pri otvorení opýta na meno a heslo. Zadáš ich raz za reláciu prehliadača a potom ich prehliadač posiela sám. Meno a heslo určuje ten, kto aplikáciu prevádzkuje. Odhlásenie neexistuje: zavri prehliadač.
+
 ### Mesačný sprievodca
 
 Mesiac sa robí na záložke `Mesiac` v štyroch krokoch. Sú nad súhrnom a každý je dostupný kedykoľvek, poradie nie je povinné.
@@ -121,7 +127,7 @@ V kroku `Kontrola` tlačidlo `Načítať report znova` ukáže:
 Exporty v kroku `Export` (alebo v ponuke `Export`) patria k vybranému plánu:
 
 - `Jazdy plánu (CSV)`: jazdy plánu. Stĺpce: `Meno vodiča`, `ŠPZ`, `Dátum cesty`, `Km na začiatku`, `Km na konci`, `Účel cesty`, `Štartová adresa`, `Cieľová adresa`, `Vzdialenosť (km)`.
-- `Jazdy plánu (Excel)`: kniha jázd v excelovej šablóne. Obsahuje mesačné hárky `MM_<rok>` pre všetky mesiace roka, v ktorých má vozidlo plán. Hárky mesiacov bez plánu ostanú prázdne. Ak má mesiac viac jázd, než sa zmestí do tabuľky, tabuľka sa predĺži.
+- `Jazdy plánu (Excel)`: kniha jázd v excelovej šablóne. Obsahuje mesačné hárky `MM_<rok>` pre všetky mesiace roka, v ktorých má vozidlo plán. Hárky mesiacov bez plánu ostanú bez jázd, ale v hlavičke majú rok exportu a názov spoločnosti z `Nastavení`. Ak má mesiac viac jázd, než sa zmestí do tabuľky, tabuľka sa predĺži.
 - `Plán s tankovaniami (Excel)`: to isté a navyše hárok `Tankovania` s tankovaniami celého roka.
 - `Report (CSV)`: čísla z kontroly.
 
@@ -129,13 +135,15 @@ V záložke `Jazdy` sú tlačidlá `Export filtrovaných jázd (CSV)` a `Export 
 
 Stavy tachometra „Km na začiatku" a „Km na konci" sa v exportoch počítajú od počiatočného stavu plánu postupne cez jazdy podľa dátumu.
 
+Excel má v hárkoch s jazdami nastavenú tlač: oblasť po posledný riadok súhrnu, na šírku, jedna strana na šírku a výška podľa počtu riadkov. Hárky mesiacov bez plánu toto nastavenie nemajú. Podľa skúšky v LibreOffice sa tlačia na tri strany na šírku. Ako to vyjde na tvojej tlačiarni, aplikácia nezaručuje.
+
 ## 10. Logo a vodotlač
 
 Do `Nastavení` môžeš zadať adresu loga alebo ho nahrať tlačidlom `Nahrať logo zo súboru`. Podporované sú PNG, JPG, JPEG, WEBP a SVG.
 
 - Logo je v rohu aplikácie a ako slabý šikmý vodotlač na pozadí.
 - Bez vlastného loga, alebo ak sa vlastné nenačíta, sa použije predvolené logo.
-- Nahraté logo sa do zálohy neukladá. Ukladá sa len jeho adresa. Ak aplikáciu presunieš inam, nahraj logo znova.
+- Súbor nahratého loga sa do zálohy neukladá, ukladá sa len jeho adresa. Súbor je uložený v kontajneri aplikácie. Ak sa aplikácia vytvorí nanovo alebo ju presunieš inam, môže zmiznúť a ostane predvolené logo. Vtedy nahraj logo znova.
 
 ## 11. Filtrovanie a výber
 
@@ -146,13 +154,16 @@ V zoznamoch `Plány` a `Jazdy` filtruješ podľa vozidla, vodiča, roka a mesiac
 Záznam otvoríš na úpravu tlačidlom `Upraviť`. V zozname na `Mesiaci` klikni na riadok alebo naň prejdi klávesnicou a stlač Enter. Otvorí sa okno so všetkými poľami a tlačidlom `Zmazať`.
 
 - Pred zmazaním sa aplikácia spýta a pri jazde a tankovaní uvedie dátum a kilometre alebo litre, aby si vedel, čo mažeš.
-- Hromadné mazanie sa pýta s počtom záznamov.
+- Hromadné mazanie sa pýta s počtom záznamov. Ak sa niektoré riadky nedali zmazať, aplikácia napíše napríklad `Zmazané: 2. Preskočené: 3 (2× používa sa v jazdách, je hlavným vodičom vozidla).` Pri každom preskočenom riadku je dôvod, rovnaké dôvody sa spočítajú.
 - Chyba pri poli sa ukáže priamo pri ňom a aj v pruhu pod horným panelom. Obyčajný výsledok zmizne po asi 6 sekundách. Chyba zostane, kým ju nezavrieš tlačidlom `×`.
 - Po uložení nového záznamu sa na chvíľu zobrazí `Uložené.`.
+- Ak by úprava auta alebo vodiča dala rovnakú ŠPZ alebo rovnaké číslo preukazu, ako už má iný záznam, aplikácia úpravu odmietne a napíše napríklad `Vozidlo so ŠPZ AB123CD už existuje` alebo `Vodič s číslom preukazu 123456 už existuje`. Rovnaká správa príde aj pri zakladaní nového záznamu.
 
 ## 13. Import zákazníkov z CSV
 
-V `Nastaveniach` vyber súbor CSV. Stĺpce sa rozpoznajú podľa hlavičky: `name` alebo `nazov`, `address` alebo `adresa` a nepovinne `distance_from_base_km`. Ak sa stĺpce volajú inak, vyber ich v zoznamoch pod výberom súboru. Súbor netreba upravovať. Oddeľovač môže byť čiarka aj bodkočiarka.
+V `Nastaveniach` tlačidlom `Vybrať súbor` vyber súbor CSV. Vedľa tlačidla je názov súboru, kým nič nevyberieš, stojí tam `Nevybraný súbor`. Stĺpce sa rozpoznajú podľa hlavičky: `name` alebo `nazov`, `address` alebo `adresa` a nepovinne `distance_from_base_km`. Ak sa stĺpce volajú inak, vyber ich v zoznamoch pod výberom súboru. Súbor netreba upravovať. Oddeľovač môže byť čiarka aj bodkočiarka: vyberie sa ten, ktorý rozdelí hlavičku na viac stĺpcov, pri rovnosti čiarka. Čo je v úvodzovkách, ostáva v jednom stĺpci, aj keď tam je čiarka alebo bodkočiarka. Úvodzovka v strede názvu stĺpca je obyčajný znak.
+
+Súbor môže mať najviac 2 MB a 1000 riadkov s údajmi (bez hlavičky). Väčší súbor aplikácia odmietne (`Súbor CSV je príliš veľký, najviac je 2 MB`, resp. `Súbor CSV má príliš veľa riadkov (viac ako 1000), najviac je 1000 dátových riadkov`) a nič sa neuloží. Súbor musí byť v kódovaní UTF-8. Ak nie je, aplikácia napíše `Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.`
 
 - Zákazník s rovnakým názvom a adresou sa neduplikuje, len sa mu zmení vzdialenosť.
 - Ak vzdialenosť chýba a je zadaná adresa základne, aplikácia ju odhadne cez mapovú službu.
@@ -166,9 +177,9 @@ V `Nastaveniach` vyber súbor CSV. Stĺpce sa rozpoznajú podľa hlavičky: `nam
 
 V `Nastaveniach` v časti `Záloha a obnova` zálohuješ aj obnovuješ. Zálohu urob pred väčšou zmenou. Súbor ulož mimo počítača, na ktorom aplikácia beží.
 
-**Záloha.** Zaškrtni sekcie (nastavenia, vodiči, autá, zákazníci, plány, jazdy, tankovania, sviatky) a stiahni súbor JSON.
+**Záloha.** V časti `Export` zaškrtni sekcie (nastavenia, vodiči, autá, zákazníci, plány, jazdy, tankovania, sviatky) a stlač `Exportovať vybrané sekcie (JSON)`. Stiahne sa súbor JSON.
 
-**Obnova.** Vyber súbor, zaškrtni sekcie a rozhodni sa pre `Úplná obnova vybraných sekcií`:
+**Obnova.** V časti `Import` tlačidlom `Vybrať súbor` vyber súbor zálohy, zaškrtni sekcie a rozhodni sa pre `Úplná obnova vybraných sekcií`. Obnova sa spustí tlačidlom `Importovať vybrané sekcie`:
 
 - Úplná obnova pri všetkých sekciách nahradí všetky údaje stavom zo súboru. Súbor musí obsahovať všetkých sedem hlavných sekcií: nastavenia, vodičov, autá, zákazníkov, plány, jazdy a tankovania. Sviatky sú voliteľné. Ak čosi chýba, aplikácia obnovu odmietne a nič sa nezmení. Ak súbor sviatky nemá, ostanú tie, ktoré v aplikácii už sú.
 - Čiastočný súbor (napríklad len zákazníci) ostatné údaje nemaže. Sekcia, ktorú si zaškrtol, ale súbor ju neobsahuje, sa preskočí.
