@@ -245,7 +245,8 @@ def test_plan_detail_rows_wrap_long_words():
 
 def test_holiday_actions_column_is_not_sticky_and_the_name_wraps():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
-    assert re.search(r"#holidays_table \.actions-col \{ position: static;", css)
+    assert re.search(r"#holidays_table td\.actions-col \{ position: static;", css)   # round 3 G7: only the cells
+    assert re.search(r"#holidays_table th\.actions-col \{ position: sticky; top: 0;", css)
     assert re.search(r"#holidays_table td:nth-child\(3\) \{ white-space: normal; min-width: 150px;", css)
 
 
