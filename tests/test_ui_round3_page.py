@@ -56,5 +56,5 @@ def test_import_reason_with_markup_stays_plain_text_and_the_page_uses_textconten
 
 
 def test_export_help_texts_say_plan_for_csv_and_whole_year_for_excel():
-    assert re.search(r'downloadTripsCsv\(\)">Jazdy plánu \(CSV\)</button><p class="muted">Všetky jazdy vybraného plánu\.</p>', HTML)
-    assert re.search(r'downloadTripsXlsx\(\)">Jazdy plánu \(Excel\)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom\.</p>', HTML)
+    assert re.search(r'downloadTripsCsv\(event\)">Jazdy plánu \(CSV\)</button><p class="muted">Všetky jazdy vybraného plánu\.</p>', HTML)
+    assert re.search(r'downloadTripsXlsx\(event\)">Jazdy plánu \(Excel\)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom\.</p>', HTML)

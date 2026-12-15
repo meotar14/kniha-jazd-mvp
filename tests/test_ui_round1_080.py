@@ -69,6 +69,8 @@ function readApiPayload(res) { return res.text().then(t => { try { return JSON.p
 function apiErrorText(status, payload) { return `E${status}:` + (payload && payload.detail || payload); }
 function apiFailure(status, payload) { const e = new Error(apiErrorText(status, payload)); e.status = status; return e; }
 function showError(e) { shownErrors.push(e && e.message || String(e)); }
+const action_status = { textContent: "" }; const statuses = [];
+function announce(t) { action_status.textContent = t; statuses.push(t); }
 function mk(status, body, cd) { return { ok: status < 400, status, headers: { get: n => (n.toLowerCase() === "content-disposition" ? cd : null) }, blob: async () => ({ size: body.length }), text: async () => body }; }
 """
 DL_FUNCS = ["downloadFileName", "downloadBusy", "openDownload"]
@@ -129,14 +131,41 @@ def test_download_in_flight_guard_and_button_state():
       sel.button = btn;
       let release; gate = new Promise(r => { release = r; });
       reply = mk(200, "ab", 'attachment; filename="a.csv"');
-      const p1 = openDownload("/a.csv", "downloadReportCsv");
-      const p2 = openDownload("/a.csv", "downloadReportCsv");
+      const p1 = openDownload("/a.csv", { currentTarget: btn });
+      const p2 = openDownload("/a.csv", { currentTarget: btn });
       const during = { disabled: btn.disabled, text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
       release(); await p1; await p2;
       console.log(JSON.stringify({ during, after: { disabled: btn.disabled, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
     """)
     assert out["during"] == {"disabled": True, "text": "Sťahujem…", "fetches": 1}, out
     assert out["after"] == {"disabled": False, "text": "Exportovať"} and out["fetches"] == 1
+
+
+@needs_node
+def test_download_busy_state_goes_to_the_clicked_button_and_a_dropped_click_says_so():
+    # round 2 R1: the Export menu buttons are not found by an onclick prefix; the clicked button (event.currentTarget) is the busy one
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      const menuBtn = { disabled: false, textContent: "Report (CSV)", isConnected: true, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+      const hidden = { disabled: false, textContent: "Report (CSV)", attrs: {}, setAttribute() {}, removeAttribute() {} };
+      sel.button = hidden;                       // the old lookup would have found this one (the settings card)
+      let release; gate = new Promise(r => { release = r; });
+      reply = mk(200, "ab", 'attachment; filename="a.csv"');
+      const p1 = openDownload("/a.csv", { currentTarget: menuBtn });
+      const during = { menu: menuBtn.textContent, hidden: hidden.textContent, status: action_status.textContent };
+      statuses.length = 0;
+      const p2 = openDownload("/a.csv", { currentTarget: menuBtn });
+      const dropped = statuses.slice();
+      release(); await p1; await p2;
+      console.log(JSON.stringify({ during, dropped, after: menuBtn.textContent, hiddenAfter: hidden.textContent, end: action_status.textContent }));
+    """)
+    assert out["during"] == {"menu": "Sťahujem…", "hidden": "Report (CSV)", "status": "Sťahujem…"}, out
+    assert out["dropped"] == ["Sťahujem…"] and out["after"] == "Report (CSV)" and out["hiddenAfter"] == "Report (CSV)"
+    assert out["end"] != "Sťahujem…"
+
+
+def test_every_download_button_passes_its_click_event():
+    names = re.findall(r'onclick="(?:closeExportMenu\(\); )?(download\w+)\((\w*)\)"', HTML)
+    assert len(names) >= 11 and all(arg == "event" for _, arg in names), names
 
 
 def test_no_window_open_and_no_session_precheck_remain():

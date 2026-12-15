@@ -565,10 +565,10 @@
               <details class="menu" id="export_menu">
                 <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Export<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div class="menu-items">
-                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv()">Jazdy plánu (CSV)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx()">Jazdy plánu (Excel)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button>
-                  <button type="button" onclick="closeExportMenu(); downloadReportCsv()">Report (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsCsv(event)">Jazdy plánu (CSV)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadTripsXlsx(event)">Jazdy plánu (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadMonthPlanFullXlsx(event)">Plán s tankovaniami (Excel)</button>
+                  <button type="button" onclick="closeExportMenu(); downloadReportCsv(event)">Report (CSV)</button>
                 </div>
               </details>
             </div>
@@ -634,10 +634,10 @@
             <h3 style="margin:0 0 6px;">Export</h3>
             <p class="muted">Exporty patria k plánu, ktorý je vybraný hore (vozidlo, mesiac, prípadne vodič).</p>
             <div class="export-grid">
-              <div><button type="button" onclick="downloadTripsCsv()">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
-              <div><button type="button" onclick="downloadTripsXlsx()">Jazdy plánu (Excel)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom.</p></div>
-              <div><button type="button" onclick="downloadMonthPlanFullXlsx()">Plán s tankovaniami (Excel)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania.</p></div>
-              <div><button type="button" onclick="downloadReportCsv()">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
+              <div><button type="button" onclick="downloadTripsCsv(event)">Jazdy plánu (CSV)</button><p class="muted">Všetky jazdy vybraného plánu.</p></div>
+              <div><button type="button" onclick="downloadTripsXlsx(event)">Jazdy plánu (Excel)</button><p class="muted">Celý rok vozidla: hárky všetkých mesiacov, vyplnené sú mesiace s plánom.</p></div>
+              <div><button type="button" onclick="downloadMonthPlanFullXlsx(event)">Plán s tankovaniami (Excel)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania.</p></div>
+              <div><button type="button" onclick="downloadReportCsv(event)">Report (CSV)</button><p class="muted">Mesačný report s kilometrami a spotrebou.</p></div>
               <div><button type="button" onclick="openTab('jazdy')">Export podľa filtrov…</button><p class="muted">Jazdy podľa filtrov (CSV, Excel) sú v karte Jazdy.</p></div>
             </div>
           </div>
@@ -671,8 +671,8 @@
                 <option value="private">Len súkromné</option>
               </select>
               <button onclick="safely(loadTripsFiltered)">Načítať jazdy</button>
-              <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd (CSV)</button>
-              <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd (Excel)</button>
+              <button onclick="downloadFilteredTripsCsv(event)">Export filtrovaných jázd (CSV)</button>
+              <button onclick="downloadFilteredTripsXlsx(event)">Export filtrovaných jázd (Excel)</button>
             </div>
             <details class="group-menu" id="jazdy_columns">
               <summary>Stĺpce</summary>
@@ -873,7 +873,7 @@
               <label><input type="checkbox" value="refuels" checked style="width:auto;" /> Tankovania</label>
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
-            <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
+            <button onclick="downloadBackupJson(event)">Exportovať vybrané sekcie (JSON)</button>
             <h3 class="sub-h">Import</h3>
             <label for="backup_import_file">Súbor zálohy (JSON)</label>
             <div class="file-pick">
@@ -2744,11 +2744,11 @@
         } catch (e) { showError(e); }
       }
 
-      function downloadBackupJson() {
+      function downloadBackupJson(ev) {
         const sections = getSelectedBackupSections("backup_sections_export");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
-        openDownload(`/backup/export?${query}`, "downloadBackupJson");
+        openDownload(`/backup/export?${query}`, ev);
       }
 
       // What the CURRENT choice will do (box + number of ticked sections): the line under the box and the confirm text come from here, so they cannot disagree.
@@ -3831,11 +3831,13 @@
         else { button.disabled = false; if (button.__label !== undefined) button.textContent = button.__label; delete button.__label; }
       }
 
-      async function openDownload(url, caller) {
-        if (downloadRunning) return;
+      // `ev` is the click event: the button that was clicked (also one inside the Export menu) shows the busy state; a click while a download runs says so in the status line
+      async function openDownload(url, ev) {
+        if (downloadRunning) { announce("Sťahujem…"); return; }
         downloadRunning = true;
-        const button = caller ? document.querySelector(`button[onclick^="${caller}("]`) : null;
+        const button = ev && ev.currentTarget ? ev.currentTarget : null;
         downloadBusy(button, true);
+        announce("Sťahujem…");
         try {
           const res = await apiFetch(url);
           if (!res.ok) { showError(apiFailure(res.status, await readApiPayload(res))); return; }
@@ -3850,40 +3852,45 @@
           link.remove();
           const objectUrl = link.href;
           setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+          announce("Súbor je stiahnutý.");
         } catch (e) { showError(e); }
-        finally { downloadRunning = false; downloadBusy(button, false); }
+        finally {
+          downloadRunning = false;
+          downloadBusy(button, false);
+          if (action_status.textContent === "Sťahujem…") announce("");   // a silent end (401 opens the login card) must not leave the busy line behind
+        }
       }
 
-      function downloadTripsCsv() {
+      function downloadTripsCsv(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        openDownload(`/month-plans/${id}/trips.csv?mode=all`, "downloadTripsCsv");
+        openDownload(`/month-plans/${id}/trips.csv?mode=all`, ev);
       }
 
-      function downloadTripsXlsx() {
+      function downloadTripsXlsx(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`, "downloadTripsXlsx");
+        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`, ev);
       }
 
-      function downloadMonthPlanFullXlsx() {
+      function downloadMonthPlanFullXlsx(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export."); return; }
-        openDownload(`/month-plans/${id}/full-export.xlsx`, "downloadMonthPlanFullXlsx");
+        openDownload(`/month-plans/${id}/full-export.xlsx`, ev);
       }
 
-      function downloadFilteredTripsCsv() {
-        openDownload(`/trips.csv?${buildTripsQuery()}`, "downloadFilteredTripsCsv");
+      function downloadFilteredTripsCsv(ev) {
+        openDownload(`/trips.csv?${buildTripsQuery()}`, ev);
       }
 
-      function downloadFilteredTripsXlsx() {
-        openDownload(`/trips.xlsx?${buildTripsQuery()}`, "downloadFilteredTripsXlsx");
+      function downloadFilteredTripsXlsx(ev) {
+        openDownload(`/trips.xlsx?${buildTripsQuery()}`, ev);
       }
 
-      function downloadReportCsv() {
+      function downloadReportCsv(ev) {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export reportu."); return; }
-        openDownload(`/month-plans/${id}/report.csv`, "downloadReportCsv");
+        openDownload(`/month-plans/${id}/report.csv`, ev);
       }
 
       async function deleteHoliday(id) {

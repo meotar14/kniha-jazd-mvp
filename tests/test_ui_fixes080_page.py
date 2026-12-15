@@ -619,4 +619,4 @@ def test_layout_rules_for_the_narrow_widths():
 
 def test_full_excel_export_description_says_it_is_the_whole_vehicle_year():
     # the file has 12 month sheets of the vehicle's year plus a sheet Tankovania (README of the backend stream, X1)
-    assert re.search(r'downloadMonthPlanFullXlsx\(\)">Plán s tankovaniami \(Excel\)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania\.</p>', HTML)
+    assert re.search(r'downloadMonthPlanFullXlsx\(event\)">Plán s tankovaniami \(Excel\)</button><p class="muted">Celý rok vozidla: 12 hárkov mesiacov a hárok Tankovania\.</p>', HTML)
