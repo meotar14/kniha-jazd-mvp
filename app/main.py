@@ -4,6 +4,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
@@ -951,11 +952,11 @@ def import_customers_csv(
     if not name_key or not addr_key:
         raise HTTPException(status_code=400, detail="Súbor CSV musí obsahovať stĺpce name/nazov a address/adresa")
 
-    data_rows = list(reader)
+    data_rows = list(islice(reader, CSV_IMPORT_MAX_ROWS + 1))  # stops reading at the first row over the limit
     if len(data_rows) > CSV_IMPORT_MAX_ROWS:
         raise HTTPException(
             status_code=422,
-            detail=f"Súbor CSV má príliš veľa riadkov ({len(data_rows)}), najviac je {CSV_IMPORT_MAX_ROWS} dátových riadkov",
+            detail=f"Súbor CSV má príliš veľa riadkov (viac ako {CSV_IMPORT_MAX_ROWS}), najviac je {CSV_IMPORT_MAX_ROWS} dátových riadkov",
         )
 
     settings_row = ensure_settings_row(db)

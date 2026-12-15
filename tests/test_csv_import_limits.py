@@ -29,7 +29,7 @@ def test_more_than_1000_data_rows_is_422_and_writes_nothing(client, seed, db):
     before = db.query(models.Customer).count()
     r = _post(client, _csv(1001))
     assert r.status_code == 422, r.text
-    assert r.json()["detail"] == "Súbor CSV má príliš veľa riadkov (1001), najviac je 1000 dátových riadkov", r.json()
+    assert r.json()["detail"] == "Súbor CSV má príliš veľa riadkov (viac ako 1000), najviac je 1000 dátových riadkov", r.json()
     db.expire_all()
     assert db.query(models.Customer).count() == before
 
@@ -115,3 +115,10 @@ def test_r2_unterminated_quote_does_not_crash(client, seed):
     assert r.status_code == 400, r.text
 
 
+def test_r3_row_limit_message_does_not_pin_a_count_and_rows_are_counted_incrementally(client, seed, db):
+    before = db.query(models.Customer).count()
+    r = _post(client, _csv(1500))
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == "Súbor CSV má príliš veľa riadkov (viac ako 1000), najviac je 1000 dátových riadkov", r.json()
+    db.expire_all()
+    assert db.query(models.Customer).count() == before
