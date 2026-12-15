@@ -181,3 +181,19 @@ def test_a_403_with_an_unchanged_role_changes_nothing():
       console.log(JSON.stringify({ same }));
     """)
     assert out["same"] == {"applied": 0, "said": ["Chyba 403: Na túto akciu treba oprávnenie správcu."]}, out
+
+
+# ---------------------------------------------------------------- V4: the dropdown stays inside the viewport
+
+@needs_node
+def test_menu_shift_keeps_the_dropdown_inside_the_viewport_and_leaves_wide_screens_alone():
+    out = run_node("", ["menuShift"], """
+      console.log(JSON.stringify({ cut: menuShift(-60, 190, 390), right: menuShift(300, 420, 390), fits: menuShift(1000, 1250, 1440), edge: menuShift(8, 258, 390) }));
+    """)
+    assert out == {"cut": 68, "right": -38, "fits": 0, "edge": 0}
+
+
+def test_menu_items_are_capped_to_the_viewport_and_placed_on_toggle():
+    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    assert re.search(r"\.menu-items \{[^}]*max-width: min\(340px, calc\(100vw - 16px\)\)", css)
+    assert re.search(r'addEventListener\("toggle"[^\n]*placeMenuItems', SCRIPT)

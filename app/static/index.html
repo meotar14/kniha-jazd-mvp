@@ -244,7 +244,7 @@
       .menu { position: relative; }
       .menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); padding: 10px 16px; font-weight: 700; font-size: 16px; background: var(--card); }
       .menu summary::-webkit-details-marker { display: none; }
-      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 250px; max-width: min(340px, calc(100vw - 32px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+      .menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: min(250px, calc(100vw - 16px)); max-width: min(340px, calc(100vw - 16px)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
       .menu-items button { margin: 0 0 4px; justify-content: flex-start; text-align: left; border: 0; }
       .card[style*="grid-column"] > button { width: auto; margin-right: 10px; }
       .group-menu { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -1552,6 +1552,25 @@
         export_menu.removeAttribute("open");
         if (refocus) export_menu.querySelector("summary").focus();
       }
+      // The dropdown is anchored to the right edge of its button; on a narrow screen that can push its left edge out of the page. How far to move it so that it sits inside the
+      // viewport with an 8 px margin (0 when it fits): only moved when needed, so at wide screens nothing changes.
+      function menuShift(left, right, viewport) {
+        if (left < 8) return Math.round(8 - left);
+        if (right > viewport - 8) return Math.round(viewport - 8 - right);
+        return 0;
+      }
+      function placeMenuItems(details) {
+        const items = details.querySelector(".menu-items");
+        if (!items) return;
+        items.style.transform = "";
+        if (!details.open) return;
+        const rect = items.getBoundingClientRect();
+        const shift = menuShift(rect.left, rect.right, document.documentElement.clientWidth);
+        if (shift) items.style.transform = `translateX(${shift}px)`;
+      }
+      document.addEventListener("toggle", event => { if (event.target && event.target.classList && event.target.classList.contains("menu")) placeMenuItems(event.target); }, true);
+      window.addEventListener("resize", () => document.querySelectorAll("details.menu[open]").forEach(placeMenuItems));
+
       // the export disclosure closes on Esc and on a click outside of it
       document.addEventListener("keydown", event => {
         if (event.key === "Escape" && export_menu.open && !activeModalId) closeExportMenu(true);

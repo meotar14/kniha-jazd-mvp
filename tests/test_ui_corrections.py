@@ -309,7 +309,7 @@ def test_the_export_menu_is_a_plain_disclosure_closed_by_esc_and_by_an_outside_c
     assert 'role="menu"' not in html and 'role="menuitem"' not in html
     assert 'event.key === "Escape" && export_menu.open && !activeModalId' in html
     assert "!export_menu.contains(event.target)" in html
-    assert "max-width: min(340px, calc(100vw - 32px))" in html
+    assert "max-width: min(340px, calc(100vw - 16px))" in html   # round 2 V4: 16 px instead of 32 px (the order of the owner: the menu may use the width down to an 8 px margin per side)
 
 
 def test_live_regions_are_not_doubled_and_the_counts_are_the_polite_summary():
