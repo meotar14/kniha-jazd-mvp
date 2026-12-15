@@ -431,3 +431,32 @@ console.log(JSON.stringify({ winter: formatLoginTime("2026-12-15T18:24:58"), sum
     assert res.returncode == 0, res.stderr
     out = _json.loads(res.stdout)
     assert out == {"winter": "15.12.2026 19:24", "summer": "01.07.2026 12:00", "withZ": "15.12.2026 19:24", "offset": "15.12.2026 17:24", "never": "nikdy", "junk": "xyz", "space": "15.12.2026 19:24"}, out
+
+
+# ---------------------------------------------------------------- round 3b T4: parseServerTime for Safari and Firefox
+
+@needs_node
+def test_parse_server_time_normalises_space_offset_and_long_fractions():
+    import os, subprocess, shutil, json as _json
+    from ui_helpers import extract_function
+    # V8 is lenient; Safari and Firefox are not: this Date refuses a space and more than 3 fraction digits in ISO-like strings
+    strict = """
+const NativeDate = Date;
+globalThis.Date = class extends NativeDate {
+  constructor(...a) {
+    if (typeof a[0] === "string" && /^\\d{4}-\\d{2}-\\d{2}/.test(a[0]) && (/^\\d{4}-\\d{2}-\\d{2} /.test(a[0]) || /\\.\\d{4,}/.test(a[0]))) a = ["invalid"];
+    super(...a);
+  }
+};
+"""
+    code = strict + extract_function(SCRIPT, "parseServerTime") + "\n" + extract_function(SCRIPT, "formatLoginTime") + """
+const cases = { micro: "2026-12-15T18:24:58.159364", spaceOffset: "2026-12-15 18:24:58+00:00", z: "2026-12-15T18:24:58Z", plus1: "2026-12-15T18:24:58+01:00",
+  summer: "2026-07-01T10:00:00", nul: null, junk: "xyz", spaceMicroOffset: "2026-12-15 18:24:58.159364+00:00" };
+const out = {};
+for (const [k, v] of Object.entries(cases)) out[k] = formatLoginTime(v);
+console.log(JSON.stringify(out));
+"""
+    res = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True, env={**os.environ, "TZ": "Europe/Bratislava"})
+    assert res.returncode == 0, res.stderr
+    assert _json.loads(res.stdout) == {"micro": "15.12.2026 19:24", "spaceOffset": "15.12.2026 19:24", "z": "15.12.2026 19:24", "plus1": "15.12.2026 18:24",
+        "summer": "01.07.2026 12:00", "nul": "nikdy", "junk": "xyz", "spaceMicroOffset": "15.12.2026 19:24"}, res.stdout

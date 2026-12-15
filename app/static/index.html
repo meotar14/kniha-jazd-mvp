@@ -4374,8 +4374,9 @@
       // The server sends its datetimes as naive UTC ("2026-12-15T18:24:58", no Z, no offset); new Date() would read such a string as LOCAL time.
       // A string with a time but without an offset is UTC; a pure date (YYYY-MM-DD) and a string with an offset are left alone.
       function parseServerTime(value) {
-        const text = String(value).trim();
-        if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return new Date(text.replace(" ", "T") + "Z");
+        // Safari and Firefox are strict: "T" instead of the space (also before an offset) and at most 3 fraction digits (Python gives 6)
+        const text = String(value).trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:)/, "$1T").replace(/(\.\d{3})\d+/, "$1");
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return new Date(text + "Z");   // naive server time is UTC
         return new Date(text);
       }
 
