@@ -75,7 +75,7 @@ def test_xlsx_export_over_template_capacity_keeps_trips_summary_and_merges(clien
     assert 6 + count < s
     assert ws.cell(row=s, column=2).value == "Súhrn :"
     assert ws.cell(row=s, column=9).value == 10.0 * count
-    assert ws.cell(row=s + 1, column=2).value == "Počiatočny stav km:"
+    assert ws.cell(row=s + 1, column=2).value == "Počiatočný stav km:"
     assert ws.cell(row=s + 2, column=2).value == "Konečný stav km:"
     assert ws.cell(row=s + 3, column=2).value == "Prejdené km :"
     assert ws.cell(row=s + 1, column=4).value == 10000
@@ -133,3 +133,60 @@ def test_item13_row_heights_move_with_the_summary_block(client, seed, db, count)
         else:
             expected = _height(template, row - extra)
         assert _height(ws, row) == expected, f"row {row}: {_height(ws, row)} != {expected} (count {count})"
+
+
+@pytest.mark.parametrize("count", [0, 34, 35, 45, 90])
+def test_print_setup_covers_the_whole_table_one_page_wide(client, seed, db, count):
+    """0.7.0 B4: the template has no print setup, so an exported month printed 3 pages wide and cut the table at the
+    right edge. The filled sheet gets a print area down to the last summary row (moved with the inserted rows), fit to
+    one page wide, any number of pages high, landscape."""
+    _make_trips(db, seed, count, False)
+    ws = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/trips.xlsx"))["03_2026"]
+    extra = max(0, count - BASE_CAPACITY)
+    assert ws.print_area == f"'03_2026'!$A$1:$K${SUMMARY_ROW + 3 + extra}", ws.print_area
+    assert ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert (ws.page_setup.fitToWidth, ws.page_setup.fitToHeight) == (1, 0)
+    assert ws.page_setup.orientation == "landscape"
+
+
+def test_print_setup_is_set_on_every_filled_sheet_of_the_full_export(client, seed, db):
+    _make_trips(db, seed, 36, False)
+    wb = load_xlsx(client.get(f"/month-plans/{seed['plan_id']}/full-export.xlsx"))
+    ws = wb["03_2026"]
+    assert ws.print_area == f"'03_2026'!$A$1:$K${SUMMARY_ROW + 3 + 2}", ws.print_area
+    assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0
+
+
+def test_template_texts_have_the_corrected_diacritics():
+    """0.7.0 B5: 'Počiatočny' -> 'Počiatočný', 'STAV TACHOMETRU' -> 'STAV TACHOMETRA' in every month sheet of the template."""
+    wb = load_workbook(TRIPS_TEMPLATE_XLSX)
+    for ws in wb.worksheets:
+        texts = {c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str)}
+        assert "Počiatočný stav km:" in texts and "STAV TACHOMETRA" in texts, ws.title
+        assert "Počiatočny stav km:" not in texts and "STAV TACHOMETRU" not in texts, ws.title
+
+
+def _two_plans_2027(client, seed):
+    for month in (1, 2):
+        r = client.post("/month-plans", json={"vehicle_id": seed["vehicle_id"], "driver_id": seed["driver_id"], "year": 2027, "month": month,
+                                              "base_address": "Test Base Street 1, Testville", "start_odometer_km": 1000 * month, "end_odometer_km": 1000 * month + 50})
+        assert r.status_code == 200, r.text
+        if month == 1:
+            first = r.json()["id"]
+    return first
+
+
+@pytest.mark.parametrize("endpoint", ["full-export.xlsx", "trips.xlsx"])
+def test_every_month_sheet_of_a_2027_export_carries_the_exported_year_and_company(client, seed, db, endpoint):
+    """0.7.0 B8: a month without a plan used to keep the template header (company 'airo, s.r.o.', year 2026) under a sheet
+    retitled to 2027. Now it carries the exported year and the settings company, like a filled month."""
+    first = _two_plans_2027(client, seed)
+    wb = load_xlsx(client.get(f"/month-plans/{first}/{endpoint}"))
+    month_sheets = [ws for ws in wb.worksheets if ws.title[:2].isdigit()]
+    assert [ws.title for ws in month_sheets] == [f"{m:02d}_2027" for m in range(1, 13)]
+    for ws in month_sheets:
+        assert ws["J4"].value == 2027, (ws.title, ws["J4"].value)
+        assert ws["J2"].value == "Test Company", (ws.title, ws["J2"].value)
+    # the month cell and the filled months' other header cells are untouched
+    assert [ws["J3"].value for ws in month_sheets][:3] == ["Január", "Február", "Marec"]
+    assert month_sheets[0]["A3"].value == "ŠPZ : TEST-001" and month_sheets[5]["A3"].value == "ŠPZ :"

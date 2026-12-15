@@ -2703,6 +2703,17 @@
         return { ids, confirmText: `Zmazať ${noun} (počet: ${ids.length})?${hiddenNote}` };
       }
 
+      // The text shown after a bulk delete. When the server skipped rows it says how many were deleted, how many were skipped and why
+      // (reasons grouped, a repeated one with its count); otherwise the answer is handed on unchanged.
+      function bulkDeleteMessage(result) {
+        const skipped = result && Array.isArray(result.skipped) ? result.skipped : [];
+        if (!skipped.length || typeof result.deleted !== "number") return result;
+        const counts = new Map();
+        skipped.forEach(s => counts.set(s.reason, (counts.get(s.reason) || 0) + 1));
+        const reasons = Array.from(counts, ([reason, n]) => (n > 1 ? `${n}× ${reason}` : reason)).join(", ");
+        return `Zmazané: ${result.deleted}. Preskočené: ${skipped.length} (${reasons}).`;
+      }
+
       async function loadTripsFiltered() {
         // the estimate is requested only while its column is shown
         const withFuel = visibleTripColumns().includes("fuel_estimate");
@@ -2994,7 +3005,7 @@
         const plan = prepareBulkDelete("vehicles", vehiclesCache, "Vyber aspoň jedno auto.", "vybrané autá");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/vehicles/bulk-delete", "POST", { ids })); clearSelection("vehicles"); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/vehicles/bulk-delete", "POST", { ids }))); clearSelection("vehicles"); await loadVehicles(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editDriver(id) {
@@ -3025,7 +3036,7 @@
         const plan = prepareBulkDelete("drivers", driversCache, "Vyber aspoň jedného vodiča.", "vybraných vodičov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/drivers/bulk-delete", "POST", { ids })); clearSelection("drivers"); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/drivers/bulk-delete", "POST", { ids }))); clearSelection("drivers"); await loadDrivers(); await loadMonthPlans(); } catch (e) { showError(e); }
       }
 
       async function editCustomer(id) {
@@ -3066,7 +3077,7 @@
         const plan = prepareBulkDelete("customers", customersCache, "Vyber aspoň jedného zákazníka.", "vybraných zákazníkov");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/customers/bulk-delete", "POST", { ids })); clearSelection("customers"); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/customers/bulk-delete", "POST", { ids }))); clearSelection("customers"); await loadCustomers(); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editPlan(id) {
@@ -3119,7 +3130,7 @@
         const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/month-plans/bulk-delete", "POST", { ids })); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/month-plans/bulk-delete", "POST", { ids }))); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
       }
 
       async function editTrip(id, givenRow = null) {
@@ -3191,7 +3202,7 @@
         if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(await callApi("/trips/bulk-delete", "POST", { ids })); clearSelection("trips"); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/trips/bulk-delete", "POST", { ids }))); clearSelection("trips"); await loadTripsFiltered(); } catch (e) { showError(e); }
       }
 
       async function editRefuel(id, givenRow = null) {
@@ -3236,7 +3247,7 @@
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(await callApi("/refuels/bulk-delete", "POST", { ids })); clearSelection("refuels"); await loadRefuelsByMonth(); } catch (e) { showError(e); }
+        try { show(bulkDeleteMessage(await callApi("/refuels/bulk-delete", "POST", { ids }))); clearSelection("refuels"); await loadRefuelsByMonth(); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {

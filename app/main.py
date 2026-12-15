@@ -4,6 +4,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
@@ -31,6 +32,7 @@ from .backup import (
 from .exports import (
     MONTH_NAMES_SK,
     _fill_template_month_sheet,
+    stamp_unfilled_month_headers,
     _load_template_workbook,
     _resolve_template_sheet,
     build_export_rows_for_mixed_trips,
@@ -643,12 +645,18 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
-def _plate_taken(db: Session, plate_number: str) -> bool:
-    return db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number).first() is not None
+def _plate_taken(db: Session, plate_number: str, exclude_id: int | None = None) -> bool:
+    query = db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number)
+    if exclude_id is not None:
+        query = query.filter(models.Vehicle.id != exclude_id)
+    return query.first() is not None
 
 
-def _licence_taken(db: Session, license_number: str) -> bool:
-    return db.query(models.Driver.id).filter(models.Driver.license_number == license_number).first() is not None
+def _licence_taken(db: Session, license_number: str, exclude_id: int | None = None) -> bool:
+    query = db.query(models.Driver.id).filter(models.Driver.license_number == license_number)
+    if exclude_id is not None:
+        query = query.filter(models.Driver.id != exclude_id)
+    return query.first() is not None
 
 
 def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
@@ -691,6 +699,9 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
         raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
+    duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
+    if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+        raise duplicate
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
     try:
@@ -699,6 +710,8 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+            raise duplicate from exc
         raise HTTPException(status_code=409, detail="Vozidlo sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(vehicle)
     return serialize_vehicle(vehicle)
@@ -774,12 +787,17 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     driver = db.get(models.Driver, driver_id)
     if not driver:
         raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
+    duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
+    if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+        raise duplicate
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+            raise duplicate from exc
         raise HTTPException(status_code=409, detail="Vodiča sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(driver)
     return serialize_driver(driver)
@@ -889,6 +907,10 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     return {"deleted": True, "id": customer_id}
 
 
+CSV_IMPORT_MAX_BYTES = 2 * 1024 * 1024
+CSV_IMPORT_MAX_ROWS = 1000
+
+
 @app.post("/customers/import-csv")
 def import_customers_csv(
     file: UploadFile = File(...),
@@ -900,9 +922,18 @@ def import_customers_csv(
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Podporované sú iba súbory .csv")
 
-    content = file.file.read().decode("utf-8-sig")
+    raw = file.file.read(CSV_IMPORT_MAX_BYTES + 1)
+    if len(raw) > CSV_IMPORT_MAX_BYTES:
+        raise HTTPException(status_code=413, detail=f"Súbor CSV je príliš veľký, najviac je {CSV_IMPORT_MAX_BYTES // (1024 * 1024)} MB")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
-    delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
+    # the delimiter that splits the header into more fields (csv itself decides what is quoted); a tie goes to ","
+    comma_fields = len(next(csv.reader([preview_line], delimiter=","), []))
+    semicolon_fields = len(next(csv.reader([preview_line], delimiter=";"), []))
+    delimiter = ";" if semicolon_fields > comma_fields else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="Súbor CSV nemá hlavičku")
@@ -921,13 +952,20 @@ def import_customers_csv(
     if not name_key or not addr_key:
         raise HTTPException(status_code=400, detail="Súbor CSV musí obsahovať stĺpce name/nazov a address/adresa")
 
+    data_rows = list(islice(reader, CSV_IMPORT_MAX_ROWS + 1))  # stops reading at the first row over the limit
+    if len(data_rows) > CSV_IMPORT_MAX_ROWS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Súbor CSV má príliš veľa riadkov (viac ako {CSV_IMPORT_MAX_ROWS}), najviac je {CSV_IMPORT_MAX_ROWS} dátových riadkov",
+        )
+
     settings_row = ensure_settings_row(db)
     created = 0
     updated = 0
     failed = 0
     errors: list[dict] = []
 
-    for row_idx, row in enumerate(reader, start=2):
+    for row_idx, row in enumerate(data_rows, start=2):
         name = (row.get(name_key) or "").strip()
         address = (row.get(addr_key) or "").strip()
         if not name or not address:
@@ -1569,6 +1607,7 @@ def export_trips_xlsx(
 
     settings_row = ensure_settings_row(db)
     workbook = _load_template_workbook(target_month_plan.year)
+    filled_sheets: list = []
     year_plans = (
         db.query(models.MonthPlan)
         .options(joinedload(models.MonthPlan.vehicle), joinedload(models.MonthPlan.driver))
@@ -1590,6 +1629,8 @@ def export_trips_xlsx(
         rows = query.order_by(models.Trip.trip_date.asc(), models.Trip.id.asc()).all()
         sheet = _resolve_template_sheet(workbook, plan.month, plan.year)
         _fill_template_month_sheet(sheet, plan, rows, settings_row.company_name)
+        filled_sheets.append(sheet)
+    stamp_unfilled_month_headers(workbook, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     stream = BytesIO()
     workbook.save(stream)
@@ -1734,6 +1775,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
 
     settings_row = ensure_settings_row(db)
     wb = _load_template_workbook(target_month_plan.year)
+    filled_sheets: list = []
     for plan in year_plans:
         trips = (
             db.query(models.Trip)
@@ -1744,6 +1786,8 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
         )
         sheet = _resolve_template_sheet(wb, plan.month, plan.year)
         _fill_template_month_sheet(sheet, plan, trips, settings_row.company_name)
+        filled_sheets.append(sheet)
+    stamp_unfilled_month_headers(wb, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     refuels = (
         db.query(models.Refuel)
