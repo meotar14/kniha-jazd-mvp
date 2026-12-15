@@ -53,3 +53,91 @@ def test_restore_line_exists_and_label_makes_no_static_promise():
     label = re.search(r'<label>\s*<input id="backup_replace"[^>]*/>\s*([^<]*)</label>', HTML).group(1)
     assert "len zlúčia" not in label
     assert re.search(r'addEventListener\("change"[^\n]*\n[^\n]*\n[^\n]*backup_replace[^\n]*backup_sections_import[^\n]*updateRestoreLine', SCRIPT)
+
+
+# ---------------------------------------------------------------- 2: downloads through apiFetch + blob
+
+DL_STUBS = """
+const events = []; let reply = null, shownErrors = [], gate = null, downloadRunning = false;
+const sel = { button: null };
+const anchor = { href: "", download: "", click() { events.push("click:" + this.download + ":" + this.href); }, remove() { events.push("anchor-removed"); }, style: {} };
+const document = { activeElement: null, body: { appendChild() {} }, createElement: tag => anchor, querySelector: s => sel.button };
+const URL = { createObjectURL: b => { events.push("url:" + b.size); return "blob:x"; }, revokeObjectURL: u => events.push("revoked") };
+let timers = []; const setTimeout = (fn, ms) => { timers.push(fn); return 1; };
+async function apiFetch(path) { events.push("fetch:" + path); if (gate) await gate; if (reply === "throw") throw Object.assign(new Error("Spojenie so serverom zlyhalo."), { network: true }); return reply; }
+function readApiPayload(res) { return res.text().then(t => { try { return JSON.parse(t); } catch (_) { return t; } }); }
+function apiErrorText(status, payload) { return `E${status}:` + (payload && payload.detail || payload); }
+function apiFailure(status, payload) { const e = new Error(apiErrorText(status, payload)); e.status = status; return e; }
+function showError(e) { shownErrors.push(e && e.message || String(e)); }
+function mk(status, body, cd) { return { ok: status < 400, status, headers: { get: n => (n.toLowerCase() === "content-disposition" ? cd : null) }, blob: async () => ({ size: body.length }), text: async () => body }; }
+"""
+DL_FUNCS = ["downloadFileName", "downloadBusy", "openDownload"]
+
+
+@needs_node
+def test_download_200_reads_the_blob_and_clicks_a_link_with_the_server_file_name():
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      reply = mk(200, "abcdef", 'attachment; filename="jazdy_2026-03.csv"');
+      await openDownload("/month-plans/3/trips.csv?mode=all");
+      const first = events.splice(0); const t1 = timers.length; timers.forEach(f => f());
+      reply = mk(200, "xyz", "attachment; filename*=UTF-8''J%C3%A1zdy%20marec.xlsx");
+      await openDownload("/trips.xlsx?a=1"); const second = events.splice(0);
+      reply = mk(200, "xyz", null);
+      await openDownload("/backup/export?sections=trips"); const third = events.splice(0);
+      console.log(JSON.stringify({ first, second, third, errors: shownErrors, t1 }));
+    """)
+    assert out["first"][:3] == ["fetch:/month-plans/3/trips.csv?mode=all", "url:6", "click:jazdy_2026-03.csv:blob:x"], out
+    assert out["t1"] == 1 and "revoked" in out["first"] + ["revoked"]
+    assert "click:Jázdy marec.xlsx:blob:x" in out["second"], out["second"]
+    assert any(e.startswith("click:") and ":blob:x" in e and e.split(":")[1] for e in out["third"]), out["third"]  # a fallback name from the url
+    assert out["errors"] == []
+
+
+@needs_node
+def test_download_revokes_the_object_url_after_a_tick():
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      reply = mk(200, "abc", 'attachment; filename="a.csv"');
+      await openDownload("/a.csv"); const before = events.slice(); timers.forEach(f => f());
+      console.log(JSON.stringify({ before, after: events.slice() }));
+    """)
+    assert "revoked" not in out["before"] and out["after"][-1] == "revoked"
+
+
+@needs_node
+def test_download_errors_are_slovak_lines_and_never_open_anything():
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      const res = {};
+      for (const [k, r] of [["401", mk(401, '{"detail":"Treba sa prihlásiť."}')], ["404", mk(404, '{"detail":"Plán sa nenašiel."}')], ["422", mk(422, '{"detail":"Zlý rok."}')], ["empty", mk(200, "", 'attachment; filename="a.csv"')], ["throw", "throw"]]) {
+        reply = r; events.length = 0; shownErrors.length = 0;
+        await openDownload("/x.csv");
+        res[k] = { clicked: events.some(e => e.startsWith("click:")), errors: shownErrors.slice() };
+      }
+      console.log(JSON.stringify(res));
+    """)
+    for k in ("401", "404", "422", "empty", "throw"):
+        assert out[k]["clicked"] is False, k
+    assert out["404"]["errors"] == ["E404:Plán sa nenašiel."] and out["422"]["errors"] == ["E422:Zlý rok."]
+    assert out["401"]["errors"] == [] or out["401"]["errors"] == ["E401:Treba sa prihlásiť."]  # showError itself is silent on 401 (status on the error)
+    assert len(out["empty"]["errors"]) == 1 and "prázdny" in out["empty"]["errors"][0]
+    assert len(out["throw"]["errors"]) == 1
+
+
+@needs_node
+def test_download_in_flight_guard_and_button_state():
+    out = run_node(DL_STUBS, DL_FUNCS, """
+      const btn = { disabled: false, textContent: "Exportovať", isConnected: true, setAttribute() {}, removeAttribute() {} };
+      sel.button = btn;
+      let release; gate = new Promise(r => { release = r; });
+      reply = mk(200, "ab", 'attachment; filename="a.csv"');
+      const p1 = openDownload("/a.csv", "downloadReportCsv");
+      const p2 = openDownload("/a.csv", "downloadReportCsv");
+      const during = { disabled: btn.disabled, text: btn.textContent, fetches: events.filter(e => e.startsWith("fetch:")).length };
+      release(); await p1; await p2;
+      console.log(JSON.stringify({ during, after: { disabled: btn.disabled, text: btn.textContent }, fetches: events.filter(e => e.startsWith("fetch:")).length }));
+    """)
+    assert out["during"] == {"disabled": True, "text": "Sťahujem…", "fetches": 1}, out
+    assert out["after"] == {"disabled": False, "text": "Exportovať"} and out["fetches"] == 1
+
+
+def test_no_window_open_and_no_session_precheck_remain():
+    assert "window.open(" not in SCRIPT and "function sessionState" not in SCRIPT

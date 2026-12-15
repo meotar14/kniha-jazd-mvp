@@ -32,7 +32,7 @@ def enclosing_function(text, pos):
 
 def test_every_raw_fetch_sits_in_one_of_the_allowed_functions():
     # callApi and the three uploads go through apiFetch; only the wrapper, the session check, the login, the logout and the download guard fetch directly
-    allowed = {"apiFetch", "startPage", "submitLogin", "sessionAfterLogin", "signOut", "sessionState"}
+    allowed = {"apiFetch", "startPage", "submitLogin", "sessionAfterLogin", "signOut"}
     found = {enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"(?<![\w.])fetch\(", SCRIPT)}
     assert found <= allowed, found - allowed
     assert "apiFetch" in found
@@ -579,44 +579,15 @@ def test_admin_only_controls_carry_the_class_and_the_stylesheet_hides_them_unles
         assert not re.search(rf'admin-only[^>]*{name}|{name}[^>]*admin-only', HTML), name
 
 
-# ---------------------------------------------------------------- P6: every download is guarded by the session check
+# ---------------------------------------------------------------- P6: every download goes through one door (round 1: apiFetch + blob)
 
 DOWNLOAD_FUNCTIONS = ["downloadBackupJson", "downloadTripsCsv", "downloadTripsXlsx", "downloadMonthPlanFullXlsx", "downloadFilteredTripsCsv", "downloadFilteredTripsXlsx", "downloadReportCsv"]
-DOWNLOAD_STUBS = """
-const events = []; let status = 200, fetchThrows = false, prompts = 0;
-const window = { open(url, target) { events.push("open:" + url); } };
-async function fetch(path) { events.push("fetch:" + path); if (fetchThrows) throw new Error("net"); return { status }; }
-function onAuthLost() { prompts += 1; }
-function showError(m) { events.push("error:" + m); }
-"""
-
-
 def test_the_seven_downloads_use_openDownload_and_nothing_else_opens_a_window():
     for name in DOWNLOAD_FUNCTIONS:
         code = extract_function(SCRIPT, name)
         assert code and "openDownload(" in code and "window.open(" not in code, name
-    outside = [enclosing_function(SCRIPT, m.start()) for m in re.finditer(r"window\.open\(", SCRIPT)]
-    assert outside and set(outside) == {"openDownload"}, outside
-
-
-@needs_node
-def test_download_goes_through_only_after_a_200_session_check():
-    out = run_node(DOWNLOAD_STUBS, ["sessionState", "openDownload"], """
-      const runs = {};
-      for (const [label, st] of [["ok", 200], ["expired", 401], ["down", 503]]) {
-        events.length = 0; status = st;
-        await openDownload("/trips.csv?x=1");
-        runs[label] = events.slice();
-      }
-      events.length = 0; status = 200; fetchThrows = true;
-      await openDownload("/a.xlsx"); runs.net = events.slice();
-      console.log(JSON.stringify({ runs, prompts }));
-    """)
-    runs = out["runs"]
-    assert runs["ok"] == ["fetch:/auth/session", "open:/trips.csv?x=1"]                      # the check first, then the file
-    assert runs["expired"] == ["fetch:/auth/session"] and out["prompts"] == 1                 # 401: the file is never requested, the login card appears
-    assert runs["down"][0] == "fetch:/auth/session" and runs["down"][1].startswith("error:") and len(runs["down"]) == 2
-    assert runs["net"][0] == "fetch:/auth/session" and runs["net"][1].startswith("error:") and len(runs["net"]) == 2
+    # round 1: the file is fetched through apiFetch and saved through a link; no window is opened at all (behaviour tests: test_ui_round1_080.py)
+    assert "window.open(" not in SCRIPT
 
 
 # ---------------------------------------------------------------- P7: the Sviatky list scrolls inside a fixed height

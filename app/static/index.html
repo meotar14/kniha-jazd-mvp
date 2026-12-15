@@ -2749,7 +2749,7 @@
         const sections = getSelectedBackupSections("backup_sections_export");
         if (!sections.length) { showError("Vyber aspoň jednu sekciu na export."); return; }
         const query = sections.map(s => `sections=${encodeURIComponent(s)}`).join("&");
-        openDownload(`/backup/export?${query}`);
+        openDownload(`/backup/export?${query}`, "downloadBackupJson");
       }
 
       // What the CURRENT choice will do (box + number of ticked sections): the line under the box and the confirm text come from here, so they cannot disagree.
@@ -3805,54 +3805,82 @@
         } catch (e) { showError(e); }
       }
 
-      // The cookie session is checked right before a file is opened (after an expiry the new tab would show raw JSON): 200 opens the file,
-      // 401 shows the login card, anything else is an error line. (Checked in Chromium: opening an empty tab first, to keep the click
-      // for Safari's popup blocker, left a blank tab behind after the download, so the order is: check, then open.)
-      async function sessionState() {
-        try {
-          const res = await fetch("/auth/session");
-          if (res.status === 200) return "ok";
-          if (res.status === 401) { onAuthLost(); return "login"; }
-        } catch (_) { /* falls through: the server did not answer */ }
-        return "error";
+      // ONE door for the seven downloads (all answer with Content-Disposition: attachment). The file is fetched with apiFetch (a 401 opens the login card through the
+      // normal path and the typed work stays; any other failure is a Slovak line, never JSON in a new tab), read as a blob and saved through a hidden link.
+      // (A window.open after an awaited check can be blocked by iPhone/iPad Safari, the user activation is gone by then.)
+      let downloadRunning = false;
+
+      function downloadFileName(header, url) {
+        const h = String(header || "");
+        let m = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(h);
+        if (m) { try { return decodeURIComponent(m[1].trim()); } catch (_) { /* falls through to the plain name */ } }
+        m = /filename\s*=\s*"([^"]+)"/.exec(h) || /filename\s*=\s*([^;]+)/.exec(h);
+        if (m && m[1].trim()) return m[1].trim();
+        const path = String(url).split("?")[0].replace(/\/+$/, "");
+        const parts = path.split("/").filter(Boolean);
+        const last = parts[parts.length - 1] || "subor";
+        return last.includes(".") ? last : `${parts.length > 1 ? parts[parts.length - 2] + "-" : ""}${last}.json`;
       }
 
-      async function openDownload(url) {
-        const state = await sessionState();
-        if (state === "ok") { window.open(url, "_blank"); return; }
-        if (state === "error") showError("Server neodpovedá, súbor sa neotvoril. Skús to znova.");
+      function downloadBusy(button, on) {
+        if (!button) return;
+        if (on) { button.__label = button.textContent; button.disabled = true; button.textContent = "Sťahujem…"; }
+        else { button.disabled = false; if (button.__label !== undefined) button.textContent = button.__label; delete button.__label; }
+      }
+
+      async function openDownload(url, caller) {
+        if (downloadRunning) return;
+        downloadRunning = true;
+        const button = caller ? document.querySelector(`button[onclick^="${caller}("]`) : null;
+        downloadBusy(button, true);
+        try {
+          const res = await apiFetch(url);
+          if (!res.ok) { showError(apiFailure(res.status, await readApiPayload(res))); return; }
+          const blob = await res.blob();
+          if (!blob || !blob.size) { showError("Súbor je prázdny, nestiahol sa. Skús to znova."); return; }
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = downloadFileName(res.headers && res.headers.get("Content-Disposition"), url);
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          const objectUrl = link.href;
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch (e) { showError(e); }
+        finally { downloadRunning = false; downloadBusy(button, false); }
       }
 
       function downloadTripsCsv() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        openDownload(`/month-plans/${id}/trips.csv?mode=all`);
+        openDownload(`/month-plans/${id}/trips.csv?mode=all`, "downloadTripsCsv");
       }
 
       function downloadTripsXlsx() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export jázd."); return; }
-        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`);
+        openDownload(`/month-plans/${id}/trips.xlsx?mode=all`, "downloadTripsXlsx");
       }
 
       function downloadMonthPlanFullXlsx() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export."); return; }
-        openDownload(`/month-plans/${id}/full-export.xlsx`);
+        openDownload(`/month-plans/${id}/full-export.xlsx`, "downloadMonthPlanFullXlsx");
       }
 
       function downloadFilteredTripsCsv() {
-        openDownload(`/trips.csv?${buildTripsQuery()}`);
+        openDownload(`/trips.csv?${buildTripsQuery()}`, "downloadFilteredTripsCsv");
       }
 
       function downloadFilteredTripsXlsx() {
-        openDownload(`/trips.xlsx?${buildTripsQuery()}`);
+        openDownload(`/trips.xlsx?${buildTripsQuery()}`, "downloadFilteredTripsXlsx");
       }
 
       function downloadReportCsv() {
         const id = Number(x_mid.value || 0);
         if (!id) { showError("Vyber mesačný plán na export reportu."); return; }
-        openDownload(`/month-plans/${id}/report.csv`);
+        openDownload(`/month-plans/${id}/report.csv`, "downloadReportCsv");
       }
 
       async function deleteHoliday(id) {
