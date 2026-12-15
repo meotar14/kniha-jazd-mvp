@@ -353,7 +353,7 @@ def test_sign_out_reloads_only_after_a_confirmed_success():
 const shown = []; function showError(m) { shown.push(m); }
 let logoutStatus = 204;
 async function fetch(path, cfg) { posted.push(path + " " + cfg.method); if (logoutFails) throw new Error("net"); return { status: logoutStatus, ok: logoutStatus < 400, text: async () => "" }; }
-""", ["signOut"], """
+""", ["auth", "signOut"], """
       const rows = {};
       await signOut(); rows.ok = { reloads: reloads.length, shown: shown.splice(0) };
       for (const st of [500, 403]) { logoutStatus = st; const before = reloads.length; await signOut(); rows[st] = { reloaded: reloads.length - before, shown: shown.splice(0) }; }

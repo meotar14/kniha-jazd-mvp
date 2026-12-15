@@ -460,6 +460,7 @@
       .login-error { margin: 0 0 12px; color: var(--danger); font-weight: 700; font-size: var(--fs-label); }
       .login-error:empty { display: none; }
       .login-submit { min-height: 52px; border-radius: 14px; font-size: 17px; margin-bottom: 6px; }
+      .login-secondary { background: transparent; }
       .login-submit[aria-disabled="true"], .account-form button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
       .login-submit[aria-busy="true"]::before { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: login-spin 0.8s linear infinite; }
       @keyframes login-spin { to { transform: rotate(360deg); } }
@@ -1070,6 +1071,7 @@
             <input id="change_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
             <p class="login-error" id="change_error" role="alert"></p>
             <button id="change_submit" class="btn-primary login-submit" type="submit">Zmeniť heslo</button>
+            <button id="change_signout" class="login-submit login-secondary" type="button" onclick="signOut()">Odhlásiť sa</button>
           </form>
         </div>
         <div class="login-pane pane-error">
@@ -4202,7 +4204,11 @@
       async function signOut() {
         let confirmed = false;
         try { const res = await fetch("/auth/logout", { method: "POST" }); confirmed = res.status === 204; } catch (_) { /* not confirmed: said below */ }
-        if (!confirmed) { showError("Odhlásenie sa nepodarilo, skús to znova."); return; }   // the server answers 204 also without a session; anything else means the session may still be alive
+        if (!confirmed) {
+          const text = "Odhlásenie sa nepodarilo, skús to znova.";
+          if (auth.prompting) change_error.textContent = text; else showError(text);   // the page behind the login card is inert: the line of the card is the one that can be seen
+          return;
+        }   // the server answers 204 also without a session; anything else means the session may still be alive
         location.reload();
       }
 

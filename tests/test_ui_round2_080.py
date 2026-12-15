@@ -117,3 +117,26 @@ def test_emergency_name_gets_the_server_text_once_and_a_usable_form_other_names_
     assert out["emergency"] == {"wait": None, "ring": False, "aria": None, "err": "Prihlásenie je dočasne zamknuté, skús o 30 s."}, out
     assert out["retried"] is True
     assert out["other"] == {"wait": 30, "ring": True, "aria": "true"}, out
+
+
+# ---------------------------------------------------------------- V2: the forced-change card has a way out
+
+def test_forced_change_card_has_a_visible_sign_out_button():
+    card = HTML[HTML.index('<form id="change_form"'):HTML.index("</form>", HTML.index('<form id="change_form"'))]
+    assert re.search(r'<button id="change_signout"[^>]*type="button"[^>]*onclick="signOut\(\)">Odhlásiť sa</button>', card)
+    assert card.index('id="change_submit"') < card.index('id="change_signout"')   # the main action first, the way out after it
+
+
+@needs_node
+def test_sign_out_from_the_card_shows_a_failure_in_the_card_not_behind_it():
+    out = run_node("""
+const shown = []; function showError(m) { shown.push(m); } const change_error = { textContent: "" }; const location = { reload() { shown.push("reload"); } };
+async function fetch() { return { status: 500 }; }
+""", ["auth", "signOut"], """
+      auth.prompting = true; await signOut();
+      const inCard = { err: change_error.textContent, shown: shown.splice(0) };
+      auth.prompting = false; await signOut();
+      console.log(JSON.stringify({ inCard, plain: shown }));
+    """)
+    assert out["inCard"] == {"err": "Odhlásenie sa nepodarilo, skús to znova.", "shown": []}
+    assert out["plain"] == ["Odhlásenie sa nepodarilo, skús to znova."]
