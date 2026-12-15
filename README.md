@@ -160,7 +160,7 @@ Každý zápis (okrem `GET`, `HEAD` a `OPTIONS`) aplikácia kontroluje vždy, aj
 - Čo nastaviť: nič povinné. Doterajšie `APP_USERNAME` a `APP_PASSWORD` ostávajú ako núdzový účet. Voliteľne `APP_PUBLIC_ORIGIN` (ak sa aplikácia otvára cez HTTPS pred reverzným proxy).
 - `docker-compose.yml` z tohto repozitára už odovzdáva nové premenné ako `${PREMENNÁ:-}` a nehlási chybu pri prázdnom `APP_USERNAME`, ak je zadaný súbor. Ak máš VLASTNÝ súbor Compose (napríklad stack v Portaineri), pridaj do prostredia služby `api` riadky `APP_USERNAME_FILE`, `APP_PASSWORD_FILE`, `APP_PUBLIC_ORIGIN` a `APP_HASH_CONCURRENCY` (každý v tvare `NÁZOV: ${NÁZOV:-}`), ak ich chceš používať. Bez nich zostane všetko pri starom.
 - Prehliadač, ktorý si zapamätal staré prihlasovacie okno, posiela uložené Basic údaje ďalej. Pre núdzový účet to funguje; aby sa objavilo prihlasovacie okno stránky, zavri prehliadač a otvor stránku znova.
-- Návrat: ak je potrebný, nasaď image so značkou `v0.7.0`. Tabuľky `users` a `sessions` ostanú v databáze nevyužité a 0.7.0 ich neťahá.
+- Návrat: ak je potrebný, nasaď image so značkou `v0.7.0`. Tabuľky `users` a `sessions` ostanú v databáze nevyužité a 0.7.0 ich nepoužíva.
 
 ## Ďalšie zmeny 0.8.0 viditeľné pre prevádzku a API
 
