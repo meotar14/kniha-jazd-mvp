@@ -2202,7 +2202,7 @@
       }
 
       // The server answers 403 with "Na túto akciu treba oprávnenie správcu." when an admin-only call comes from a session that is no longer admin (the role was changed while the page stayed open).
-            async function onNotAdmin() {
+      async function onNotAdmin() {
         if (!auth.session || auth.session.role !== "admin" || auth.roleChecking) return;   // a page that does not think it is admin has nothing to correct
         auth.roleChecking = true;
         try {
