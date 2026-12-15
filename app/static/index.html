@@ -1627,23 +1627,24 @@
       }
 
       // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
-      function announce(text, isError = false) {
+      function announce(text, isError = false, sticky = false) {
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
         target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
         target.textContent = text;
-        if (target === action_status && typeof trackStatus === "function") trackStatus(isError);
+        if (target === action_status && typeof trackStatus === "function") trackStatus(isError, setTimeout, clearTimeout, sticky);
         target.classList.toggle("error", Boolean(isError));
       }
 
       // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.
       const STATUS_RESULT_MS = 6000;
       let statusTimer = null;
-      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout) {
+      // `sticky`: a result that must be read (rows the import skipped) stays until it is dismissed, like an error.
+      function trackStatus(isError, setT = setTimeout, clearT = clearTimeout, sticky = false) {
         action_bar.classList.add("show");
         action_bar.classList.toggle("error", Boolean(isError));
         clearT(statusTimer);
-        statusTimer = isError ? null : setT(clearStatus, STATUS_RESULT_MS);
+        statusTimer = isError || sticky ? null : setT(clearStatus, STATUS_RESULT_MS);
       }
 
       function clearStatus() {
@@ -2117,8 +2118,13 @@
           // the reasons the server gives per row (row 1 is the header); an entry can belong to a row that was still imported
           const problems = Array.isArray(data.errors) ? data.errors.filter(e => e && e.reason) : [];
           if (!problems.length) return counts;
-          const shown = problems.slice(0, 5).map(e => (e.row ? `riadok ${e.row}: ` : "") + e.reason).join("; ");
-          const more = problems.length > 5 ? ` a ďalších ${problems.length - 5}.` : ".";
+          const first = problems.slice(0, 5);
+          const shown = first.map(e => (e.row ? `riadok ${e.row}: ` : "") + e.reason).join("; ");
+          // the server counts the ROWS with a problem (problem_rows; one row can have two reasons and only the first 100 entries are listed);
+          // an older server gives no such count: then the entries are counted
+          const shownRows = new Set(first.map((e, i) => (e.row ? `r${e.row}` : `e${i}`))).size;
+          const left = typeof data.problem_rows === "number" ? data.problem_rows - shownRows : problems.length - first.length;
+          const more = left > 0 ? ` a ďalších ${left}.` : ".";
           return `${counts} Riadky s problémom: ${shown}${more}`;
         }
         if (data.id && data.name) return `Uložené: ${data.name} (ID ${data.id}).`;
@@ -2128,7 +2134,9 @@
 
       function show(data) {
         out.textContent = prettyLog(data);
-        announce(plainMessage(data));
+        // an import that skipped rows says why; that stays on screen until it is dismissed (the technical log keeps it as well)
+        const withProblems = Boolean(data && typeof data === "object" && data.created !== undefined && data.failed !== undefined && Array.isArray(data.errors) && data.errors.length);
+        announce(plainMessage(data), false, withProblems);
         // the result of the generation is also said right at its button
         if (data && typeof data === "object" && data.generated_trips !== undefined && typeof generate_msg !== "undefined") generate_msg.textContent = plainMessage(data);
       }
@@ -3047,7 +3055,8 @@
       // (reasons grouped, a repeated one with its count); otherwise the answer is handed on unchanged.
       function bulkDeleteMessage(result) {
         const skipped = result && Array.isArray(result.skipped) ? result.skipped : [];
-        if (!skipped.length || typeof result.deleted !== "number") return result;
+        if (!result || typeof result.deleted !== "number") return result;
+        if (!skipped.length) return `Zmazané: ${result.deleted}.`;
         const counts = new Map();
         skipped.forEach(s => counts.set(s.reason, (counts.get(s.reason) || 0) + 1));
         const reasons = Array.from(counts, ([reason, n]) => (n > 1 ? `${n}× ${reason}` : reason)).join(", ");
@@ -3470,7 +3479,8 @@
         const plan = prepareBulkDelete("plans", plansCache, "Vyber aspoň jeden plán.", "vybrané plány");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(bulkDeleteMessage(await callApi("/month-plans/bulk-delete", "POST", { ids }))); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); } catch (e) { showError(e); }
+        // the message is said again after the reloads: a changed context plan clears the status line while the lists are redrawn
+        try { const message = bulkDeleteMessage(await callApi("/month-plans/bulk-delete", "POST", { ids })); show(message); clearSelection("plans"); await loadMonthPlans(); await loadTripsFiltered(); clearRefuelsView(); show(message); } catch (e) { showError(e); }
       }
 
       async function editTrip(id, givenRow = null) {
@@ -3542,7 +3552,7 @@
         if (!ids.length) { showError(hidden ? "Vybrané jazdy nie sú v aktuálnom zozname, nič sa nezmaže." : "Vyber aspoň jednu jazdu."); return; }
         const hiddenNote = hidden ? ` (Mimo aktuálneho zoznamu sa nezmaže: ${hidden}.)` : "";
         if (!confirm(`Zmazať vybrané jazdy (počet: ${ids.length})?${hiddenNote}`)) return;
-        try { show(bulkDeleteMessage(await callApi("/trips/bulk-delete", "POST", { ids }))); clearSelection("trips"); await loadTripsFiltered(); } catch (e) { showError(e); }
+        try { const message = bulkDeleteMessage(await callApi("/trips/bulk-delete", "POST", { ids })); show(message); clearSelection("trips"); await loadTripsFiltered(); show(message); } catch (e) { showError(e); }
       }
 
       async function editRefuel(id, givenRow = null) {
@@ -3587,7 +3597,7 @@
         const plan = prepareBulkDelete("refuels", refuelsCache, "Vyber aspoň jedno tankovanie.", "vybrané tankovania");
         if (!plan || !confirm(plan.confirmText)) return;
         const ids = plan.ids;
-        try { show(bulkDeleteMessage(await callApi("/refuels/bulk-delete", "POST", { ids }))); clearSelection("refuels"); await loadRefuelsByMonth(); } catch (e) { showError(e); }
+        try { const message = bulkDeleteMessage(await callApi("/refuels/bulk-delete", "POST", { ids })); show(message); clearSelection("refuels"); await loadRefuelsByMonth(); show(message); } catch (e) { showError(e); }
       }
 
       async function generateMonth() {

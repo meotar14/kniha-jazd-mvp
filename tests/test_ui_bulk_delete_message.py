@@ -23,15 +23,19 @@ def test_nothing_deleted_and_all_skipped_still_says_so():
     assert msg == "Zmazané: 0. Preskočené: 1 (používa sa v mesačných plánoch).", msg
 
 
-def test_without_skipped_rows_the_answer_is_handed_on_unchanged():
+def test_without_skipped_rows_the_count_is_still_said():
+    # Changed in 0.8.0 FIXES-PAGE (Y3): this test pinned "handed on unchanged", which made every bulk delete without skipped rows say "Hotovo."
+    # (the page turns raw JSON into "Hotovo."). The owner wants clear delete messages with the number. A non-numeric `deleted` is still handed on.
     out = run_node("", ["bulkDeleteMessage"], """
-        const a = {deleted: 3}, b = {deleted: 3, skipped: []};
-        console.log(JSON.stringify({ a: bulkDeleteMessage(a) === a, b: bulkDeleteMessage(b) === b, t: bulkDeleteMessage({deleted: true}) }));""")
-    assert out == {"a": True, "b": True, "t": {"deleted": True}}, out
+        const t = {deleted: true};
+        console.log(JSON.stringify({ a: bulkDeleteMessage({deleted: 3}), b: bulkDeleteMessage({deleted: 3, skipped: []}), t: bulkDeleteMessage(t) === t }));""")
+    assert out == {"a": "Zmazané: 3.", "b": "Zmazané: 3.", "t": True}, out
 
 
 def test_every_bulk_delete_goes_through_the_message():
     from ui_helpers import inline_script
     script = inline_script()
     for endpoint in ["vehicles", "drivers", "customers", "month-plans", "trips", "refuels"]:
-        assert f'show(bulkDeleteMessage(await callApi("/{endpoint}/bulk-delete"' in script, endpoint
+        # FIXES-PAGE (Y3): plans, trips and refuels keep the message in a constant and say it again after the list reload (the reload can clear the line),
+        # so the `show(` in front of the call moved; the call is still wrapped by bulkDeleteMessage.
+        assert f'bulkDeleteMessage(await callApi("/{endpoint}/bulk-delete"' in script, endpoint
