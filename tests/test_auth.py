@@ -19,28 +19,7 @@ from helpers import backup_file
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
 EXEMPT = {("GET", "/health"), ("GET", "/meta")}
-CHALLENGE = 'Basic realm="Kniha jázd", charset="UTF-8"'
-# The real response carries the challenge as UTF-8 bytes; TestClient/httpx cannot hold a non-ASCII header value,
-# so the clients below see it with the non-ASCII character escaped. The exact bytes are pinned in test_challenge_bytes.
-CHALLENGE_SEEN = CHALLENGE.encode("ascii", "backslashreplace").decode()
-
-
-class _AsciiHeaders:
-    """Test-only ASGI shim: lets TestClient read a UTF-8 response header (escaped as \\xNN)."""
-
-    def __init__(self, inner):
-        self.inner = inner
-
-    def __getattr__(self, name):
-        return getattr(self.inner, name)
-
-    async def __call__(self, scope, receive, send):
-        async def fixed(message):
-            if message["type"] == "http.response.start":
-                message = {**message, "headers": [(k, v.decode("utf-8").encode("ascii", "backslashreplace")) for k, v in message["headers"]]}
-            await send(message)
-
-        await self.inner(scope, receive, fixed)
+CHALLENGE = 'Basic realm="Kniha jazd", charset="UTF-8"'
 
 
 @pytest.fixture(autouse=True)
@@ -53,12 +32,12 @@ def _no_failure_delay(monkeypatch):
 @pytest.fixture
 def anon(client):
     """Unauthenticated client on the real app (DB override comes from the `client` fixture)."""
-    return TestClient(_AsciiHeaders(app), headers={})
+    return TestClient(app, headers={})
 
 
 def assert_challenge(r):
     assert r.status_code == 401, (r.request.method, r.request.url, r.status_code, r.text[:200])
-    assert r.headers["www-authenticate"] == CHALLENGE_SEEN
+    assert r.headers["www-authenticate"] == CHALLENGE
     if r.request.method != "HEAD":  # a HEAD response has no body
         assert r.json() == {"detail": "Treba sa prihlásiť."}
 
@@ -123,23 +102,10 @@ def test_scheme_is_case_insensitive(anon):
     assert anon.get("/trips", headers={"Authorization": GOOD["Authorization"].replace("Basic", "basic")}).status_code == 200
 
 
-def test_challenge_bytes_are_utf8():
-    sent = []
-
-    async def run():
-        async def receive():
-            return {"type": "http.request", "body": b"", "more_body": False}
-
-        async def send(message):
-            sent.append(message)
-
-        scope = {"type": "http", "method": "GET", "path": "/trips", "query_string": b"", "headers": [], "http_version": "1.1"}
-        await app(scope, receive, send)
-
-    asyncio.run(run())
-    start = sent[0]
-    assert start["status"] == 401
-    assert (b"www-authenticate", 'Basic realm="Kniha jázd", charset="UTF-8"'.encode("utf-8")) in start["headers"]
+def test_challenge_header_is_exact_and_ascii(anon):
+    r = anon.get("/trips")
+    assert r.headers["www-authenticate"] == 'Basic realm="Kniha jazd", charset="UTF-8"'
+    assert r.headers["www-authenticate"].isascii()
 
 
 # ---- RFC 7617 and UTF-8 -------------------------------------------------------------------------------------
@@ -154,7 +120,7 @@ def _mini(username, password):
         return {"ok": True}
 
     mini.add_middleware(BasicAuthMiddleware, username=username, password=password)
-    return TestClient(_AsciiHeaders(mini), headers={})
+    return TestClient(mini, headers={})
 
 
 def test_first_colon_splits_so_password_may_contain_colon():
@@ -186,10 +152,10 @@ def test_health_and_meta_are_open(anon):
 
 
 def test_head_on_exempt_paths_passes_the_gate(anon):
-    # HEAD is exempt from the login; the app itself has no HEAD handler for them (405), which is not a login answer
+    # HEAD is exempt from the login; the app has no HEAD handler for them, so its own answer is 405 (not a login answer)
     for path in ("/health", "/meta"):
         r = anon.head(path)
-        assert r.status_code != 401 and "www-authenticate" not in r.headers
+        assert r.status_code == 405 and "www-authenticate" not in r.headers, path
 
 
 @pytest.mark.parametrize(
@@ -217,10 +183,48 @@ DRIVER = {"full_name": "Csrf Driver", "license_number": "CSRF-1"}
 
 def test_cross_site_post_with_valid_credentials_is_403(anon):
     for h in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "http://evil.example"},
-              {"Origin": "null"}, {"Origin": "http://testserver:9999"}, {"Origin": "https://testserver"} if False else {"Origin": "http://evil.example", "Sec-Fetch-Site": "none"}):
+              {"Origin": "null"}, {"Origin": "http://testserver:9999"},
+              {"Sec-Fetch-Site": "cross-site", "Origin": "http://testserver"}):
         r = anon.post("/drivers", json=DRIVER, headers={**GOOD, **h})
         assert r.status_code == 403, h
         assert r.json() == {"detail": "Požiadavka z inej stránky sa nepovolila."}
+
+
+def test_sec_fetch_site_present_decides_alone_origin_and_host_are_not_compared(anon):
+    # behind a proxy that changes Host the browser still says same-origin; Origin must not be compared then
+    for i, h in enumerate(({"Sec-Fetch-Site": "same-origin", "Host": "proxy.internal", "Origin": "https://kniha.example"},
+                           {"Sec-Fetch-Site": "none", "Origin": "http://elsewhere.example"})):
+        r = anon.post("/drivers", json={**DRIVER, "license_number": f"SF-{i}"}, headers={**GOOD, **h})
+        assert r.status_code == 200, (h, r.text)
+
+
+@pytest.mark.parametrize(
+    "origin,host,blocked",
+    [
+        ("http://evil.example", "testserver", True),
+        ("http://testserver", "testserver", False),
+        ("http://testserver:8014", "testserver:8014", False),
+        ("http://testserver:8014", "testserver", True),
+        ("http://TESTSERVER:8014", "testserver:8014", False),
+        ("http://testserver:8014", "TestServer:8014", False),
+        ("http://[::1]:8000", "[::1]:8000", False),
+        ("http://[::1]:8000", "[::1]:9000", True),
+        ("null", "testserver", True),
+        ("", "testserver", True),
+    ],
+)
+def test_without_sec_fetch_site_origin_must_equal_host(origin, host, blocked):
+    from app.auth import BasicAuthMiddleware
+
+    scope = {"method": "POST", "headers": [(b"origin", origin.encode()), (b"host", host.encode())]}
+    assert BasicAuthMiddleware._is_cross_site(scope) is blocked
+
+
+def test_neither_header_passes_and_safe_methods_are_never_blocked():
+    from app.auth import BasicAuthMiddleware
+
+    assert BasicAuthMiddleware._is_cross_site({"method": "POST", "headers": [(b"host", b"testserver")]}) is False
+    assert BasicAuthMiddleware._is_cross_site({"method": "GET", "headers": [(b"origin", b"http://evil.example")]}) is False
 
 
 def test_cross_site_multipart_import_and_delete_and_put_are_403(anon):
@@ -270,12 +274,34 @@ def test_failure_waits_before_answering(monkeypatch):
 
 
 def test_default_failure_delay_is_one_second():
-    import importlib
+    # the autouse fixture sets the constant to 0 for the other tests; read the real value from a fresh import
+    code = "import app.auth as a; print(a.AUTH_FAILURE_DELAY_SECONDS)"
+    import os
 
+    env = {k: v for k, v in os.environ.items()}
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "1.0"
+
+
+def test_failed_http_request_awaits_the_delay_once_and_success_and_exempt_do_not(anon, monkeypatch):
     import app.auth
 
-    src = Path(app.auth.__file__).read_text(encoding="utf-8")
-    assert "AUTH_FAILURE_DELAY_SECONDS = 1.0" in src
+    calls = []
+
+    async def recorder(seconds):
+        calls.append(seconds)
+
+    monkeypatch.setattr(app.auth.asyncio, "sleep", recorder)
+    monkeypatch.setattr(app.auth, "AUTH_FAILURE_DELAY_SECONDS", 1.0)
+    assert anon.get("/trips").status_code == 401
+    assert calls == [1.0]
+    assert anon.get("/trips", headers=basic_header(TEST_USERNAME, TEST_PASSWORD + "x")).status_code == 401
+    assert calls == [1.0, 1.0]
+    assert anon.get("/trips", headers=GOOD).status_code == 200
+    assert anon.get("/health").status_code == 200 and anon.get("/meta").status_code == 200
+    assert anon.head("/health").status_code == 405
+    assert calls == [1.0, 1.0]
 
 
 def test_websocket_without_credentials_is_closed():
@@ -357,6 +383,9 @@ def _settings(**env):
         ("anna", "", "APP_PASSWORD"),
         ("anna", "krátke123", "APP_PASSWORD"),  # 9 characters
         ("an:na", "dlhe-heslo-123", "APP_USERNAME"),
+        ("   ", "dlhe-heslo-123", "APP_USERNAME"),
+        ("anna", " " * 10, "APP_PASSWORD"),
+        ("anna", "  abcdefgh  ", "APP_PASSWORD"),  # only 8 real characters
     ],
 )
 def test_settings_refuse_bad_credentials_and_name_the_variable_without_the_value(username, password, variable):
@@ -372,6 +401,20 @@ def test_settings_refuse_bad_credentials_and_name_the_variable_without_the_value
 def test_ten_character_password_is_accepted_and_not_in_repr():
     s = _settings(app_username="anna", app_password="1234567890")
     assert "1234567890" not in repr(s)
+
+
+def test_short_password_message_explains_edge_spaces():
+    from app.config import ConfigError
+
+    with pytest.raises(ConfigError, match="Medzery na začiatku a na konci sa nepočítajú."):
+        _settings(app_username="anna", app_password="  abcdefgh  ")
+
+
+def test_inner_space_counts_and_credentials_are_kept_exactly_as_configured():
+    s = _settings(app_username="anna", app_password="abcdef ghijkl")  # 12 characters with an inner space
+    assert s.app_password == "abcdef ghijkl"
+    s = _settings(app_username=" anna ", app_password="  abcdefghij  ")
+    assert (s.app_username, s.app_password) == (" anna ", "  abcdefghij  ")  # no strip at compare time
 
 
 def _import_with_env(env_extra, drop=()):

@@ -18,7 +18,7 @@ from .config import settings
 # A wrong or missing login waits this long before the 401 (slows down guessing). Tests set it to 0.
 AUTH_FAILURE_DELAY_SECONDS = 1.0
 
-CHALLENGE = 'Basic realm="Kniha jázd", charset="UTF-8"'
+CHALLENGE = 'Basic realm="Kniha jazd", charset="UTF-8"'
 UNAUTHORIZED_BODY = {"detail": "Treba sa prihlásiť."}
 CROSS_SITE_BODY = {"detail": "Požiadavka z inej stránky sa nepovolila."}
 
@@ -82,8 +82,10 @@ class BasicAuthMiddleware:
         if scope["method"] in SAFE_METHODS:
             return False
         fetch_site = _header(scope, b"sec-fetch-site")
-        if fetch_site is not None and fetch_site.strip().lower() not in ("same-origin", "none"):
-            return True
+        if fetch_site is not None:
+            # a browser sets it and a page cannot forge it; decided by it alone (a proxy may change Host)
+            return fetch_site.strip().lower() not in ("same-origin", "none")
+        # no Sec-Fetch headers (e.g. Chrome on a plain-HTTP LAN address): Origin, when sent, must equal Host
         origin = _header(scope, b"origin")
         if origin is not None:
             host = _header(scope, b"host") or ""
@@ -106,9 +108,7 @@ class BasicAuthMiddleware:
                 return
             if not self._credentials_ok(scope):
                 await asyncio.sleep(AUTH_FAILURE_DELAY_SECONDS)
-                response = JSONResponse(UNAUTHORIZED_BODY, status_code=401)
-                # Starlette would encode header values as latin-1; the challenge declares charset="UTF-8", so send UTF-8 bytes.
-                response.raw_headers.append((b"www-authenticate", CHALLENGE.encode("utf-8")))
+                response = JSONResponse(UNAUTHORIZED_BODY, status_code=401, headers={"WWW-Authenticate": CHALLENGE})
                 await response(scope, receive, send)
                 return
             if self._is_cross_site(scope):
