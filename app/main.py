@@ -41,6 +41,7 @@ from .exports import (
     format_refuels_sheet,
     stamp_unfilled_month_headers,
     _load_template_workbook,
+    neutralize_workbook_properties,
     _resolve_template_sheet,
     build_export_rows_for_mixed_trips,
     build_export_rows_for_month_plan,
@@ -1752,6 +1753,7 @@ def export_trips_xlsx(
     stamp_unfilled_month_headers(workbook, filled_sheets, target_month_plan.year, settings_row.company_name)
 
     stream = BytesIO()
+    neutralize_workbook_properties(workbook)
     workbook.save(stream)
     xlsx_content = stream.getvalue()
 
@@ -1934,6 +1936,7 @@ def export_month_plan_full_xlsx(month_plan_id: int, db: Session = Depends(get_db
     format_refuels_sheet(refuels_sheet)
 
     stream = BytesIO()
+    neutralize_workbook_properties(wb)
     wb.save(stream)
     filename = f"kniha_jazd_{target_month_plan.vehicle.plate_number}_{target_month_plan.year}_full_export.xlsx"
     return Response(
