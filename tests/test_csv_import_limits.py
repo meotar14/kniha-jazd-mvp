@@ -41,3 +41,20 @@ def test_exactly_1000_rows_still_imports(client, seed, db):
     assert r.json()["created"] == 1000 and r.json()["failed"] == 0, r.json()
     db.expire_all()
     assert db.query(models.Customer).count() == before + 1000
+
+
+def test_delimiter_vote_ignores_delimiters_inside_quotes(client, seed, db):
+    """0.7.0 B9: a header with two commas inside quotes and two real semicolons tied on raw counts and the comma won;
+    the quotes decide (the page vote is quote-aware too)."""
+    content = '"Názov, s.r.o.";"Adresa, mesto";distance_km\n"Firma, s.r.o.";"Ulica 1, Mesto";12\n'.encode("utf-8")
+    r = client.post(
+        "/customers/import-csv",
+        files={"file": ("c.csv", content, "text/csv")},
+        data={"name_column": "Názov, s.r.o.", "address_column": "Adresa, mesto"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["detected_columns"] == ["Názov, s.r.o.", "Adresa, mesto", "distance_km"], body
+    assert body["created"] == 1 and body["failed"] == 0, body
+    row = db.query(models.Customer).filter(models.Customer.name == "Firma, s.r.o.").one()
+    assert row.address == "Ulica 1, Mesto" and row.distance_from_base_km == 12

@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -926,7 +927,8 @@ def import_customers_csv(
         raise HTTPException(status_code=413, detail=f"Súbor CSV je príliš veľký, najviac je {CSV_IMPORT_MAX_BYTES // (1024 * 1024)} MB")
     content = raw.decode("utf-8-sig")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
-    delimiter = ";" if preview_line.count(";") > preview_line.count(",") else ","
+    unquoted_header = re.sub(r'"[^"]*"', "", preview_line)  # delimiters inside quoted text do not vote
+    delimiter = ";" if unquoted_header.count(";") > unquoted_header.count(",") else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="Súbor CSV nemá hlavičku")
