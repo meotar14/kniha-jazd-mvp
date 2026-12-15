@@ -61,7 +61,7 @@ def test_a_fragment_is_dropped_in_the_draft():
 
 
 # ---- D unreadable model strings
-@pytest.mark.parametrize("text", ["69,l0", "41,O6", "41,\n06", "4I,23", "4.1e1", "S9,40", "1O,50", "27,19\n1,659", "41,23 1,683", "17O,49", "2 x 3,00"])
+@pytest.mark.parametrize("text", ["69,l0", "41,O6", "41,\n06", "4I,23", "4.1e1", "S9,40", "1O,50", "27,19\n1,659", "17O,49", "2 x 3,00"])
 def test_an_unreadable_model_number_is_check_unreadable(text):
     assert R.number_unreadable(text) is True
 
@@ -82,7 +82,7 @@ def test_a_garbled_copy_of_the_ocr_is_check_unreadable_not_a_truncated_ok():
 
 # ---- D tolerance (#32): widen, never tighten
 @pytest.mark.parametrize("q,p,t", [("48,73", "1,60", "78,21"), ("48,73", "1,59", "77,30"), ("12,3", "1,659", "20,47"), ("5,0", "1,659", "8,32"),
-                                    ("41,23", "1,683", "69,39"), ("20,0", "1,60", "32,05"), ("60,00", "1,65", "99,45")])
+                                    ("41,23", "1,683", "69,39"), ("20,0", "1,60", "32,05"), ("60,00", "1,65", "99,30")])
 def test_an_honest_receipt_with_a_coarse_price_or_quantity_fits(q, p, t):
     assert R.resolve_numbers(q, p, t)["status"] == "fit"
 

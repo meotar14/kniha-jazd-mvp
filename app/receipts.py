@@ -410,6 +410,67 @@ def _tolerance(total: float) -> float:
     return max(0.05, 0.003 * total)
 
 
+def _decimals(text) -> int:
+    """Decimals AS PRINTED in the first number of `text` (`1,659` -> 3, `1,60` -> 2, `12,3` -> 1, `41` -> 0)."""
+    m = _NUMTOK.search(text) if isinstance(text, str) else None
+    if not m:
+        return 0
+    token = _NUM_SEPARATORS.sub("", m.group(0))
+    if "," in token and "." in token:
+        return len(token) - 1 - max(token.rfind(","), token.rfind("."))
+    for sep in ",.":
+        if token.count(sep) == 1:
+            return len(token.split(sep)[1])
+    return 0
+
+
+def tolerance_for(total: float, dp_q: int = 0, dp_p: int = 0, dp_t: int = 2, q: float | None = None, p: float | None = None) -> float:
+    """The old tolerance max(0.05, 0.3 %) WIDENED, never narrowed, by the rounding of the printed figures: a quantity
+    rounded to `dp_q` decimals and a price to `dp_p` change the product by q*0.5*10^-dp_p + p*0.5*10^-dp_q, the total
+    itself is rounded to `dp_t`, plus one cent."""
+    base = _tolerance(total)
+    if q is None or p is None:
+        return base
+    return max(base, q * 0.5 * 10 ** -dp_p + p * 0.5 * 10 ** -dp_q + 0.5 * 10 ** -dp_t + 0.01)
+
+
+def number_unreadable(text) -> bool:
+    """A model number string that cannot be trusted as ONE number: the first numeric token is followed (units, currency
+    and `m3` aside) by further digits, or a letter stands inside or glued in front of it (`69,l0`, `41,O6`, `41,\\n06`,
+    `4I,23`, `S9,40`, `4.1e1`). Such a string is `check`, never a truncated value marked ok."""
+    if not isinstance(text, str):
+        return False
+    t = norm_page(text)
+    m = _NUMTOK.search(t)
+    if not m:
+        return False
+    rest = re.sub(r"(?<![^\W\d_])m3(?![^\W\d_])", "", t[m.end():], flags=re.IGNORECASE)
+    if re.search(r"\d", rest):
+        return True
+    return re.search(r"(?<![^\W\d_])[^\W\d_]$", t[:m.start()]) is not None
+
+
+_NON_LITRE_UNIT = re.compile(r"(?<![^\W\d_])(kwh|kg|ks|stk|pcs|m3)(?![^\W\d_])", re.IGNORECASE)            # FROZEN
+_LITRE_TOKEN = re.compile(r"(?<![^\W\d_])(?:l|lt|ltr|liters?|litres?|litri|litrov)(?![^\W\d_])", re.IGNORECASE)   # FROZEN
+
+
+def forced_unit(printed, page: str):
+    """The quantity's OWN OCR line names a non-litre unit (directly after the number, or anywhere on a line that has no
+    litre token): 'kWh' | 'kg' | 'other' | None. Whatever the model says."""
+    for a, b in number_spans(printed, page, SIGN_MAX_OCCURRENCES + 1)[:SIGN_MAX_OCCURRENCES]:
+        start = page.rfind("\n", 0, a) + 1
+        end = page.find("\n", b)
+        end = len(page) if end < 0 else end
+        found = _NON_LITRE_UNIT.match(page[b:end].lstrip(" "))
+        if not found:
+            line = page[start:end]
+            found = None if _LITRE_TOKEN.search(line) else _NON_LITRE_UNIT.search(line)
+        if found:
+            word = found.group(1).lower()
+            return "kWh" if word == "kwh" else "kg" if word == "kg" else "other"
+    return None
+
+
 def resolve_numbers(q_text, p_text, t_text, bands: bool = True, negative: bool = False) -> dict:
     """Quantity x unit price = total within max(0.05, 0.3 %), inside the bands (unit price PRICE_MIN..PRICE_MAX per litre,
     litres 0..LITRES_MAX; bands=False for a non-EUR currency or kWh/kg: only positivity is required).
@@ -426,9 +487,10 @@ def resolve_numbers(q_text, p_text, t_text, bands: bool = True, negative: bool =
     if not (qs and ps and ts):
         return {"q": plain(qs), "p": plain(ps), "t": plain(ts), "status": "incomplete", "fits": 0}
     fits = []
+    dp_q, dp_p, dp_t = _decimals(q_text), _decimals(p_text), _decimals(t_text)
     for q, p, t in itertools.product(qs, ps, ts):
         in_band = (0 < q <= LITRES_MAX and PRICE_MIN <= p <= PRICE_MAX) if bands else (q > 0 and p > 0)
-        if in_band and t > 0 and abs(q * p - t) <= _tolerance(t) + 1e-9:
+        if in_band and t > 0 and abs(q * p - t) <= tolerance_for(t, dp_q, dp_p, dp_t, q, p) + 1e-9:
             fits.append((q, p, t))
     if len(fits) == 1:
         q, p, t = fits[0]
@@ -650,12 +712,16 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
             codes.append("date_old")
 
     unit = norm_unit(raw.get("quantity_unit"))
+    page = norm_page(ocr_text)
+    if texts["quantity_text"] is not None:
+        unit = forced_unit(texts["quantity_text"], page) or unit        # E: the OCR line of the quantity beats the model's unit
+    unreadable = {key for key in ("quantity_text", "unit_price_text", "total_text") if texts[key] is not None and number_unreadable(texts[key])}
     currency, currency_known = norm_currency(raw.get("currency"))
     if currency_known and currency is not None and not currency_in_text(currency, ocr_text):
         currency = None                       # printed means: an alias of it really occurs in the OCR text of that page
     # numbers (the EUR-per-litre bands only apply to litres in EUR)
     printed_negative = "negative" in signs.values()
-    r = resolve_numbers(texts["quantity_text"], texts["unit_price_text"], texts["total_text"],
+    r = resolve_numbers(*(None if key in unreadable else texts[key] for key in ("quantity_text", "unit_price_text", "total_text")),
                         bands=(unit in ("l", None)) and currency in ("EUR", None) and currency_known, negative=printed_negative)
     q, p, t = r["q"], r["p"], r["t"]
     arith = r["status"] == "fit"
@@ -687,6 +753,10 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         marks["liters"] = marks["unit_price"] = "missing"
         cause["liters"] = cause["unit_price"] = "unit"
         codes.append("unit_" + unit)
+    elif unit in ("l", None) and q is not None and not _LITRE_TOKEN.search(page):
+        q = None                                      # no litre token anywhere on the page: nothing prefilled for litres
+        marks["liters"], cause["liters"] = "check", "unit"
+        codes.append("unit_other")
     if q is not None and unit in ("l", None) and not 0 < q <= LITRES_MAX:
         marks["liters"], cause["liters"] = "check", "out_of_band"
         codes.append("liters_out_of_band")

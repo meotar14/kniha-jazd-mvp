@@ -158,7 +158,7 @@ def test_happy_draft_wire_format():
 
 
 def test_arithmetic_mismatch_flags_all_three_with_fixed_reason():
-    d = R.interpret_receipt(dict(BASE, total_text="52,11"), "05.03.2026 27,19 1,659 52,11 EUR", TODAY)
+    d = R.interpret_receipt(dict(BASE, total_text="52,11"), "05.03.2026 27,19 l 1,659 52,11 EUR", TODAY)
     assert [d["marks"][k] for k in ("liters", "unit_price", "total")] == ["check"] * 3
     assert d["reasons"]["liters"] == "Litre × cena sa nerovnajú sume."
     assert [w["code"] for w in d["warnings"]] == ["arithmetic_mismatch"]
@@ -190,7 +190,7 @@ def test_only_eur_fills_money(cur, code):
 
 def test_czk_has_no_false_arithmetic_warning():
     d = R.interpret_receipt(dict(BASE, quantity_text="34,83", unit_price_text="33,09", total_text="1.152,52", currency="Kč"),
-                            "05.03.2026 34,83 33,09 1.152,52 Kč", TODAY)
+                            "05.03.2026 34,83 l 33,09 1.152,52 Kč", TODAY)
     assert "arithmetic_mismatch" not in [w["code"] for w in d["warnings"]]
     assert d["fields"]["liters"] == 34.83 and d["fields"]["total_price_eur"] is None
 
@@ -227,7 +227,7 @@ def test_missing_field_and_not_computable():
 
 
 def test_liters_out_of_band_flagged():
-    d = R.interpret_receipt(dict(BASE, quantity_text="350,00", unit_price_text="1,500", total_text="525,00"), "350,00 1,500 525,00 05.03.2026", TODAY)
+    d = R.interpret_receipt(dict(BASE, quantity_text="350,00", unit_price_text="1,500", total_text="525,00"), "350,00 l 1,500 525,00 05.03.2026", TODAY)
     assert d["marks"]["liters"] == "check" and "liters_out_of_band" in [w["code"] for w in d["warnings"]]
 
 
