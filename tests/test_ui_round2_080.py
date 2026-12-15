@@ -65,3 +65,29 @@ const getSelectedBackupSections = () => new Array(8).fill("x");
 
 def test_restore_line_is_updated_at_startup_and_on_pageshow():
     assert re.search(r'^\s*updateRestoreLine\(\);\n\s*window\.addEventListener\("pageshow", updateRestoreLine\);', SCRIPT, re.M)
+
+
+# ---------------------------------------------------------------- R7: an in-flight create/reset survives close and reopen of the dialog
+
+def _dialog_stubs():
+    from test_ui_round1_080 import _dialog_stubs as stubs
+    return stubs()
+
+
+@needs_node
+def test_reopened_user_dialog_cannot_send_a_second_request_while_the_first_is_on_its_way():
+    out = run_node(_dialog_stubs(), ["esc", "escapeAttr", "submitUserDialog", "showUserResult", "openUserDialog", "closeUserDialog", "fillGeneratedPassword"], """
+      openUserDialog("create", null);
+      u_name.value = "anna"; u_password.value = "Abcdefghjkmnpqrs";
+      let release; gate = new Promise(r => { release = r; });
+      const p = submitUserDialog({ preventDefault() {} });
+      closeUserDialog(); openUserDialog("create", null);
+      u_name.value = "anna"; u_password.value = "Abcdefghjkmnpqrs";
+      await submitUserDialog({ preventDefault() {} });            // second submit while the first is still on its way
+      const during = calls.length;
+      release(); await p;
+      u_name.value = "ben"; u_password.value = "Abcdefghjkmnpqrs";
+      await submitUserDialog({ preventDefault() {} });            // after the first answer a new submit goes out again
+      console.log(JSON.stringify({ during, after: calls.length }));
+    """)
+    assert out == {"during": 1, "after": 2}, out

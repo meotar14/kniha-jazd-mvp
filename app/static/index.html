@@ -4379,12 +4379,14 @@
       async function submitUserDialog(event) {
         if (event && event.preventDefault) event.preventDefault();
         if (userDialog.busy) return;
+        if (userDialog.inflight) { announce("Predchádzajúca požiadavka ešte beží, počkaj chvíľu.", true); return; }   // the dialog was closed and reopened while it was on its way
         const reset = userDialog.mode === "reset";
         const name = u_name.value.trim();
         const password = u_password.value;
         if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno môže obsahovať len písmená bez diakritiky, číslice, bodku, podčiarkovník a pomlčku (3 až 32 znakov).", true); u_name.focus(); return; }
         if (password.length < 15) { announce("Heslo musí mať aspoň 15 znakov.", true); u_password.focus(); return; }
         userDialog.busy = true;
+        userDialog.inflight = true;
         const token = userDialog.token, targetName = reset ? userDialog.name : name;
         try {
           if (reset) await callApi(`/users/${userDialog.id}/password`, "PUT", { password });
@@ -4393,6 +4395,7 @@
           else announce(reset ? `Heslo používateľa ${targetName} sa zmenilo, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav ho znova.` : `Účet ${targetName} sa vytvoril, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav mu nové heslo.`);
           await loadUsers();
         } catch (e) { showError(e); }
+        userDialog.inflight = false;
         if (token === userDialog.token) userDialog.busy = false;
       }
 
