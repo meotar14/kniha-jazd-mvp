@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -29,6 +30,9 @@ from .backup import (
     BACKUP_SECTIONS,
     FULL_RESTORE_OPTIONAL_SECTIONS,
     _build_backup_payload,
+    BackupNumberError,
+    find_non_finite_in_export,
+    normalize_backup_numbers,
     _full_restore_backup,
     _merge_backup_sections,
     _normalize_backup_sections,
@@ -397,7 +401,9 @@ def export_backup_json(sections: list[str] = Query(default=[]), db: Session = De
     except ValueError as exc:
         raise HTTPException(
             status_code=409,
-            detail="Zálohu sa nepodarilo vytvoriť: niektorý záznam obsahuje neplatné číslo (NaN alebo nekonečno). Oprav ho a skús znova.",
+            detail="Zálohu sa nepodarilo vytvoriť: záznam obsahuje neplatné číslo (NaN alebo nekonečno): "
+            + (find_non_finite_in_export(payload) or "neznámy záznam")
+            + ". Oprav ho a skús znova.",
         ) from exc
     return Response(
         content=content,
@@ -457,12 +463,19 @@ async def import_backup_json(
                 detail=f"Úplné obnovenie vyžaduje kompletnú zálohu. Chýbajúce sekcie: {', '.join(missing)}. Nič sa nezmenilo.",
             )
 
+    try:  # numbers are checked and converted BEFORE anything is written (all or nothing)
+        normalize_backup_numbers(payload, selected_sections)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     try:
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail=f"Import zálohy zlyhal: {exc}") from exc
+        # the detail (SQL text, a missing key) goes to the server log only, never to the user
+        logging.getLogger("kniha_jazd.backup").warning("backup import failed: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(status_code=400, detail="Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.") from exc
 
     return {
         "imported": True,
