@@ -416,3 +416,277 @@ def test_summary_wording_for_counts_and_for_no_receipt():
     """)
     assert out["words"][1:] == ["Našiel som 3 tankovania, 1 iný bloček preskočený", "Našiel som 5 tankovaní, 5 iných bločkov preskočených", "Našiel som 2 tankovania"]
     assert out["none"].startswith("Nenašiel som žiadne tankovanie.") and out["noButtons"] == 0 and out["noTable"] == 0
+
+
+# ------------------------------------------------------------------ C: rows, marks, readout, receipt view, save flow, closing, hostile text
+
+ROW_STUBS = """
+const saves = []; let saveFail = null; const flashed = [];
+async function callApi(path, method, body) { if (method !== "GET") saves.push({ path, method, body }); if (saveFail) throw saveFail; return { id: 99, month_plan_id: 7 }; }
+function show() {} function flashSaved(t) { flashed.push(t); } function showError(e) { announced.push("ERR " + (e.message || e)); }
+async function loadRefuelsByMonth() {} function announceRefuelElsewhere() {}
+const list_mid_refuels = { value: "" }; function restoreFocusAfterDialog() {}
+let modalOpener = null;
+const CHECK = { date: "ok", liters: "check", unit_price: "ok", total: "ok", country: "ok" };
+const seenText = id => { const e = document.getElementById(id); return e ? e.textContent : null; };
+const noteOf = id => { const m = fieldState.marks.find(x => x.input.id === id); return m ? { text: m.note.textContent, cls: m.note.className, input: m.input.className } : null; };
+const vals = () => ({ date: r_date.value, liters: r_liters.value, price: r_price.value, city: r_city.value, foreign: r_foreign.checked });
+const listText = () => document.getElementById("scan_list").textContent;
+const draftEl = () => document.getElementById("scan_draft");
+"""
+
+
+def runc(scenario, names=None, extra=""):
+    return run("syncScanFeature();\n" + scenario, REQ_STUBS + ROW_STUBS + extra,
+               names=["createRefuel", "closeModalById", "modalKeydown", "onFieldEdited", "markFieldError", "clearFieldMark"] + (names or []))
+
+
+@needs_node
+def test_one_draft_opens_at_once_and_loads_the_existing_inputs_with_amber_marks():
+    out = runc("""
+      handler = async () => OK([DRAFT({ marks: CHECK, reasons: { liters: "Litre × cena sa nerovnajú sume." } })]);
+      await scanReceipt(file());
+      console.log(JSON.stringify({ v: vals(), date: noteOf("r_date"), liters: noteOf("r_liters"), price: noteOf("r_price"), city: noteOf("r_city"), shown: !draftEl().hidden, listHidden: document.getElementById("scan_list").hidden,
+        focus: document.activeElement && document.activeElement.id }));
+    """)
+    assert out["v"] == {"date": "2026-12-03", "liters": "41.23", "price": "69.4", "city": "Bratislava", "foreign": False}
+    assert out["date"]["text"] == "z bločku" and "scan-ok" in out["date"]["input"]
+    assert out["liters"]["text"] == "z bločku – skontroluj: Litre × cena sa nerovnajú sume." and "scan-check" in out["liters"]["input"] and "scan-check" in out["liters"]["cls"]
+    assert out["shown"] is True and out["listHidden"] is True and out["focus"] == "r_date"
+
+
+@needs_node
+def test_choosing_a_row_loads_it_and_a_missing_field_is_emptied_never_the_value_of_the_previous_row():
+    out = runc("""
+      const two = [DRAFT({ page: 1 }), DRAFT({ page: 2, fields: { refuel_date: "2026-12-05", liters: null, total_price_eur: null, location_city: null, is_foreign: null },
+        marks: { date: "check", liters: "missing", unit_price: "missing", total: "missing", country: "ok" } })];
+      handler = async () => OK(two);
+      await scanReceipt(file("application/pdf", 10));
+      const afterScan = vals();
+      document.getElementById("scan_list").byTag("button")[0].click();
+      const a = vals();
+      r_odo.value = "123456";
+      scanShowList();
+      document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[1].click();
+      console.log(JSON.stringify({ afterScan, a, b: vals(), liters: noteOf("r_liters"), price: noteOf("r_price"), city: noteOf("r_city"), date: noteOf("r_date"), odo: r_odo.value }));
+    """)
+    assert out["afterScan"]["liters"] == "" and out["a"]["liters"] == "41.23"
+    assert out["b"] == {"date": "2026-12-05", "liters": "", "price": "", "city": "", "foreign": False}
+    assert out["liters"]["text"] == "chýba" and out["price"]["text"] == "chýba" and out["city"]["text"] == "chýba" and "scan-missing" in out["liters"]["input"]
+    assert out["date"]["text"].startswith("z bločku – skontroluj") and out["odo"] == "123456"   # the odometer is not a scan field
+
+
+@needs_node
+def test_is_foreign_is_only_ever_set_to_true_by_a_scan_and_null_or_false_leave_it_alone():
+    out = runc("""
+      const fr = DRAFT({ fields: { refuel_date: "2026-12-03", liters: 10, total_price_eur: 20, location_city: "Wien", is_foreign: true }, seen: { ...DRAFT().seen, country_printed: "AT" } });
+      const nul = DRAFT({ page: 2 });
+      const fal = DRAFT({ page: 3, fields: { ...DRAFT().fields, is_foreign: false } });   // never sent by the server; if it were, it is not trusted
+      handler = async () => OK([fr, nul, fal]);
+      await scanReceipt(file("application/pdf", 10));
+      const btn = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i];
+      const res = [];
+      btn(0).click(); res.push([r_foreign.checked, noteOf("r_foreign") && noteOf("r_foreign").text]);
+      scanShowList(true); btn(1).click(); res.push([r_foreign.checked, noteOf("r_foreign")]);       // back to what the user had (unchecked)
+      scanShowList(true); r_foreign.checked = true; btn(2).click(); res.push([r_foreign.checked]);   // the user's own tick is left alone
+      console.log(JSON.stringify({ res }));
+    """)
+    assert out["res"] == [[True, "z bločku"], [False, None], [True]]
+
+
+@needs_node
+def test_the_readout_shows_the_printed_values_the_server_reasons_and_warnings_and_a_duplicate_hint_that_never_blocks():
+    out = runc("""
+      const d = DRAFT({ marks: { date: "ok", liters: "check", unit_price: "check", total: "ok", country: "check" },
+        reasons: { liters: "Litre × cena sa nerovnajú sume.", unit_price: "Cena za liter je mimo rozsahu." },
+        warnings: [{ code: "arithmetic_mismatch", text: "Litre × cena za liter sa nerovnajú sume, skontroluj bloček." }, { code: "currency_CZK", text: "Mena je CZK, cena sa nepredvyplnila." }],
+        possible_duplicate: { refuel_id: 12, month_plan_id: 7 } });
+      handler = async () => OK([d]);
+      await scanReceipt(file());
+      const el = draftEl();
+      console.log(JSON.stringify({ text: el.textContent, kv: el.byClass("scan-kv").map(k => k.textContent), compare: el.byClass("scan-compare").map(c => c.textContent), save: r_save.disabled,
+        notes: el.byClass("scan-note-item").map(n => n.textContent), checkClass: el.byClass("scan-kv").map(k => k.className) }));
+    """)
+    assert "Z bločku" in out["text"] and out["compare"] == ["Porovnaj hodnoty s bločkom."]
+    kv = " | ".join(out["kv"])
+    for expected in ("3.12.2026", "41,23 l", "1,683", "69,40", "EUR", "Diesel"):
+        assert expected in kv
+    notes = out["notes"]
+    assert "Litre × cena sa nerovnajú sume." in notes and "Litre × cena za liter sa nerovnajú sume, skontroluj bloček." in notes
+    assert "Tankovanie s týmto dátumom a litrami už existuje." in notes and "Mena je CZK, cena sa nepredvyplnila." in notes
+    assert out["save"] is False   # the duplicate hint never blocks the save
+    assert any("check" in c for c in out["checkClass"])
+
+
+@needs_node
+def test_duplicate_hint_counts_only_for_the_vehicle_that_was_scanned_and_the_plan_warning_follows_date_and_vehicle():
+    out = runc("""
+      handler = async () => OK([DRAFT({ possible_duplicate: { refuel_id: 12, month_plan_id: 7 } }), DRAFT({ page: 2 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const chip = () => document.getElementById("scan_list").byClass("scan-chip").map(c => c.textContent);
+      const res = { c1: chip() };
+      r_vehicle.value = "2"; scanOnFormChanged({ target: r_vehicle, type: "change" }); res.c2 = chip();
+      r_vehicle.value = "1"; scanOnFormChanged({ target: r_vehicle, type: "change" });
+      document.getElementById("scan_list").byTag("button")[0].click();
+      const warn = () => { const w = document.getElementById("scan_plan_warning"); return w ? [w.textContent, w.hidden] : null; };
+      res.w1 = warn();
+      r_date.value = "2026-11-03"; scanOnFormChanged({ target: r_date, type: "input" }); res.w2 = warn();
+      r_date.value = "2026-12-20"; scanOnFormChanged({ target: r_date, type: "input" }); res.w3 = warn();
+      r_vehicle.value = "2"; scanOnFormChanged({ target: r_vehicle, type: "change" }); res.w4 = warn();
+      res.dupNote = draftEl().byClass("scan-note-item").map(n => n.textContent).some(t => /už existuje/.test(t));
+      console.log(JSON.stringify(res));
+    """)
+    assert out["c1"] == ["možný duplikát", "nové"] and out["c2"] == ["nové", "nové"]
+    assert out["w1"][1] is True   # plan for vehicle 1 in 2026-12 exists
+    assert out["w2"] == ["Pre tento mesiac nemáš plán, tankovanie sa neuloží.", False]
+    assert out["w3"][1] is True and out["w4"][0].startswith("Pre tento mesiac nemáš plán") and out["w4"][1] is False
+    assert out["dupNote"] is False
+
+
+@needs_node
+def test_receipt_is_a_thumbnail_of_the_original_with_zoom_or_a_pdf_link_to_the_page_and_the_urls_are_revoked_on_close():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 2 }), DRAFT({ page: 3 })]);
+      await scanReceipt(file("image/jpeg", 10));
+      document.getElementById("scan_list").byTag("button")[0].click();
+      const img = draftEl().byTag("img")[0], thumb = draftEl().byClass("scan-thumb")[0];
+      const res = { img: img.getAttribute("src"), made: urls.made.slice(), zoom0: thumb.className };
+      thumb.click(); res.zoom1 = thumb.className; res.pressed = thumb.getAttribute("aria-pressed");
+      scanShowList(); await scanReceipt(file("application/pdf", 10, "x.pdf"));
+      document.getElementById("scan_list").byTag("button")[1].click();
+      const a = draftEl().byTag("a")[0];
+      res.pdf = { href: a.getAttribute("href"), target: a.getAttribute("target"), rel: a.getAttribute("rel"), imgs: draftEl().byTag("img").length, text: a.textContent };
+      res.revokedAfterNew = urls.revoked.slice();
+      closeModalById("modal_refuel"); closeModalById("modal_refuel");
+      res.revokedAfterClose = urls.revoked.slice(); res.made2 = urls.made.slice();
+      console.log(JSON.stringify(res));
+    """)
+    assert out["img"] == out["made"][0] == "blob:fake/1" and "zoomed" not in out["zoom0"] and "zoomed" in out["zoom1"] and out["pressed"] == "true"
+    assert out["pdf"] == {"href": "blob:fake/2#page=3", "target": "_blank", "rel": "noopener", "imgs": 0, "text": "Otvoriť stranu 3 bločku (PDF)"}
+    assert out["revokedAfterNew"] == ["blob:fake/1"]
+    assert sorted(out["revokedAfterClose"]) == ["blob:fake/1", "blob:fake/2"] and out["made2"] == ["blob:fake/1", "blob:fake/2"]
+
+
+@needs_node
+def test_save_marks_the_row_saved_returns_to_the_list_and_next_opens_the_next_unsaved_row_and_any_row_can_be_skipped():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 1 }), DRAFT({ page: 2 }), DRAFT({ page: 3 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const chips = () => document.getElementById("scan_list").byClass("scan-chip").map(c => c.textContent);
+      const res = {};
+      document.getElementById("scan_list").byTag("button")[0].click();
+      await createRefuel();
+      res.afterSave = { chips: chips(), open: document.getElementById("modal_refuel").hasAttribute("closed"), saves: saves.length, body: saves[0].body, listShown: !document.getElementById("scan_list").hidden, draftHidden: draftEl().hidden, fields: vals(), msg: document.getElementById("scan_msg").textContent };
+      document.getElementById("scan_next").click();     // Ďalší: the next unsaved row after the one just done
+      res.next = { date: r_date.value, page: scan.current };
+      document.getElementById("scan_skip").click();      // skipped
+      res.afterSkip = chips();
+      document.getElementById("scan_next").click();
+      await createRefuel();                              // the last unsaved row: nothing is left, the dialog closes as before
+      res.end = { chips: chips(), closed: activeModalId === null, rows: scan.rows.length };
+      console.log(JSON.stringify(res));
+    """)
+    a = out["afterSave"]
+    assert a["chips"] == ["uložené", "nové", "nové"] and a["saves"] == 1 and a["listShown"] is True and a["draftHidden"] is True
+    assert a["body"]["refuel_date"] == "2026-12-03" and a["body"]["liters"] == 41.23 and a["body"]["is_foreign"] is False and "Zostáva 2" in a["msg"]
+    assert out["next"]["page"] == 1 and out["afterSkip"] == ["uložené", "preskočené", "nové"]
+    assert out["end"] == {"chips": [], "closed": True, "rows": 0}
+
+
+@needs_node
+def test_a_failed_save_keeps_the_row_open_with_the_values():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]);
+      await scanReceipt(file("application/pdf", 10));
+      document.getElementById("scan_list").byTag("button")[0].click();
+      saveFail = Object.assign(new Error("Chyba 500"), { status: 500 });
+      await createRefuel();
+      console.log(JSON.stringify({ current: scan.current, state: scan.rows[0].state, v: vals(), draft: !draftEl().hidden }));
+    """)
+    assert out["current"] == 0 and out["state"] == "" and out["v"]["liters"] == "41.23" and out["draft"] is True
+
+
+@needs_node
+def test_closing_with_unsaved_rows_asks_once_in_the_page_and_never_with_a_native_dialog():
+    out = runc("""
+      let native = 0; globalThis.confirm = () => { native += 1; return true; }; globalThis.alert = () => { native += 1; };
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const res = {};
+      modalKeydown({ key: "Escape", preventDefault() {} });                      // Esc
+      res.first = { open: activeModalId, ask: document.getElementById("scan_confirm").textContent, shown: !document.getElementById("scan_confirm").hidden, rows: scan.rows.length };
+      document.getElementById("scan_confirm_back").click();                       // stay
+      res.back = { shown: !document.getElementById("scan_confirm").hidden, open: activeModalId };
+      closeModalById("modal_refuel"); res.again = activeModalId;                 // asks again after "Späť", once per attempt
+      closeModalById("modal_refuel"); res.closed = { open: activeModalId, rows: scan.rows.length };
+      // nothing unsaved: closes at once
+      activeModalId = "modal_refuel"; syncScanFeature(); handler = async () => OK([DRAFT()]); await scanReceipt(file());
+      scan.rows[0].state = "saved"; closeModalById("modal_refuel"); res.nothingUnsaved = activeModalId;
+      res.native = native;
+      console.log(JSON.stringify(res));
+    """)
+    assert out["first"]["open"] == "modal_refuel" and out["first"]["shown"] is True and out["first"]["rows"] == 2 and "2" in out["first"]["ask"]
+    assert out["back"] == {"shown": False, "open": "modal_refuel"} and out["again"] == "modal_refuel"
+    assert out["closed"] == {"open": None, "rows": 0} and out["nothingUnsaved"] is None and out["native"] == 0
+
+
+@needs_node
+def test_a_new_scan_replaces_all_scan_fields_of_the_loaded_draft_and_empties_what_it_did_not_find():
+    out = runc("""
+      handler = async () => OK([DRAFT()]);
+      await scanReceipt(file());
+      const first = vals();
+      handler = async () => OK([DRAFT({ fields: { refuel_date: "2026-12-07", liters: null, total_price_eur: 55.1, location_city: null, is_foreign: null }, marks: { date: "ok", liters: "missing", unit_price: "missing", total: "ok", country: "ok" } })]);
+      await scanReceipt(file());
+      console.log(JSON.stringify({ first, second: vals(), liters: noteOf("r_liters"), city: noteOf("r_city"), marks: fieldState.marks.length }));
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]);
+      await scanReceipt(file("application/pdf", 10));
+    """)
+    assert out["first"]["liters"] == "41.23"
+    assert out["second"] == {"date": "2026-12-07", "liters": "", "price": "55.1", "city": "", "foreign": False}
+    assert out["liters"]["text"] == "chýba" and out["city"]["text"] == "chýba"
+
+
+@needs_node
+def test_hostile_text_in_every_field_is_shown_as_text_only():
+    out = runc("""
+      const evil = ['<img src=x onerror=window.PWNED=1>', '"><script>window.PWNED=2</script>', "javascript:alert(1)", "<b>x</b>"];
+      const mkSeen = e => ({ date_text: e, quantity_text: e, unit_price_text: e, total_text: e, currency: e, fuel_type: e, country_printed: e });
+      const drafts = evil.map((e, i) => DRAFT({ page: i + 1, seen: mkSeen(e), reasons: { liters: e, date: e }, marks: { date: "check", liters: "check", unit_price: "check", total: "check", country: "check" },
+        warnings: [{ code: e, text: e }], fields: { refuel_date: "2026-12-03", liters: 5, total_price_eur: 9, location_city: e, is_foreign: true } }));
+      handler = async () => OK(drafts, { page_errors: [{ page: 1, detail: evil[0] }] });
+      await scanReceipt(file("application/pdf", 10));
+      const walk = () => document.body.all().filter(n => ["IMG", "SCRIPT", "B", "IFRAME"].includes(n.tagName)).length;
+      const res = { afterList: walk(), listText: listText().includes("<img") };
+      for (let i = 0; i < 4; i++) { scanShowList(); document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click(); }
+      res.city = r_city.value; res.imgs = document.body.byTag("img").map(n => n.getAttribute("src")); res.walk = walk(); res.draftText = draftEl().textContent.includes("<b>x</b>");
+      res.pwned = globalThis.PWNED === undefined;
+      console.log(JSON.stringify(res));
+    """)
+    assert out["afterList"] == 0 and out["walk"] == 0 and out["pwned"] is True
+    assert out["city"] == "<b>x</b>" and out["draftText"] is True and out["imgs"] == []   # the strings are there as text; the PDF has no thumbnail
+
+
+@needs_node
+def test_the_edit_refuel_form_has_no_scan_and_the_field_mark_helper_cleans_scan_classes_on_edit():
+    out = runc("""
+      handler = async () => OK([DRAFT({ marks: CHECK })]);
+      await scanReceipt(file());
+      const before = noteOf("r_liters");
+      r_liters.value = "40"; onFieldEdited({ target: r_liters });
+      console.log(JSON.stringify({ before: !!before, after: noteOf("r_liters"), cls: r_liters.className, others: !!noteOf("r_date") }));
+    """)
+    assert out == {"before": True, "after": None, "cls": "", "others": True}
+
+
+@needs_node
+def test_pure_helpers_next_unsaved_and_no_plan_warning():
+    out = run("""
+      const rows = s => s.map(x => ({ state: x }));
+      console.log(JSON.stringify({
+        a: scanNextUnsaved(rows(["saved", "", "", "skipped"]), 1), b: scanNextUnsaved(rows(["", "saved", "saved"]), 0), c: scanNextUnsaved(rows(["saved", "skipped"]), 0),
+        d: scanNextUnsaved(rows(["", "saved", ""]), 2), e: scanNextUnsaved(rows(["", "", ""]), -1),
+        p1: scanNoPlanWarning("2026-12-03", 1, allPlansCache), p2: scanNoPlanWarning("2026-11-03", 1, allPlansCache), p3: scanNoPlanWarning("2026-12-03", 2, allPlansCache),
+        p4: scanNoPlanWarning("", 1, allPlansCache), p5: scanNoPlanWarning("2026-12-03", 0, allPlansCache) }));
+    """)
+    assert out == {"a": 2, "b": -1, "c": -1, "d": 0, "e": 0, "p1": "", "p2": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p3": "Pre tento mesiac nemáš plán, tankovanie sa neuloží.", "p4": "", "p5": ""}

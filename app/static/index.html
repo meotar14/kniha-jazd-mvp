@@ -230,6 +230,57 @@
       .modal-actions button { width: auto; margin: 0; }
       .modal-actions #edit_modal_delete { margin-right: auto; }
       .modal-actions [hidden] { display: none; }
+      /* receipt scan in the new-refuel dialog (0.9.0): only the page tokens, no new colour */
+      .scan-box { margin: 0 0 14px; }
+      .scan-btn { width: auto; }
+      .scan-note { margin: 8px 0 0; font-size: var(--fs-small); }
+      .scan-msg { margin: 8px 0 0; font-weight: 700; }
+      .scan-msg.error { color: var(--danger); }
+      .scan-wait { margin-left: 10px; font-weight: 800; color: var(--warn); }
+      .scan-busy { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .scan-busy[hidden], .scan-confirm[hidden], .scan-draft[hidden], .scan-list[hidden], .scan-note-item[hidden] { display: none; }
+      .scan-confirm { margin-top: 10px; padding: 12px 14px; border: 2px solid var(--warn); border-radius: 10px; background: var(--warn-bg); color: var(--warn); }
+      .scan-confirm p { margin: 0 0 8px; font-weight: 800; }
+      .scan-confirm button, .scan-actions button, .scan-list-actions button, .scan-busy button { width: auto; margin: 0 8px 0 0; }
+      .scan-summary { margin: 12px 0 6px; font-weight: 800; font-size: var(--fs-body); }
+      .scan-page-error { margin: 4px 0; color: var(--danger); font-weight: 700; }
+      .scan-table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
+      .scan-table th, .scan-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      .scan-table th { color: var(--muted); font-weight: 700; }
+      .scan-list-actions { margin-top: 10px; }
+      .scan-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-small); font-weight: 700; white-space: nowrap; }
+      .scan-chip.check { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+      .scan-chip.duplicate { background: var(--warn-bg); color: var(--warn); border: 2px dashed var(--warn); }
+      .scan-chip.saved { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+      .scan-chip.skipped { color: var(--muted); }
+      .modal-card.scan-active { width: min(1080px, 100%); }
+      .scan-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+      .scan-fields { flex: 1 1 340px; min-width: 0; }
+      .scan-draft { flex: 1 1 340px; min-width: 0; }
+      .scan-title { margin: 0; font-size: var(--fs-h3); }
+      .scan-pos { margin: 2px 0 8px; font-size: var(--fs-small); }
+      .scan-compare { margin: 6px 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .scan-readout { margin: 0; }
+      .scan-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .scan-kv dt { margin: 0; color: var(--muted); font-size: var(--fs-label); }
+      .scan-kv dd { margin: 0; font-size: var(--fs-h3); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+      .scan-kv.check dd { padding: 0 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+      .scan-kv.missing dd { color: var(--danger); }
+      .scan-notes { margin: 10px 0; padding-left: 20px; }
+      .scan-note-item { margin: 4px 0; color: var(--warn); font-weight: 700; }
+      .scan-receipt { margin-top: 10px; }
+      .scan-thumb { display: block; width: 100%; max-height: 260px; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: zoom-in; }
+      .scan-thumb img { display: block; width: 100%; height: auto; }
+      .scan-thumb.zoomed { max-height: 70vh; cursor: zoom-out; }
+      .scan-thumb.zoomed img { width: 200%; max-width: none; }
+      .scan-pdf-link { display: inline-block; padding: 10px 0; font-weight: 800; color: var(--ink); }
+      .scan-actions { margin-top: 12px; }
+      .scan-mark { margin: 4px 0 10px; padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--warn); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-small); font-weight: 600; }
+      .scan-mark.scan-check { border: 2px solid var(--warn); font-weight: 800; }
+      .scan-mark.scan-missing { font-style: italic; font-weight: 800; }
+      input.scan-ok, select.scan-ok { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+      input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
+      input.scan-missing, select.scan-missing { border-style: dashed; border-color: var(--warn); }
       .notice {
         display: none; margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 700;
         border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
@@ -1626,11 +1677,13 @@
       }
 
       function closeModalById(id) {
+        if (id === "modal_refuel" && typeof scanCloseGuard === "function" && scanCloseGuard()) return;   // unsaved scanned rows: the page asks once first
         clearFieldMarks();
         document.getElementById(id).classList.remove("open");
         const msg = document.getElementById(`${id}_msg`);
         if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
         if (activeModalId === id) activeModalId = null;
+        if (id === "modal_refuel" && typeof scanReset === "function") scanReset();   // nothing of a scan stays, the object URLs are released
         restoreFocusAfterDialog();
       }
 
@@ -1753,7 +1806,7 @@
       const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy }; it clears only these
 
       function clearFieldMark(mark) {
-        mark.input.classList.remove("field-invalid");
+        mark.input.classList.remove("field-invalid", "scan-ok", "scan-check", "scan-missing");   // the last three: the marks of a scanned receipt (0.9.0)
         mark.input.removeAttribute("aria-invalid");
         if (mark.describedBy) mark.input.setAttribute("aria-describedby", mark.describedBy); else mark.input.removeAttribute("aria-describedby");
         mark.note.remove();
@@ -3544,8 +3597,9 @@
             flashSaved("Tankovanie bolo uložené.");
             r_liters.value = ""; r_price.value = ""; r_city.value = ""; r_odo.value = ""; r_foreign.checked = false;   // vehicle and date stay
             if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
+            const keepOpen = typeof scanAfterSave === "function" && scanAfterSave(result);   // a scanned row was saved and others wait: the list returns, the dialog stays
             await loadRefuelsByMonth();
-            closeModalById("modal_refuel");
+            if (!keepOpen) closeModalById("modal_refuel");
             if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
           } catch (e) { showError(e, "refuel"); }
         });
@@ -3578,12 +3632,13 @@
       const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
         markKeys: ["date", "liters", "unit_price", "total", "country"],
         seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
+        labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
         status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
       };
       const scan = {
         ui: null, wired: false, moved: [],
         token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
-        rows: [], current: -1, urls: [], fileUrl: "", fileType: "", asked: false, foreignBase: null,
+        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", asked: false, foreignBase: null,
       };
 
       function scanEnabled() {
@@ -3910,6 +3965,7 @@
         const vehicleId = Number(r_vehicle.value) > 0 ? Number(r_vehicle.value) : 0;
         scanSetBusy(true);
         const stale = () => scan.token !== token || scan.ui !== ui;
+        let accepted = false;
         try {
           let body = file;
           let sendType = type;
@@ -3931,12 +3987,13 @@
             if (info.retry > 0) scanStartCountdown(info.retry);
             return;
           }
-          if (!scanAcceptResponse(payload, file, vehicleId)) scanShowMessage("Odpoveď servera sa nepodarilo prečítať, skús to znova.", true);
+          accepted = scanAcceptResponse(payload, file, vehicleId);
+          if (!accepted) scanShowMessage("Odpoveď servera sa nepodarilo prečítať, skús to znova.", true);
         } catch (e) {
           if (stale()) return;
           scanShowMessage(e && (e.scanMessage || e.network) ? e.message : "Čítanie bločku sa nepodarilo, skús to znova.", true);
         } finally {
-          if (!stale()) { scan.running = false; scan.controller = null; scanSetBusy(false); }
+          if (!stale()) { scan.running = false; scan.controller = null; scanSetBusy(false); if (accepted) scanFocusAfterScan(); }
         }
       }
 
@@ -3997,6 +4054,7 @@
       function scanAcceptResponse(payload, file, vehicleId) {
         if (!payload || typeof payload !== "object" || !Array.isArray(payload.drafts)) return false;
         const previousRows = scan.rows;
+        const hadRow = scan.current >= 0;
         scan.urls.forEach(url => URL.revokeObjectURL(url));
         scan.urls = [];
         scan.fileUrl = "";
@@ -4013,13 +4071,17 @@
           scan.fileType = file.type;
           scan.urls.push(scan.fileUrl);
         }
-        scanRenderList();
+        scan.last = -1;
+        if (scan.rows.length === 1) { scanRenderList(); scanLoadRow(0); }   // one receipt: the form opens at once (and replaces everything of the draft that was loaded)
+        else scanShowList(hadRow);
         return previousRows !== scan.rows;
       }
 
       function scanRenderList() {
         const ui = scan.ui;
         if (!ui) return;
+        let firstOpen = null;
+        let nextButton = null;
         const kids = [scanEl("p", { id: "scan_summary", class: "scan-summary", text: scanSummaryText(scan.rows.length, scan.meta.skipped) })];
         scan.meta.pageErrors.forEach(page => kids.push(scanEl("p", { class: "scan-page-error", role: "alert", text: `Strana ${page} sa nepodarilo prečítať, skús ju nahrať znova.` })));
         if (scan.rows.length) {
@@ -4027,6 +4089,8 @@
           const body = scan.rows.map((row, i) => {
             const status = scanRowStatus(row);
             const open = scanEl("button", { type: "button", class: "btn-small", text: "Skontrolovať" });
+            open.disabled = row.state === "saved";   // a saved receipt is not saved a second time
+            if (!open.disabled && !firstOpen) firstOpen = open;
             open.addEventListener("click", () => scanOpenRow(i));
             const seen = row.draft.seen;
             return scanEl("tr", { "data-status": status },
@@ -4038,16 +4102,226 @@
               scanEl("td", {}, open));
           });
           kids.push(scanEl("div", { class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, head, ...body)));
+          if (scanNextUnsaved(scan.rows, scan.last) >= 0) {
+            const next = scanEl("button", { type: "button", id: "scan_next", class: "btn-small", text: "Ďalší" });
+            next.addEventListener("click", () => scanOpenRow(scanNextUnsaved(scan.rows, scan.last)));
+            nextButton = next;
+            kids.push(scanEl("div", { class: "scan-list-actions" }, next));
+          }
         }
         ui.list.replaceChildren(...kids);
+        scan.focusTarget = nextButton || firstOpen;   // where the focus goes when the list is shown
       }
 
       function scanOnFormChanged(event) {
         if (!scan.ui || !event || !event.target) return;
-        if (event.target.id === "r_vehicle" && event.type === "change") {
+        const id = event.target.id;
+        if (id === "r_vehicle" && event.type === "change") {
           if (scan.running) scanCancel("vehicle");
-          if (scan.rows.length) scanRenderList();
+          if (scan.rows.length && scan.current < 0) scanRenderList();   // the duplicate hint counts only for the vehicle that was scanned
         }
+        if ((id === "r_vehicle" || id === "r_date") && scan.current >= 0) scanRefreshNotes();
+      }
+
+      // ---- one receipt in the form ----
+      function scanIsOpen(row) {
+        return row.state !== "saved" && row.state !== "skipped";
+      }
+
+      // The next row that is not saved or skipped after `from` (then from the top, never `from` itself); -1 when none.
+      function scanNextUnsaved(rows, from) {
+        for (let i = from + 1; i < rows.length; i++) if (scanIsOpen(rows[i])) return i;
+        for (let i = 0; i < from && i < rows.length; i++) if (scanIsOpen(rows[i])) return i;
+        return -1;
+      }
+
+      // Advisory only: the save answers 404 for a month without a plan anyway, and that path stays.
+      function scanNoPlanWarning(dateIso, vehicleId, plans) {
+        const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(dateIso || "");
+        if (!m || !(vehicleId > 0)) return "";
+        const found = (plans || []).some(p => Number(p.vehicle_id) === vehicleId && Number(p.year) === Number(m[1]) && Number(p.month) === Number(m[2]));
+        return found ? "" : "Pre tento mesiac nemáš plán, tankovanie sa neuloží.";
+      }
+
+      // An amber note under a loaded input ("z bločku" / "z bločku – skontroluj: <reason>" / "chýba"), kept in the page's own field-mark list so that
+      // typing in the input (onFieldEdited) or the next submit removes it like every other mark.
+      function scanMarkField(inputId, level, reason) {
+        const input = document.getElementById(inputId);
+        if (!input || fieldState.marks.some(m => m.input === input)) return;
+        const text = level === "missing" ? "chýba" : level === "check" ? `z bločku – skontroluj${reason ? `: ${reason}` : ""}` : "z bločku";
+        const note = scanEl("div", { id: `fe_${inputId}`, class: `scan-mark scan-${level}`, text });
+        (input.type === "checkbox" && input.parentElement ? input.parentElement : input).insertAdjacentElement("afterend", note);
+        const describedBy = input.getAttribute("aria-describedby");
+        input.classList.add(`scan-${level}`);
+        input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
+        fieldState.marks.push({ input, note, describedBy });
+      }
+
+      function scanLoadRow(index) {
+        const ui = scan.ui;
+        const row = scan.rows[index];
+        if (!ui || !row) return;
+        clearFieldMarks();
+        scan.current = index;
+        scan.last = index;
+        scan.asked = false;
+        ui.confirmBox.hidden = true;
+        ui.confirmBox.replaceChildren();
+        const d = row.draft;
+        [["r_date", "refuel_date", "date"], ["r_liters", "liters", "liters"], ["r_price", "total_price_eur", "total"]].forEach(([id, key, mark]) => {
+          const value = d.fields[key];
+          const level = value === null || d.marks[mark] === "missing" ? "missing" : d.marks[mark];
+          document.getElementById(id).value = level === "missing" ? "" : String(value);   // a value the scan did not find is emptied, never the one of the last row
+          scanMarkField(id, level, d.reasons[mark]);
+        });
+        r_city.value = d.fields.location_city || "";
+        scanMarkField("r_city", d.fields.location_city ? "ok" : "missing", "");
+        // is_foreign is only ever set to true by a scan; null leaves the user's own tick alone (and a row's tick does not travel to the next row)
+        if (scan.foreignBase === null) scan.foreignBase = r_foreign.checked;
+        r_foreign.checked = scan.foreignBase;
+        if (d.fields.is_foreign === true) { r_foreign.checked = true; scanMarkField("r_foreign", d.marks.country === "check" ? "check" : "ok", d.reasons.country); }
+        else if (d.marks.country === "check") scanMarkField("r_foreign", "check", d.reasons.country);
+        ui.list.hidden = true;
+        ui.draft.hidden = false;
+        ui.cols.classList.add("scan-open");
+        ui.card.classList.add("scan-active");
+        scanRenderDraft(row);
+      }
+
+      function scanOpenRow(index) {
+        if (scan.running) return;
+        scanLoadRow(index);
+        if (scan.ui && scan.current >= 0) r_date.focus();
+      }
+
+      // The list again (after a save, a skip, "Späť na zoznam", or a new scan). `clear`: the scan fields of the loaded row go away with it.
+      function scanShowList(clear) {
+        const ui = scan.ui;
+        if (!ui) return;
+        clearFieldMarks();
+        if (clear) {
+          r_liters.value = ""; r_price.value = ""; r_city.value = "";
+          if (scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;
+        }
+        scan.foreignBase = null;
+        scan.current = -1;
+        ui.draft.replaceChildren();
+        ui.draft.hidden = true;
+        ui.cols.classList.remove("scan-open");
+        ui.card.classList.remove("scan-active");
+        ui.list.hidden = false;
+        scanRenderList();
+      }
+
+      function scanFocusAfterScan() {
+        if (!scan.ui) return;
+        if (scan.current >= 0) { r_date.focus(); return; }
+        (scan.focusTarget && scan.focusTarget.isConnected ? scan.focusTarget : scan.ui.button).focus();
+      }
+
+      function scanNoteTexts(row) {
+        const d = row.draft;
+        const texts = [];
+        SCAN.markKeys.forEach(k => { if (d.reasons[k]) texts.push(d.reasons[k]); });
+        d.warnings.forEach(w => texts.push(w.text));
+        if (scanDuplicateValid(row)) texts.push("Tankovanie s týmto dátumom a litrami už existuje.");
+        return texts.filter((t, i) => texts.indexOf(t) === i);
+      }
+
+      function scanNotesList(row) {
+        const items = scanNoteTexts(row).map(t => scanEl("li", { class: "scan-note-item", text: t }));
+        const plan = scanEl("li", { id: "scan_plan_warning", class: "scan-note-item scan-plan-warning" });
+        items.push(plan);
+        return items;
+      }
+
+      function scanUpdatePlanWarning() {
+        const el = document.getElementById("scan_plan_warning");
+        if (!el) return;
+        el.textContent = scanNoPlanWarning(r_date.value, Number(r_vehicle.value), allPlansCache);
+        el.hidden = !el.textContent;
+      }
+
+      function scanRefreshNotes() {
+        const row = scan.rows[scan.current];
+        const ul = document.getElementById("scan_notes");
+        if (!row || !ul) return;
+        ul.replaceChildren(...scanNotesList(row));
+        scanUpdatePlanWarning();
+      }
+
+      function scanRenderReceipt(row) {
+        const box = scanEl("div", { id: "scan_receipt", class: "scan-receipt" });
+        if (!scan.fileUrl) return box;
+        if (scan.fileType === "application/pdf") {
+          box.appendChild(scanEl("a", { class: "scan-pdf-link", href: `${scan.fileUrl}#page=${row.draft.page}`, target: "_blank", rel: "noopener", text: `Otvoriť stranu ${row.draft.page} bločku (PDF)` }));
+          return box;
+        }
+        const img = scanEl("img", { src: scan.fileUrl, alt: "Odfotený bloček" });
+        const thumb = scanEl("button", { type: "button", class: "scan-thumb", "aria-pressed": "false", "aria-label": "Zväčšiť bloček" }, img);
+        thumb.addEventListener("click", () => {
+          const on = thumb.classList.toggle("zoomed");
+          thumb.setAttribute("aria-pressed", on ? "true" : "false");
+          thumb.setAttribute("aria-label", on ? "Zmenšiť bloček" : "Zväčšiť bloček");
+        });
+        box.appendChild(thumb);
+        return box;
+      }
+
+      // "Z bločku": what the receipt says, as printed, at reading size, beside the form; the person compares and presses the normal save.
+      function scanRenderDraft(row) {
+        const ui = scan.ui;
+        const d = row.draft;
+        const position = `Bloček ${scan.rows.indexOf(row) + 1} z ${scan.rows.length} · strana ${d.page}`;
+        const kv = (label, value, mark) => scanEl("div", { class: `scan-kv${mark && mark !== "ok" ? ` ${mark}` : ""}` },
+          scanEl("dt", { text: label }), scanEl("dd", { text: value || (mark === "missing" ? "chýba" : "—") }));
+        const readout = scanEl("dl", { id: "scan_readout", class: "scan-readout" },
+          kv(SCAN.labels.date, d.seen.date_text, d.marks.date), kv(SCAN.labels.liters, d.seen.quantity_text, d.marks.liters),
+          kv(SCAN.labels.unit_price, d.seen.unit_price_text, d.marks.unit_price), kv(SCAN.labels.total, d.seen.total_text, d.marks.total),
+          kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
+        const skip = scanEl("button", { type: "button", id: "scan_skip", class: "btn-small", text: "Preskočiť" });
+        skip.addEventListener("click", () => { row.state = "skipped"; scanShowList(true); scanFocusAfterScan(); });
+        const actions = scanEl("div", { class: "scan-actions" });
+        if (scan.rows.length > 1) {
+          const back = scanEl("button", { type: "button", id: "scan_back", class: "btn-small", text: "Späť na zoznam" });
+          back.addEventListener("click", () => { scanShowList(true); scanFocusAfterScan(); });
+          actions.appendChild(back);
+        }
+        actions.appendChild(skip);
+        ui.draft.replaceChildren(
+          scanEl("h3", { class: "scan-title", text: "Z bločku" }), scanEl("p", { class: "scan-pos muted", text: position }),
+          scanEl("p", { class: "scan-compare", text: "Porovnaj hodnoty s bločkom." }), readout,
+          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), scanRenderReceipt(row), actions);
+        scanUpdatePlanWarning();
+      }
+
+      // After a successful save of a scanned row: it is "uložené" and the list returns while other rows wait (true = keep the dialog open).
+      function scanAfterSave(result) {
+        if (!scan.ui || scan.current < 0) return false;
+        scan.rows[scan.current].state = "saved";
+        const left = scan.rows.filter(scanIsOpen).length;
+        scanShowList(false);
+        if (!left) return false;
+        scanShowMessage(`Tankovanie bolo uložené. Zostáva ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);
+        scanFocusAfterScan();
+        return true;
+      }
+
+      // Closing the dialog with receipts that were neither saved nor skipped asks once, inside the page (never a native dialog).
+      function scanCloseGuard() {
+        const ui = scan.ui;
+        if (!ui) return false;
+        const unsaved = scan.rows.filter(scanIsOpen).length;
+        if (!unsaved || scan.asked) return false;
+        scan.asked = true;
+        const stay = scanEl("button", { type: "button", id: "scan_confirm_back", class: "btn-small", text: "Späť" });
+        const leave = scanEl("button", { type: "button", id: "scan_confirm_leave", class: "btn-small", text: "Zavrieť aj tak" });
+        stay.addEventListener("click", () => { scan.asked = false; ui.confirmBox.hidden = true; ui.confirmBox.replaceChildren(); (scan.current >= 0 ? r_date : ui.button).focus(); });
+        leave.addEventListener("click", () => closeModalById("modal_refuel"));   // asked already: the dialog closes now
+        ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Ak okno zavrieš, stratia sa.` }), stay, leave);
+        ui.confirmBox.hidden = false;
+        stay.focus();
+        return true;
       }
 
       async function editVehicle(id) {
