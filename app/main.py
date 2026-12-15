@@ -483,7 +483,10 @@ async def import_backup_json(
             db.rollback()
         except Exception:  # a dead connection cannot even roll back; nothing was committed
             pass
-        logging.getLogger("kniha_jazd.backup").warning("backup import failed: %s: %s", type(exc).__name__, exc)
+        # only the type and the first line of the message reach the log: SQLAlchemy errors carry [parameters: ...] with row values (personal data)
+        backup_log = logging.getLogger("kniha_jazd.backup")
+        first_line = (str(exc).splitlines() or [""])[0][:300]
+        backup_log.warning("backup import failed: %s: %s", type(exc).__name__, first_line, exc_info=backup_log.isEnabledFor(logging.DEBUG))
         if isinstance(exc, (OperationalError, InterfaceError, PoolTimeoutError, TimeoutError)):
             # the database did not answer: a server problem, not a bad file
             raise HTTPException(status_code=503, detail="Databáza neodpovedá, skús to znova. Nič sa nezmenilo.") from exc
