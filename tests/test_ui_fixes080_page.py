@@ -469,3 +469,44 @@ def test_new_plan_form_says_so_when_no_month_is_free():
       console.log(JSON.stringify({ form: [m_year.value, m_month.value], said }));
     """)
     assert out["form"] == ["2100", "12"] and out["said"] == [["Pre toto auto už nie je voľný mesiac (plány sú možné do roku 2100).", True]], out
+
+
+# ---------------------------------------------------------------- Y10: loaders started from a click report their failure
+
+LOADERS = ["loadMonthPlans", "loadTripsFiltered", "loadRefuelsByMonth", "loadVehicles", "loadVehicleConsumptionSummary", "loadDrivers", "loadCustomers", "loadHolidays"]
+
+
+def test_no_loader_is_called_bare_from_an_inline_handler():
+    for name in LOADERS:
+        assert f'onclick="{name}()"' not in HTML, name
+        assert f'onclick="safely({name})"' in HTML, name
+    # the two loaders that catch their own errors keep their direct handler
+    assert 'onclick="loadReport(); refreshMonthView()"' in HTML
+
+
+@needs_node
+def test_safely_shows_the_failure_in_slovak_and_never_throws():
+    out = run_node("const shown = [];\nfunction showError(e) { shown.push(String(e && e.message || e)); }\n", ["safely"], """
+      let ran = 0;
+      await safely(async () => { ran += 1; });
+      await safely(async () => { throw new Error("Spojenie so serverom zlyhalo."); });
+      await safely(() => { throw new Error("Chyba 422: Rok: hodnota musí byť aspoň 1970."); });
+      console.log(JSON.stringify({ ran, shown }));
+    """)
+    assert out == {"ran": 1, "shown": ["Spojenie so serverom zlyhalo.", "Chyba 422: Rok: hodnota musí byť aspoň 1970."]}, out
+
+
+@needs_node
+def test_a_failing_holiday_year_ends_in_a_message_not_in_a_silent_rejection():
+    out = run_node("""
+const holiday_year = { value: "99999" }, holidays_table = { innerHTML: "" };
+let holidaysCache = [], said = [];
+function showError(e) { said.push(String(e.message)); }
+function tableHtml() { return ""; }
+function render() {}
+async function callApi() { const e = new Error("Chyba 422: Hodnota musí byť najviac 2100."); e.status = 422; throw e; }
+""", ["safely", "loadHolidays"], """
+      await safely(loadHolidays);
+      console.log(JSON.stringify(said));
+    """)
+    assert out == ["Chyba 422: Hodnota musí byť najviac 2100."]

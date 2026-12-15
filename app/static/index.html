@@ -596,7 +596,7 @@
               <input id="plan_filter_year" type="number" placeholder="Rok" />
               <input id="plan_filter_month" type="number" placeholder="Mesiac (1–12)" />
               <button onclick="bulkDeletePlans()">Zmazať vybrané</button>
-              <button onclick="loadMonthPlans()">Filtrovať</button>
+              <button onclick="safely(loadMonthPlans)">Filtrovať</button>
             </div>
             <p class="sel-count-line"><span class="sel-count" id="sel_count_plans" aria-live="polite">Vybrané: 0</span></p>
             <div class="table-wrap"><table id="plans_table"></table></div>
@@ -658,7 +658,7 @@
                 <option value="generated">Len generované služobné</option>
                 <option value="private">Len súkromné</option>
               </select>
-              <button onclick="loadTripsFiltered()">Načítať jazdy</button>
+              <button onclick="safely(loadTripsFiltered)">Načítať jazdy</button>
               <button onclick="downloadFilteredTripsCsv()">Export filtrovaných jázd (CSV)</button>
               <button onclick="downloadFilteredTripsXlsx()">Export filtrovaných jázd (Excel)</button>
             </div>
@@ -677,7 +677,7 @@
                 <button onclick="bulkDeleteTrips()">Zmazať vybrané jazdy</button>
                 <select id="list_mid_refuels"></select>
                 <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
-                <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
+                <button onclick="safely(loadRefuelsByMonth)">Načítať tankovania pre plán</button>
               </div>
             </details>
             <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span> <span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
@@ -707,13 +707,13 @@
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam áut</h2>
-            <button onclick="loadVehicles()">Obnoviť</button>
+            <button onclick="safely(loadVehicles)">Obnoviť</button>
             <button class="admin-only" onclick="bulkDeleteVehicles()">Zmazať vybrané</button><span class="sel-count" id="sel_count_vehicles" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="vehicles_table"></table></div>
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Priemerná spotreba podľa auta</h2>
-            <button onclick="loadVehicleConsumptionSummary()">Načítať prehľad</button>
+            <button onclick="safely(loadVehicleConsumptionSummary)">Načítať prehľad</button>
             <div class="table-wrap"><table id="vehicles_consumption_table"></table></div>
           </div>
         </div></div>
@@ -726,7 +726,7 @@
           </div>
           <div class="card" style="grid-column:1 / -1;">
             <h2>Zoznam vodičov</h2>
-            <button onclick="loadDrivers()">Obnoviť</button>
+            <button onclick="safely(loadDrivers)">Obnoviť</button>
             <button class="admin-only" onclick="bulkDeleteDrivers()">Zmazať vybrané</button><span class="sel-count" id="sel_count_drivers" aria-live="polite">Vybrané: 0</span>
             <div class="table-wrap"><table id="drivers_table"></table></div>
           </div>
@@ -759,7 +759,7 @@
                 <option value="desc">Zostupne</option>
               </select>
             </div>
-            <button onclick="loadCustomers()">Obnoviť</button>
+            <button onclick="safely(loadCustomers)">Obnoviť</button>
             <button onclick="bulkDeleteCustomers()">Zmazať vybrané</button>
             <button onclick="bulkSetCustomersGeneration(true)">Označiť vybrané pre generovanie</button>
             <button onclick="bulkSetCustomersGeneration(false)">Vyradiť vybrané z generovania</button><span class="sel-count" id="sel_count_customers" aria-live="polite">Vybrané: 0</span>
@@ -810,7 +810,7 @@
             <h2>Dni pracovného voľna</h2>
             <div class="toolbar">
               <input id="holiday_year" type="number" placeholder="Rok" />
-              <button onclick="loadHolidays()">Načítať sviatky</button>
+              <button onclick="safely(loadHolidays)">Načítať sviatky</button>
             </div>
             <div class="row admin-only">
               <div><label>Dátum</label><input id="holiday_date" type="date" /></div>
@@ -3089,6 +3089,12 @@
           "customers"
         ));
         syncSelectors();
+      }
+
+      // A loader started by a click has nobody to catch its failure: this shows it (Slovak text from callApi) instead of an unhandled rejection.
+      // The loaders themselves still throw, because bootstrap, the dialogs and the backup import rely on that.
+      async function safely(loader) {
+        try { await loader(); } catch (e) { showError(e); }
       }
 
       async function loadHolidays() {
