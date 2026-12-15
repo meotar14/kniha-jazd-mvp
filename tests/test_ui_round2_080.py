@@ -238,7 +238,9 @@ def test_switching_the_vehicle_never_leaves_the_other_vehicles_odometer_or_addre
 
 def test_plan_detail_rows_wrap_long_words():
     css = HTML[HTML.index("<style>"):HTML.index("</style>")]
-    assert re.search(r"\.kv dt, \.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
+    # round 3 G8: the rule was split: the value (dd) keeps min-width 0 + anywhere, the label (dt) gets a minimum width instead
+    assert re.search(r"\.kv dd \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere", css)
+    assert re.search(r"\.kv dt \{[^}]*min-width: 7\.5em;[^}]*overflow-wrap: normal", css)   # real browser at 390/360: "Základná adresa" was 38 px, now 120
 
 
 # ---------------------------------------------------------------- V8: holiday names are not covered by the Akcie column (checked in a real browser at 1440, 1100, 390)
