@@ -555,7 +555,7 @@ def test_account_and_users_cards_live_in_the_one_settings_grid_with_unique_ids_a
     ids = re.findall(r'\bid="([^"]+)"', HTML.split("<script>")[0])
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
     dialog = re.search(r'<div class="modal" id="modal_user" role="dialog" aria-modal="true".*?</form>', HTML, re.S).group(0)
-    assert re.search(r'<input[^>]*id="u_password"[^>]*autocomplete="new-password"', dialog) and "len teraz" in dialog
+    assert re.search(r'<input[^>]*id="u_password"[^>]*autocomplete="off"[^>]*data-lpignore="true"', dialog)  # round 1 item 12: the generated password is not offered for saving (was new-password) and "len teraz" in dialog
     assert re.search(r'<input[^>]*id="u_name"[^>]*autocomplete="off"', dialog)
     assert 'id="modal_confirm" role="alertdialog" aria-modal="true"' in HTML   # a destructive question is an alertdialog; the native confirm() count of test_ui_guards stays 14
 

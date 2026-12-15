@@ -365,3 +365,88 @@ def test_restore_with_a_good_refuel_refresh_stays_quiet():
       console.log(JSON.stringify({ log }));
     """)
     assert out["log"] == ["show", "refuels-ok"], out
+
+
+# ---------------------------------------------------------------- 9, 10, 11: focus back, role change on re-login, accessible name per mode
+
+def _login_stubs():
+    from test_ui_auth080 import DOM
+    return DOM + """
+let waitStopped = 0; function stopLoginWait() { waitStopped += 1; } function fillLoginVersion() {}
+const opener = { id: "opener", isConnected: true, focus() { focusLog.push("opener"); } };
+"""
+
+
+LOGIN_FUNCS = ["auth", "setLoginMode", "showLoginCard", "hideLoginCard"]
+
+
+@needs_node
+def test_focus_returns_to_the_element_that_had_it_before_the_login_card():
+    out = run_node(_login_stubs(), LOGIN_FUNCS, """
+      document.activeElement = opener;
+      showLoginCard({ expired: true });
+      document.activeElement = login_password;
+      showLoginCard({ mustChange: true });                  // a second show (another mode) must not replace what is remembered
+      focusLog.length = 0;
+      hideLoginCard();
+      const back = focusLog.slice();
+      opener.isConnected = false; document.activeElement = opener; showLoginCard({}); focusLog.length = 0; hideLoginCard();
+      const gone = focusLog.slice();
+      document.activeElement = null; showLoginCard({}); focusLog.length = 0; hideLoginCard();
+      console.log(JSON.stringify({ back, gone, none: focusLog.slice() }));
+    """)
+    assert out == {"back": ["opener"], "gone": [], "none": []}, out
+
+
+ENTER_ROLE = ENTER
+
+
+@needs_node
+def test_a_changed_role_on_re_login_reloads_the_page():
+    out = run_node(ENTER_ROLE, ["auth", "enterApp"], """
+      await enterApp({ name: "anna", role: "user", must_change_password: false });
+      log.length = 0;
+      await enterApp({ name: "anna", role: "user", must_change_password: false });
+      const same = log.splice(0);
+      await enterApp({ name: "anna", role: "admin", must_change_password: false });
+      console.log(JSON.stringify({ same, changed: log.slice() }));
+    """)
+    assert "reload" not in out["same"] and out["changed"] == ["reload"], out
+
+
+def test_each_mode_has_a_heading_with_an_id_and_the_card_label_follows_the_mode():
+    for hid in ("login_title", "change_title", "error_title"):
+        assert re.search(rf'<h2 id="{hid}">', HTML), hid
+
+
+@needs_node
+def test_card_accessible_name_points_to_the_heading_of_the_current_mode():
+    out = run_node("const login_card = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };", ["auth", "setLoginMode"], """
+      const seen = {};
+      for (const m of ["login", "change", "error"]) { setLoginMode(m); seen[m] = login_card.attrs["aria-labelledby"]; }
+      console.log(JSON.stringify(seen));
+    """)
+    assert out == {"login": "login_title", "change": "change_title", "error": "error_title"}
+
+
+# ---------------------------------------------------------------- 12, 13: password manager, footer escaping
+
+def test_generated_password_field_is_not_offered_to_password_managers():
+    tag = re.search(r'<input id="u_password"[^>]*>', HTML).group(0)
+    assert 'autocomplete="off"' in tag and 'data-lpignore="true"' in tag and "data-1p-ignore" in tag and "new-password" not in tag
+
+
+@needs_node
+def test_footer_line_escapes_version_and_contacts():
+    out = run_node("const footer_brand = { innerHTML: '' }, settings_release_info = { textContent: '' };\nlet metaCache = { version: '<img src=x onerror=1>', contacts: ['a@b.sk', '<b>x</b>'] };",
+                   ["escapeAttr", "esc", "applyMeta"], "applyMeta(); console.log(JSON.stringify({ html: footer_brand.innerHTML, info: settings_release_info.textContent }));")
+    assert "<img" not in out["html"] and "<b>x" not in out["html"] and "&lt;img" in out["html"] and "&lt;b&gt;x" in out["html"], out
+    assert out["html"].startswith("made by <strong>meotar</strong>")
+    assert "<img" in out["info"]   # textContent: shown as text, needs no escape
+
+
+def test_every_interpolation_of_the_footer_line_is_escaped_no_exception():
+    code = extract_function(SCRIPT, "applyMeta")
+    line = next(l for l in code.splitlines() if "footer_brand.innerHTML" in l)
+    exprs = re.findall(r"\$\{([^}]*)\}", line)
+    assert exprs and all(e.startswith("esc(") for e in exprs), exprs
