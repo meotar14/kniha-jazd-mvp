@@ -66,6 +66,8 @@ def _parse(stored: Any) -> tuple[int, int, int, bytes, bytes] | None:
         salt, digest = bytes.fromhex(parts[4]), bytes.fromhex(parts[5])
         if not (2 <= n <= _MAX_N and n & (n - 1) == 0 and 1 <= r <= _MAX_R and 1 <= p <= _MAX_P):
             return None
+        if 128 * r * (n + p) > SCRYPT_MAXMEM:  # would make hashlib.scrypt raise: treat as malformed
+            return None
         if not salt or not digest:
             return None
         return n, r, p, salt, digest

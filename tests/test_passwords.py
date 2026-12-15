@@ -47,6 +47,8 @@ def test_parameters_are_parsed_from_the_stored_string():
         "scrypt$1024$8$1$00$zz", "scrypt$1000$8$1$00$00", "scrypt$1024$0$1$00$00", "scrypt$1024$8$0$00$00",
         "scrypt$1024$8$1$$", "scrypt$1024$8$1$00$00$extra", f"scrypt${2**30}$8$1$00$00", "scrypt$1024$1024$1$00$00",
         "scrypt$-1024$8$1$00$00",
+        f"scrypt${2**20}$32$16$00$00",  # parseable, but needs more memory than maxmem allows: must not raise
+        f"scrypt${2**20}$8$1$00$00",
     ],
 )
 def test_malformed_hash_is_false_never_raises(stored):

@@ -18,6 +18,11 @@ from helpers import backup_file
 
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = basic_header(TEST_USERNAME, TEST_PASSWORD)
+EXEMPT_STATUS = {  # exact answer without any login (0.8.0)
+    ("GET", "/health"): 200, ("GET", "/meta"): 200, ("GET", "/ui"): 200, ("GET", "/"): 302,
+    ("HEAD", "/health"): 200, ("HEAD", "/meta"): 200, ("HEAD", "/ui"): 200, ("HEAD", "/"): 302,
+    ("POST", "/auth/login"): 400, ("POST", "/auth/logout"): 204, ("GET", "/auth/session"): 401,
+}
 # 0.8.0: the exempt set grew (the page shell /ui, the redirect /, the three auth routes), see tests/test_auth_middleware.py
 EXEMPT = {("GET", "/health"), ("GET", "/meta"), ("GET", "/ui"), ("GET", "/"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("GET", "/auth/session"),
           ("HEAD", "/health"), ("HEAD", "/meta"), ("HEAD", "/ui"), ("HEAD", "/")}  # HEAD routes exist since 0.8.0 (B7)
@@ -353,12 +358,11 @@ def test_every_route_except_the_exempt_ones_requires_login(anon):
     reqs = _all_route_requests()
     assert len(reqs) > 50 and ("GET", "/health") in reqs and ("GET", "/meta") in reqs and ("POST", "/backup/import") in reqs
     for method, path in reqs:
-        if (method, path) in EXEMPT:  # 0.8.0 (B9): the exempt set grew; these only have to get past the login gate
+        if (method, path) in EXEMPT:  # 0.8.0 (B9): the exempt set grew; each one must give its EXACT status without a login
             r = anon.request(method, path, follow_redirects=False)
+            assert r.status_code == EXEMPT_STATUS[(method, path)], (method, path, r.status_code)
             if (method, path) == ("GET", "/auth/session"):  # the route itself answers 401 without a cookie, with its own body
-                assert r.status_code == 401 and r.json() == {"detail": "Treba sa prihlásiť."}
-            else:
-                assert r.status_code != 401, (method, path)
+                assert r.json() == {"detail": "Treba sa prihlásiť."}
             continue
         assert_challenge(anon.request(method, path, follow_redirects=False))
 
