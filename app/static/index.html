@@ -2223,6 +2223,7 @@
       document.addEventListener("click", event => {
         const button = event.target && event.target.closest ? event.target.closest("button") : null;
         if (button && !login_view.contains(button)) auth.lastButton = button;
+        if (button) auth.roleChanged = false;   // a new user action: its own admin-only 403 (if any) shows its normal line again
       }, true);
 
       function onMustChange() {

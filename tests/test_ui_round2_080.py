@@ -328,3 +328,25 @@ def test_forced_change_and_user_delete_hand_the_focus_on():
     action = action[:action.index("function fillGeneratedPassword")]
     assert "users_add.focus()" in action and action.index("await loadUsers();") < action.index("users_add.focus()")
     assert HTML.count('<h2 class="page-title" tabindex="-1">') == HTML.count('class="page-title"') >= 1
+
+
+# ---------------------------------------------------------------- round 3 G2: the "role changed" suppression lasts for one action only
+
+def test_the_next_click_resets_the_role_changed_flag():
+    m = re.search(r'document\.addEventListener\("click", event => \{[^}]*?auth\.roleChanged = false;', SCRIPT, re.S)
+    assert m, "the click listener must clear auth.roleChanged"
+
+
+@needs_node
+def test_a_second_admin_only_403_after_a_new_action_shows_its_normal_line():
+    out = run_node(ROLE_STUBS, ROLE_FUNCS, """
+      auth.session = { name: "anna", role: "admin" };
+      try { await callApi("/users", "POST", { name: "x" }); } catch (e) { showError(e); }           // role change found, line "Tvoja rola sa zmenila."
+      said.length = 0;
+      auth.roleChanged = false;                                                                      // what the click listener does at the next action
+      auth.session = { name: "anna", role: "admin" };                                               // (the stub session is still admin-like for the check)
+      sessionNow = { name: "anna", role: "admin" };                                                  // nothing changes this time
+      try { await callApi("/users", "POST", { name: "y" }); } catch (e) { showError(e); }
+      console.log(JSON.stringify({ said }));
+    """)
+    assert out["said"] == [["Chyba 403: Na túto akciu treba oprávnenie správcu.", True]], out
