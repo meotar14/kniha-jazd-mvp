@@ -120,3 +120,61 @@ def test_cr1_b3_integrity_error_in_the_catalog_step_does_not_claim_a_duplicate_p
     assert "ŠPZ" not in detail and "TEST-NEW" not in detail and "už existuje" not in detail, detail
     db.expire_all()
     assert db.query(models.Vehicle).filter(models.Vehicle.plate_number == "TEST-NEW").count() == 0
+
+
+# ---- B1 (0.7.0): update_vehicle / update_driver check the duplicate first, with the same sentence as create ----
+def _vehicle_body(plate, model="Second"):
+    return {"plate_number": plate, "model": model, "expected_consumption_l_per_100km": 5.0, "tank_capacity_l": 40.0}
+
+
+def _second_vehicle(client):
+    r = client.post("/vehicles", json=_vehicle_body("TEST-002"))
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def test_update_vehicle_to_a_taken_plate_is_409_with_the_plate_and_changes_nothing(client, seed):
+    other = _second_vehicle(client)
+    r = client.put(f"/vehicles/{other}", json=_vehicle_body("TEST-001", model="Changed"))
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == "Vozidlo so ŠPZ TEST-001 už existuje", r.json()
+    rows = {v["id"]: v for v in client.get("/vehicles").json()}
+    assert rows[other]["plate_number"] == "TEST-002" and rows[other]["model"] == "Second", rows[other]
+
+
+def test_update_vehicle_with_its_own_plate_is_not_a_duplicate(client, seed):
+    r = client.put(f"/vehicles/{seed['vehicle_id']}", json=_vehicle_body("TEST-001", model="Renamed"))
+    assert r.status_code == 200, r.text
+    assert r.json()["model"] == "Renamed"
+
+
+def test_update_driver_to_a_taken_licence_is_409_with_the_licence_and_changes_nothing(client, seed):
+    r = client.post("/drivers", json={"full_name": "Second Driver", "license_number": "TEST-LIC-002"})
+    other = r.json()["id"]
+    r = client.put(f"/drivers/{other}", json={"full_name": "Changed Name", "license_number": "TEST-LIC-001"})
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == "Vodič s číslom preukazu TEST-LIC-001 už existuje", r.json()
+    rows = {d["id"]: d for d in client.get("/drivers").json()}
+    assert rows[other]["license_number"] == "TEST-LIC-002" and rows[other]["full_name"] == "Second Driver", rows[other]
+
+
+def test_update_driver_with_its_own_licence_is_not_a_duplicate(client, seed):
+    r = client.put(f"/drivers/{seed['driver_id']}", json={"full_name": "Renamed Driver", "license_number": "TEST-LIC-001"})
+    assert r.status_code == 200, r.text
+    assert r.json()["full_name"] == "Renamed Driver"
+
+
+def test_update_duplicates_are_409_even_without_unique_constraints(client_no_uniques):
+    """The explicit lookup fires on its own, not only through IntegrityError (the live database may lack the indexes)."""
+    client, factory = client_no_uniques
+    a = client.post("/vehicles", json=_vehicle_body("AAA-1")).json()["id"]
+    b = client.post("/vehicles", json=_vehicle_body("BBB-2")).json()["id"]
+    r = client.put(f"/vehicles/{b}", json=_vehicle_body("AAA-1"))
+    assert r.status_code == 409 and "AAA-1" in r.json()["detail"], r.text
+    d1 = client.post("/drivers", json={"full_name": "Driver One", "license_number": "L-1"}).json()["id"]
+    d2 = client.post("/drivers", json={"full_name": "Driver Two", "license_number": "L-2"}).json()["id"]
+    r = client.put(f"/drivers/{d2}", json={"full_name": "Driver Two", "license_number": "L-1"})
+    assert r.status_code == 409 and "L-1" in r.json()["detail"], r.text
+    with factory() as s:
+        assert s.get(models.Vehicle, b).plate_number == "BBB-2" and s.get(models.Driver, d2).license_number == "L-2"
+    assert a and d1

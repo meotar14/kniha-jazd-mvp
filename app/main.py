@@ -643,12 +643,18 @@ def vehicle_consumption_summary(db: Session = Depends(get_db)) -> list[dict]:
     return rows
 
 
-def _plate_taken(db: Session, plate_number: str) -> bool:
-    return db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number).first() is not None
+def _plate_taken(db: Session, plate_number: str, exclude_id: int | None = None) -> bool:
+    query = db.query(models.Vehicle.id).filter(models.Vehicle.plate_number == plate_number)
+    if exclude_id is not None:
+        query = query.filter(models.Vehicle.id != exclude_id)
+    return query.first() is not None
 
 
-def _licence_taken(db: Session, license_number: str) -> bool:
-    return db.query(models.Driver.id).filter(models.Driver.license_number == license_number).first() is not None
+def _licence_taken(db: Session, license_number: str, exclude_id: int | None = None) -> bool:
+    query = db.query(models.Driver.id).filter(models.Driver.license_number == license_number)
+    if exclude_id is not None:
+        query = query.filter(models.Driver.id != exclude_id)
+    return query.first() is not None
 
 
 def _period_taken(db: Session, vehicle_id: int, year: int, month: int) -> bool:
@@ -691,6 +697,9 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
         raise HTTPException(status_code=404, detail="Vozidlo sa nenašlo")
     if payload.default_driver_id and not db.get(models.Driver, payload.default_driver_id):
         raise HTTPException(status_code=404, detail="Hlavný vodič sa nenašiel")
+    duplicate = HTTPException(status_code=409, detail=f"Vozidlo so ŠPZ {payload.plate_number} už existuje")
+    if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+        raise duplicate
     for key, value in payload.model_dump().items():
         setattr(vehicle, key, value)
     try:
@@ -699,6 +708,8 @@ def update_vehicle(vehicle_id: int, payload: schemas.VehicleUpdate, db: Session 
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if _plate_taken(db, payload.plate_number, exclude_id=vehicle_id):
+            raise duplicate from exc
         raise HTTPException(status_code=409, detail="Vozidlo sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(vehicle)
     return serialize_vehicle(vehicle)
@@ -774,12 +785,17 @@ def update_driver(driver_id: int, payload: schemas.DriverUpdate, db: Session = D
     driver = db.get(models.Driver, driver_id)
     if not driver:
         raise HTTPException(status_code=404, detail="Vodič sa nenašiel")
+    duplicate = HTTPException(status_code=409, detail=f"Vodič s číslom preukazu {payload.license_number} už existuje")
+    if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+        raise duplicate
     for key, value in payload.model_dump().items():
         setattr(driver, key, value)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if _licence_taken(db, payload.license_number, exclude_id=driver_id):
+            raise duplicate from exc
         raise HTTPException(status_code=409, detail="Vodiča sa nepodarilo upraviť, koliduje s existujúcimi údajmi") from exc
     db.refresh(driver)
     return serialize_driver(driver)
