@@ -27,8 +27,9 @@ def test_error_answers_of_the_login_are_no_store_too(client):
     assert r.status_code == 401 and r.headers.get("cache-control") == "no-store"
 
 
-def test_ui_keeps_its_own_no_cache_and_other_routes_are_untouched(client, seed):
+def test_ui_keeps_its_own_no_cache_and_the_exempt_routes_are_untouched(client, seed):
+    # round 3 B11 inverted the rule: /vehicles used to be pinned here as "untouched"; it is personal data and now has
+    # no-store (see test_r3_b11_no_store_everywhere.py). The exempt routes below still carry no no-store.
     assert client.get("/ui").headers.get("cache-control") == "no-cache"
-    assert "cache-control" not in client.get("/vehicles").headers
     assert "cache-control" not in client.get("/health").headers
     assert "cache-control" not in client.get("/assets/airo_default_logo.png").headers

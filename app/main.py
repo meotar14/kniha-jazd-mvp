@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -29,6 +30,9 @@ from .backup import (
     BACKUP_SECTIONS,
     FULL_RESTORE_OPTIONAL_SECTIONS,
     _build_backup_payload,
+    BackupNumberError,
+    find_non_finite_in_export,
+    normalize_backup_numbers,
     _full_restore_backup,
     _merge_backup_sections,
     _normalize_backup_sections,
@@ -302,8 +306,11 @@ def upload_logo(file: UploadFile = File(...), db: Session = Depends(get_db)) -> 
     db.refresh(row)
     # the new logo is stored and saved: the older company_logo.* with another extension is no longer needed
     for old in uploads_dir.glob("company_logo.*"):
-        if old.name != logo_path.name and old.is_file():
-            old.unlink(missing_ok=True)
+        try:
+            if old.name != logo_path.name and old.is_file():
+                old.unlink(missing_ok=True)
+        except OSError as exc:  # the new logo is saved: a leftover old file must never turn that into an error
+            logging.getLogger("kniha_jazd.logo").warning("could not remove the old logo file %s: %s", old.name, exc)
     return serialize_settings(row)
 
 
@@ -312,18 +319,21 @@ def assets(filename: str) -> FileResponse:
     safe_name = Path(filename).name
     for directory in (UPLOADS_DIR, BRANDING_DIR):
         asset_path = directory / safe_name
-        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out: 404, never 500)
-        if safe_name in ("", ".", "..") or not asset_path.is_file():
-            continue
+        # only a regular file that really lives inside the directory ("..", ".", a folder, a symlink out, a name too
+        # long for the file system, a NUL byte: 404, never 500)
         try:
+            if safe_name in ("", ".", "..") or not asset_path.is_file():
+                continue
             asset_path.resolve().relative_to(directory.resolve())
-        except ValueError:
+        except (OSError, ValueError):
             continue
         # nosniff for everything; an SVG opened directly in the browser may carry a script, "sandbox" gives it no origin
         # (no session, no cookies); inside an <img> a script never runs anyway
         headers = {"X-Content-Type-Options": "nosniff"}
         if asset_path.suffix.lower() == ".svg":
             headers["Content-Security-Policy"] = _SVG_ASSET_CSP
+        if asset_path.name.startswith("company_logo."):
+            headers["Cache-Control"] = "no-cache"  # a replaced logo (same extension) must show up at once: revalidate (ETag)
         return FileResponse(asset_path, headers=headers)
     raise HTTPException(status_code=404, detail="Súbor sa nenašiel")
 
@@ -397,7 +407,9 @@ def export_backup_json(sections: list[str] = Query(default=[]), db: Session = De
     except ValueError as exc:
         raise HTTPException(
             status_code=409,
-            detail="Zálohu sa nepodarilo vytvoriť: niektorý záznam obsahuje neplatné číslo (NaN alebo nekonečno). Oprav ho a skús znova.",
+            detail="Zálohu sa nepodarilo vytvoriť: záznam obsahuje neplatné číslo (NaN alebo nekonečno): "
+            + (find_non_finite_in_export(payload) or "neznámy záznam")
+            + ". Oprav ho a skús znova.",
         ) from exc
     return Response(
         content=content,
@@ -457,12 +469,19 @@ async def import_backup_json(
                 detail=f"Úplné obnovenie vyžaduje kompletnú zálohu. Chýbajúce sekcie: {', '.join(missing)}. Nič sa nezmenilo.",
             )
 
+    try:  # numbers are checked and converted BEFORE anything is written (all or nothing)
+        normalize_backup_numbers(payload, selected_sections)
+    except BackupNumberError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     try:
         result = _full_restore_backup(db, payload) if is_full_restore else _merge_backup_sections(db, payload, selected_sections, replace_existing)
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail=f"Import zálohy zlyhal: {exc}") from exc
+        # the detail (SQL text, a missing key) goes to the server log only, never to the user
+        logging.getLogger("kniha_jazd.backup").warning("backup import failed: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(status_code=400, detail="Import zálohy zlyhal: súbor zálohy má neplatný obsah. Nič sa nezmenilo.") from exc
 
     return {
         "imported": True,
@@ -1085,8 +1104,10 @@ def import_customers_csv(
             try:
                 distance_km = float(distance_value.replace(",", "."))
             except ValueError:
-                distance_km = None
+                # a supplied but unreadable distance is a failed row like the other bad numbers: never replaced by an estimate
+                failed += 1
                 errors.append({"row": row_idx, "reason": f"neplatná vzdialenosť: {distance_value}"})
+                continue
             if distance_km is not None:
                 # the SAME rule as POST /customers (CustomerCreate.distance_from_base_km): a number that is not valid
                 # is a failed row, never silently replaced by an estimate and never stored

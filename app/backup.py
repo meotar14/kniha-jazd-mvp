@@ -1,6 +1,7 @@
+import math
 from datetime import date, datetime
 
-from sqlalchemy import text
+from sqlalchemy import Float, inspect as sa_inspect, text
 from sqlalchemy.orm import Session
 
 from . import models
@@ -26,6 +27,76 @@ FULL_RESTORE_OPTIONAL_SECTIONS = ("holidays",)  # older backups lack it
 
 
 BACKUP_SECTIONS = ("settings", "drivers", "vehicles", "customers", "month_plans", "trips", "refuels", "holidays")
+
+
+SECTION_MODELS = {
+    "settings": models.AppSettings,
+    "drivers": models.Driver,
+    "vehicles": models.Vehicle,
+    "customers": models.Customer,
+    "month_plans": models.MonthPlan,
+    "trips": models.Trip,
+    "refuels": models.Refuel,
+    "holidays": models.Holiday,
+}
+
+
+class BackupNumberError(ValueError):
+    """A number in a backup file is not a finite number. The text is the Slovak message for the user."""
+
+
+def _float_columns(model) -> list[str]:
+    """Names of the Float columns of a model (derived, never hand-listed)."""
+    return [c.key for c in sa_inspect(model).columns if isinstance(c.type, Float)]
+
+
+def normalize_backup_numbers(payload: dict, sections: list[str]) -> None:
+    """Before anything is written: every Float column value of the selected sections becomes a real finite float
+    (a JSON string such as "12.5" is converted; "NaN", "inf", "1e999" and text that is no number are refused).
+    Raises BackupNumberError naming section, row (1-based) and field; the payload is changed only on success."""
+    pending: list[tuple[dict, str, float]] = []
+    for section in sections:
+        model = SECTION_MODELS.get(section)
+        data = payload.get(section)
+        if model is None or data is None:
+            continue
+        rows = [data] if isinstance(data, dict) else data if isinstance(data, list) else []
+        columns = _float_columns(model)
+        for index, row in enumerate(rows, start=1):
+            if not isinstance(row, dict):
+                continue
+            for field in columns:
+                value = row.get(field)
+                if value is None:
+                    continue
+                try:
+                    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                        raise ValueError(value)
+                    number = float(value)
+                    if not math.isfinite(number):
+                        raise ValueError(value)
+                except (ValueError, OverflowError):
+                    raise BackupNumberError(
+                        f"Súbor zálohy: neplatné číslo v sekcii {section}, riadok {index}, pole {field}. Nič sa nezmenilo."
+                    ) from None
+                pending.append((row, field, number))
+    for row, field, number in pending:
+        row[field] = number
+
+
+def find_non_finite_in_export(payload: dict) -> str | None:
+    """First non-finite number of an export payload as 'tabuľka, id, pole' text, or None."""
+    for section, model in SECTION_MODELS.items():
+        data = payload.get(section)
+        rows = [data] if isinstance(data, dict) else data if isinstance(data, list) else []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            for field in _float_columns(model):
+                value = row.get(field)
+                if isinstance(value, float) and not math.isfinite(value):
+                    return f"tabuľka {model.__tablename__}, id {row.get('id')}, pole {field}"
+    return None
 
 
 def ensure_settings_row(db: Session) -> models.AppSettings:

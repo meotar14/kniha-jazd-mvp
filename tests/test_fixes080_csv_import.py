@@ -52,8 +52,10 @@ def test_too_long_fields_are_row_errors_not_a_500_and_good_rows_stay(client, see
 
 def test_problem_rows_counts_rows_not_entries(client, seed):
     body = _post(client, MIXED).json()
-    # rows 3,4,5,6,7 are problems; row 6 gives two entries (bad distance + no estimate)
-    assert len(body["errors"]) == 6
+    # rows 3,4,5,6,7 are problems. Round 3 B10: row 6 (unreadable distance) used to give two entries (bad distance, then
+    # "no estimate"); an unreadable distance is now simply a failed row with ONE entry, so entries == rows here
+    assert len(body["errors"]) == 5
+    assert body["errors_total"] == 5
     assert body["problem_rows"] == 5
     assert body["failed"] == 5
     assert {"created", "updated", "failed", "errors", "detected_columns", "used_mapping"} <= set(body)
