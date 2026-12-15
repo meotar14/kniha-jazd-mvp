@@ -368,3 +368,14 @@ def test_odd_raw_paths_are_not_exempt(path):
     # httpx rewrites "//x" to a host, so check the predicate on a raw scope
     scope = {"method": "GET", "path": path, "query_string": b"", "headers": []}
     assert auth.BasicAuthMiddleware._is_exempt(scope) is False
+
+
+def test_emergency_basic_compares_name_and_password_with_compare_digest_always_both(monkeypatch):
+    seen = []
+    real = auth.secrets.compare_digest
+    monkeypatch.setattr(auth.secrets, "compare_digest", lambda a, b: seen.append((a, b)) or real(a, b))
+    c = mini_app()
+    for header in (GOOD, basic_header("zly", TEST_PASSWORD), basic_header(TEST_USERNAME, "zle-heslo-123456"), {"Authorization": "Basic"}):
+        seen.clear()
+        c.get("/who", headers=header)
+        assert len(seen) == 2, header  # both parts, no early exit, never ==

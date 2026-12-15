@@ -468,3 +468,11 @@ def test_password_change_is_logged_without_values(client, db, caplog):
     login(c, "anna", USER_PASSWORD)
     c.post("/auth/password", json={"current_password": USER_PASSWORD, "new_password": NEW})
     assert "password changed" in caplog.text and NEW not in caplog.text and USER_PASSWORD not in caplog.text
+
+
+def test_emergency_login_compares_name_and_password_with_compare_digest(client, monkeypatch):
+    seen = []
+    real = auth_routes.secrets.compare_digest
+    monkeypatch.setattr(auth_routes.secrets, "compare_digest", lambda a, b: seen.append((a, b)) or real(a, b))
+    assert login(anon_client(), TEST_USERNAME, TEST_PASSWORD).status_code == 200
+    assert (TEST_USERNAME.encode(), TEST_USERNAME.encode()) in seen and (TEST_PASSWORD.encode(), TEST_PASSWORD.encode()) in seen
