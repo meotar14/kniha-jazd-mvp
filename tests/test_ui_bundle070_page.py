@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from ui_helpers import needs_node, run_node
+from ui_helpers import inline_script as inline_script_text, needs_node, run_node
 
 
 def _options(text):
@@ -102,7 +102,7 @@ def test_g3_the_native_input_stays_focusable_and_the_focus_ring_is_drawn_on_the_
     css = HTML.split("<style>", 1)[1].split("</style>", 1)[0]
     native = re.search(r"\.file-pick input\.file-native\s*\{([^}]*)\}", css).group(1)
     assert "display: none" not in native and "visibility: hidden" not in native   # would drop it from the tab order
-    assert re.search(r"\.file-native:focus-visible \+ \.file-btn\s*\{[^}]*outline", css)
+    assert re.search(r"\.file-native:focus-visible ~ \.file-btn\s*\{[^}]*outline", css)
     assert "::file-selector-button" not in css
 
 
@@ -191,3 +191,92 @@ def test_g2_backup_card_is_full_width_with_headings_and_spaced_checklists():
 def test_g2_fuel_cell_of_the_trips_table_has_a_minimum_width_so_rows_stay_low():
     rule = re.search(r"td\.txt:has\(\.fuel-est\) \{([^}]*)\}", CSS).group(1)
     assert re.search(r"min-width: 1[6-9]\dpx|min-width: 2\d\dpx", rule)
+
+
+# ---- Round 1 corrections ----
+
+def _rules_with(selector_part):
+    """Selector lists of the page CSS whose rule mentions selector_part (rule text before the brace)."""
+    return [m.group(1).strip() for m in re.finditer(r"([^{}]+)\{[^}]*\}", CSS) if selector_part in m.group(1)]
+
+
+# Tiny sibling model: markFieldError really inserts its note with insertAdjacentElement("afterend"), the CSS combinator is then
+# evaluated on the resulting sibling list (`+` = the next sibling only, `~` = any later sibling).
+C1_SCENARIO = """
+const siblings = [];
+function makeEl(tag, cls) {
+  const el = { tag, classes: new Set(cls), attrs: {}, id: "",
+    classList: { add: c => el.classes.add(c), remove: c => el.classes.delete(c) },
+    setAttribute(k, v) { el.attrs[k] = String(v); }, removeAttribute(k) { delete el.attrs[k]; }, getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; },
+    insertAdjacentElement(where, node) { siblings.splice(siblings.indexOf(el) + 1, 0, node); return node; },
+    remove() { siblings.splice(siblings.indexOf(el), 1); } };
+  return el;
+}
+const input = makeEl("input", ["file-native"]); input.id = "backup_import_file";
+const label = makeEl("label", ["file-btn"]);
+siblings.push(input, label);
+const document = { activeElement: null, getElementById: id => id === "backup_import_file" ? input : null, createElement: tag => makeEl(tag, []) };
+const fieldState = { marks: [] };
+function selects(selectorText, target) {
+  // only the shapes used for the picker: ".file-native[:focus-visible|.field-invalid] <+|~> .file-btn"
+  const m = selectorText.match(/^\\.file-native(?::focus-visible|\\.field-invalid)\\s*([+~])\\s*\\.file-btn$/);
+  if (!m) return false;
+  const pos = siblings.indexOf(target), srcPos = siblings.indexOf(input);
+  if (!target.classes.has("file-btn")) return false;
+  return m[1] === "+" ? pos === srcPos + 1 : pos > srcPos;
+}
+"""
+
+
+def _picker_rules():
+    rules = _rules_with(".file-native:focus-visible") + _rules_with(".file-native.field-invalid")
+    assert len(rules) == 2, rules
+    return rules
+
+
+@needs_node
+def test_c1_error_mark_and_focus_ring_rules_reach_the_label_although_the_error_note_sits_between():
+    rules = _picker_rules()
+    out = run_node(C1_SCENARIO, ["markFieldError", "clearFieldMark"], f"""
+      const rules = {json.dumps(rules)};
+      const before = rules.map(r => selects(r, label));
+      markFieldError("backup_import_file", "Vyber súbor.");
+      const order = siblings.map(s => s.tag === "div" ? "note" : s.tag);
+      const marked = {{ invalid: input.classes.has("field-invalid"), after: rules.map(r => selects(r, label)) }};
+      clearFieldMark(fieldState.marks[0]);
+      console.log(JSON.stringify({{ before, order, marked, cleared: input.classes.has("field-invalid"), orderAfter: siblings.map(s => s.tag) }}));
+    """)
+    assert out["order"] == ["input", "note", "label"]
+    assert out["before"] == [True, True]            # no note yet: the label is reached
+    assert out["marked"]["invalid"] is True
+    assert out["marked"]["after"] == [True, True]   # note in between: still reached (fails with `+`)
+    assert out["cleared"] is False and out["orderAfter"] == ["input", "label"]
+
+
+@pytest.mark.parametrize("aid,expected", [
+    ("s_logo_file", "Vybrať súbor: logo"),
+    ("backup_import_file", "Vybrať súbor: záloha"),
+    ("import_customers_file", "Vybrať súbor: CSV so zákazníkmi"),
+])
+def test_c2_file_input_accessible_name_starts_with_the_visible_label(aid, expected):
+    tag = re.search(rf'<input id="{aid}"[^>]*/>', HTML).group(0)
+    assert f'aria-label="{expected}"' in tag
+    assert expected.startswith("Vybrať súbor")   # the visible label text of the button
+
+
+@needs_node
+@pytest.mark.parametrize("fid", FILE_INPUT_IDS)
+@pytest.mark.parametrize("files,expected", [(["moj subor.csv"], "moj subor.csv"), ([], "Nevybraný súbor")])
+def test_c4_change_event_of_each_file_input_updates_its_name_text(fid, files, expected):
+    listener = re.search(r'^[ \t]*(document\.addEventListener\("change", event => \{ if \(event\.target && event\.target\.type === "file"\).*)$', inline_script_text(), re.M).group(1)
+    out = run_node(FILE_STUBS + "const handlers = {}; document.addEventListener = (type, fn) => { handlers[type] = fn; };\n",
+                   ["showPickedFileName"], f"""
+      {listener}
+      const names = {{ {", ".join(f'"{i}_name": {{ textContent: "Nevybraný súbor" }}' for i in FILE_INPUT_IDS)} }};
+      Object.assign(nodes, names);
+      const files = {json.dumps(files)}.map(name => ({{ name }}));
+      handlers.change({{ target: {{ id: {json.dumps(fid)}, type: "file", files }} }});
+      console.log(JSON.stringify({{ text: names[{json.dumps(fid + "_name")}].textContent, others: Object.values(names).filter(n => n.textContent !== "Nevybraný súbor").length }}));
+    """)
+    assert out["text"] == expected
+    assert out["others"] == (1 if files else 0)
