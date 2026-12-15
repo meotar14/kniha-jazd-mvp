@@ -4225,7 +4225,7 @@
       // ===== Users and the own account (0.8.0) =====
       const USER_PW = { alphabet: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", length: 16 };   // no look-alikes (zero, capital O, one, small L, capital I): readable when read aloud
       let usersCache = [];
-      const userDialog = { mode: "create", id: null, busy: false, name: "" };
+      const userDialog = { mode: "create", id: null, busy: false, name: "", token: 0 };   // token: a request belongs to the dialog that sent it; close and every open invalidate it
       let confirmResolve = null;
 
       function randomBytes(count) {
@@ -4319,6 +4319,9 @@
         userDialog.id = user ? user.id : null;
         userDialog.name = user ? user.name : "";
         userDialog.busy = false;
+        userDialog.token = (userDialog.token | 0) + 1;
+        u_password.value = "";
+        user_result_pw.textContent = "";
         const reset = mode === "reset";
         modal_user_title.textContent = reset ? "Nové heslo" : "Pridať používateľa";
         u_submit.textContent = reset ? "Nastaviť heslo" : "Vytvoriť";
@@ -4333,6 +4336,8 @@
       }
 
       function closeUserDialog() {
+        userDialog.token = (userDialog.token | 0) + 1;   // an answer still on its way belongs to a dialog that is gone
+        userDialog.busy = false;
         u_password.value = "";
         user_result_pw.textContent = "";
         user_result.classList.add("is-hidden");
@@ -4356,13 +4361,15 @@
         if (!reset && !/^[A-Za-z0-9._-]{3,32}$/.test(name)) { announce("Meno môže obsahovať len písmená bez diakritiky, číslice, bodku, podčiarkovník a pomlčku (3 až 32 znakov).", true); u_name.focus(); return; }
         if (password.length < 15) { announce("Heslo musí mať aspoň 15 znakov.", true); u_password.focus(); return; }
         userDialog.busy = true;
+        const token = userDialog.token, targetName = reset ? userDialog.name : name;
         try {
           if (reset) await callApi(`/users/${userDialog.id}/password`, "PUT", { password });
           else await callApi("/users", "POST", { name, display_name: u_display.value.trim() || null, role: u_role.value, password });
-          showUserResult(reset ? userDialog.name : name, password);
+          if (token === userDialog.token) showUserResult(targetName, password);
+          else announce(reset ? `Heslo používateľa ${targetName} sa zmenilo, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav ho znova.` : `Účet ${targetName} sa vytvoril, ale okno sa medzitým zavrelo a heslo sa nezobrazilo. Nastav mu nové heslo.`);
           await loadUsers();
         } catch (e) { showError(e); }
-        userDialog.busy = false;
+        if (token === userDialog.token) userDialog.busy = false;
       }
 
       // Escape closes the user dialog through closeUserDialog (so the password never stays in the page) and the question dialog with "no".

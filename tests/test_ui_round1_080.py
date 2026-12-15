@@ -263,3 +263,62 @@ def test_account_form_with_401_clears_the_fields_and_does_not_take_the_focus():
       console.log(JSON.stringify({ fields: [account_current.value, account_new.value, account_repeat.value], err: account_error.textContent, focus: focusLog.slice(), busy: auth.busy }));
     """)
     assert out == {"fields": ["", "", ""], "err": "", "focus": ["login_password"], "busy": False}, out
+
+
+# ---------------------------------------------------------------- 7: closing the user dialog while a create/reset is in flight
+
+def _dialog_stubs():
+    from test_ui_auth080 import DIALOG_STUBS
+    return DIALOG_STUBS.replace("async function callApi(path, method, body) { calls.push([method, path, body]);", "let gate = null; async function callApi(path, method, body) { calls.push([method, path, body]); if (gate) await gate;") + """
+const modals = []; function closeModalById(id) { modals.push("close:" + id); } function openModalById(id, f) { modals.push("open:" + id); }
+function generatePassword() { return "Vygenerovane-Heslo-1"; }
+for (const id of ["modal_user", "user_fields_new"]) { if (!dom[id]) { dom[id] = new El(id); globalThis[id] = dom[id]; } }
+"""
+
+
+USER_FUNCS = ["esc", "escapeAttr", "submitUserDialog", "showUserResult", "openUserDialog", "closeUserDialog", "fillGeneratedPassword"]
+
+
+@needs_node
+def test_answer_after_the_dialog_was_closed_does_not_restore_the_password_or_take_the_focus():
+    out = run_node(_dialog_stubs(), USER_FUNCS, """
+      openUserDialog("create", null);
+      u_name.value = "anna"; u_password.value = "Abcdefghjkmnpqrs";
+      let release; gate = new Promise(r => { release = r; });
+      const p = submitUserDialog({ preventDefault() {} });
+      closeUserDialog();
+      focusLog.length = 0;
+      release(); await p;
+      console.log(JSON.stringify({ pw: user_result_pw.textContent, input: u_password.value, resultHidden: user_result.cls.has("is-hidden"), focus: focusLog.slice(), shown: dom.shown, loaded: usersLoaded }));
+    """)
+    assert out["pw"] == "" and out["input"] == "" and out["resultHidden"] is True and out["focus"] == [], out
+    assert out["loaded"] == 1 and "anna" in out["shown"][0] and "zavrel" in out["shown"][0] and not out["shown"][1], out
+
+
+@needs_node
+def test_answer_of_an_old_request_does_not_touch_a_dialog_opened_again():
+    out = run_node(_dialog_stubs(), USER_FUNCS, """
+      openUserDialog("create", null);
+      u_name.value = "anna"; u_password.value = "Abcdefghjkmnpqrs";
+      let release; gate = new Promise(r => { release = r; });
+      const p = submitUserDialog({ preventDefault() {} });
+      closeUserDialog(); openUserDialog("create", null);
+      u_name.value = "ben";
+      focusLog.length = 0;
+      release(); await p;
+      console.log(JSON.stringify({ pw: user_result_pw.textContent, resultHidden: user_result.cls.has("is-hidden"), formHidden: user_form.cls.has("is-hidden"), focus: focusLog.slice(), name: u_name.value, busy: userDialog.busy }));
+    """)
+    assert out == {"pw": "", "resultHidden": True, "formHidden": False, "focus": [], "name": "ben", "busy": False}, out
+
+
+@needs_node
+def test_open_and_close_both_wipe_the_password_fields():
+    out = run_node(_dialog_stubs(), USER_FUNCS, """
+      user_result_pw.textContent = "Stare-Heslo-123456"; u_password.value = "Stare-Heslo-123456";
+      openUserDialog("create", null);
+      const afterOpen = { shown: user_result_pw.textContent, input: u_password.value };
+      u_password.value = "x"; user_result_pw.textContent = "y"; closeUserDialog();
+      console.log(JSON.stringify({ afterOpen, afterClose: { shown: user_result_pw.textContent, input: u_password.value } }));
+    """)
+    assert out["afterOpen"]["shown"] == "" and out["afterOpen"]["input"] == "Vygenerovane-Heslo-1"   # the field holds the freshly generated suggestion, never an old password
+    assert out["afterClose"] == {"shown": "", "input": ""}
