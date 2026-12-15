@@ -3572,6 +3572,92 @@
         action_status.appendChild(button);
       }
 
+      // ===== Receipt scan (0.9.0) =====
+      // The scan lives in the NEW-refuel dialog only (never the edit form) and only when the server says features.scan. The elements are built
+      // here (nothing in the static markup), so with the scan off the dialog is the one of 0.8.0. Everything that comes from the server is shown with textContent.
+      const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf" };
+      const scan = { ui: null, wired: false, moved: [] };
+
+      function scanEnabled() {
+        return typeof auth !== "undefined" && Boolean(auth.session && auth.session.features && auth.session.features.scan === true);
+      }
+
+      // the host printed in the privacy sentence: a plain host name only (anything else is left out, never shown as text from the server)
+      function scanHost() {
+        const host = auth.session && auth.session.features ? auth.session.features.scan_host : "";
+        return typeof host === "string" && /^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$/i.test(host) ? host : "";
+      }
+
+      function scanEl(tag, props, ...kids) {
+        const el = document.createElement(tag);
+        Object.entries(props || {}).forEach(([k, v]) => {
+          if (k === "text") el.textContent = v;
+          else if (k === "class") el.className = v;
+          else el.setAttribute(k, v);
+        });
+        kids.forEach(kid => el.appendChild(kid));
+        return el;
+      }
+
+      function scanSentence() {
+        const host = scanHost();
+        return `Bloček sa odošle do Mistral AI${host ? ` (${host})` : ""} na prečítanie a v aplikácii sa neukladá. Môže obsahovať číslo karty alebo meno. Uchovávanie určuje nastavenie tvojho účtu u Mistralu.`;
+      }
+
+      // Builds or removes the scan elements to match the session (called when the session is applied and when the server says the scan is off).
+      function syncScanFeature() {
+        const card = document.getElementById("modal_refuel");
+        if (!card) return;
+        if (!scanEnabled()) { removeScanUi(); return; }
+        if (scan.ui) { scan.ui.note.textContent = scanSentence(); return; }
+        buildScanUi();
+      }
+
+      function buildScanUi() {
+        const msg = document.getElementById("modal_refuel_msg");
+        const card = msg && msg.parentElement;
+        if (!card) return;
+        const button = scanEl("button", { type: "button", id: "scan_btn", class: "btn-small scan-btn", text: "Odfotiť alebo nahrať bloček" });
+        const file = scanEl("input", { type: "file", id: "scan_file", accept: SCAN.accept, hidden: "", tabindex: "-1", "aria-hidden": "true" });
+        file.hidden = true;
+        const note = scanEl("p", { id: "scan_note", class: "scan-note muted", text: scanSentence() });
+        const line = scanEl("p", { id: "scan_msg", class: "scan-msg", role: "status" });
+        const wait = scanEl("span", { id: "scan_wait", class: "scan-wait", "aria-hidden": "true" });
+        const busy = scanEl("div", { id: "scan_busy", class: "scan-busy" });
+        busy.hidden = true;
+        const confirmBox = scanEl("div", { id: "scan_confirm", class: "scan-confirm", role: "alert" });
+        confirmBox.hidden = true;
+        const list = scanEl("div", { id: "scan_list", class: "scan-list" });
+        const box = scanEl("div", { id: "scan_box", class: "scan-box" }, button, file, note, line, busy, confirmBox, list);
+        const draft = scanEl("div", { id: "scan_draft", class: "scan-draft" });
+        draft.hidden = true;
+        const fields = scanEl("div", { id: "scan_fields", class: "scan-fields" });
+        const cols = scanEl("div", { id: "scan_cols", class: "scan-cols" }, draft, fields);
+        // the old form (everything after the message line) moves into the left column, with the same ids and the same order
+        scan.moved = card.children.slice ? card.children.slice(card.children.indexOf(msg) + 1) : Array.from(card.children).slice(Array.from(card.children).indexOf(msg) + 1);
+        msg.insertAdjacentElement("afterend", box);
+        box.insertAdjacentElement("afterend", cols);
+        scan.moved.forEach(el => fields.appendChild(el));
+        button.addEventListener("click", () => { if (!button.disabled) file.click(); });
+        file.addEventListener("change", () => {
+          const picked = file.files && file.files[0] ? file.files[0] : null;
+          file.value = "";   // the same file can be picked again
+          if (picked) scanReceipt(picked);
+        });
+        scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, cols, card };
+      }
+
+      function removeScanUi() {
+        if (!scan.ui) return;
+        if (typeof scanReset === "function") scanReset();
+        const ui = scan.ui;
+        scan.ui = null;
+        scan.moved.forEach(el => ui.card.appendChild(el));   // the form goes back where it was
+        scan.moved = [];
+        ui.box.remove();
+        ui.cols.remove();
+      }
+
       async function editVehicle(id) {
         const row = vehiclesCache.find(r => r.id === id);
         if (!row) { showError("Záznam sa už nenašiel, načítaj zoznam znova."); return; }
@@ -4158,7 +4244,10 @@
         if (res.status === 200) {
           // the cookie must really be stored before the card goes away (it is not when the page runs over plain http where the server issues Secure cookies): ask once
           const check = await sessionAfterLogin();
-          if (check.session) { login_password.value = ""; await enterApp(check.session); return; }
+          if (check.session) {
+            if (check.session.features === undefined && payload && payload.features) check.session.features = payload.features;   // 0.9.0: the login answer carries the same switch
+            login_password.value = ""; await enterApp(check.session); return;
+          }
           loginProblem(check.problem, false);
           return;
         }
@@ -4265,6 +4354,7 @@
         user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
         user_chip.title = `${shown} (${roleLabel(session)})`;   // the full name for the mouse
         user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`);   // and for screen readers (the visible name may be cut)
+        if (typeof syncScanFeature === "function") syncScanFeature();   // 0.9.0: the scan button exists only while features.scan is true
       }
 
       function closeUserMenu(refocus = false) {
