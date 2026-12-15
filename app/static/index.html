@@ -679,11 +679,8 @@
                 <button onclick="bulkDeleteRefuels()">Zmazať vybrané tankovania</button>
                 <button onclick="loadRefuelsByMonth()">Načítať tankovania pre plán</button>
               </div>
-              <div style="padding: 0 14px 14px;">
-                <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span></p>
-                <p class="sel-count-line"><span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
-              </div>
             </details>
+            <p class="sel-count-line"><span class="sel-count" id="sel_count_trips" data-label="Vybrané jazdy" aria-live="polite">Vybrané jazdy: 0</span> <span class="sel-count" id="sel_count_refuels" data-label="Vybrané tankovania" aria-live="polite">Vybrané tankovania: 0</span></p>
             <p id="trips_fuel_summary" class="muted" style="margin:6px 0;"></p>
             <div class="table-wrap"><table id="trips_table"></table></div>
             <div class="table-wrap" style="margin-top:10px;"><table id="refuels_table"></table></div>
@@ -2289,7 +2286,11 @@
         if (!rows || rows.length === 0) {
           return "<thead><tr><th>Info</th></tr></thead><tbody><tr><td>Žiadne údaje.</td></tr></tbody>";
         }
-        const selectHead = entityKey ? "<th>Výber</th>" : "";
+        // the header box ticks every shown row of this list; it starts ticked when every shown row already is
+        const allSelected = entityKey && rows.every(r => selectedIds[entityKey].has(r.id));
+        const selectHead = entityKey
+          ? `<th class='sel-col'><label class='sel-all'><input type='checkbox' style='width:auto;' data-select-all='${entityKey}' aria-label='Vybrať všetky zobrazené riadky' ${allSelected ? "checked" : ""} onclick='toggleAllSelection(\"${entityKey}\", this.checked)' /> Výber</label></th>`
+          : "";
         const headActions = actionBuilder ? "<th class='actions-col'>Akcie</th>" : "";
         const txtCols = ["customer_name", "start_address", "end_address", "fuel_estimate", "note"];
         const thead = `<thead><tr>${selectHead}${columns.map(c => `<th${txtCols.includes(c) ? " class='txt'" : ""}>${esc(tripColumnLabel(c))}</th>`).join("")}${headActions}</tr></thead>`;
@@ -2361,6 +2362,15 @@
 
       // "Vybrané: N" next to the bulk buttons; called by every function that changes a selection (the text is only written when it changes).
       function updateSelectionCount(entityKey) {
+        // the select-all box in the header follows the ticks of the rows (all, some, none)
+        const table = typeof tableIdByEntity !== "undefined" ? document.getElementById(tableIdByEntity[entityKey]) : null;
+        const head = table && typeof table.querySelector === "function" ? table.querySelector("input[data-select-all]") : null;
+        if (head) {
+          const boxes = Array.from(table.querySelectorAll(`input[type='checkbox'][data-entity='${entityKey}']`));
+          const ticked = boxes.filter(box => box.checked).length;
+          head.checked = boxes.length > 0 && ticked === boxes.length;
+          head.indeterminate = ticked > 0 && ticked < boxes.length;
+        }
         const element = document.getElementById(`sel_count_${entityKey}`);
         if (!element || !selectedIds[entityKey]) return;
         const text = `${element.getAttribute("data-label") || "Vybrané"}: ${selectedIds[entityKey].size}`;
@@ -2395,6 +2405,19 @@
           applyChecked(id, checked);
         }
         if (rowIndex !== null) lastSelectedRowIndex[entityKey] = rowIndex;
+        updateSelectionCount(entityKey);
+      }
+
+      // The box in the "Výber" header: ticks or clears every row shown in this list (rows that are not shown stay as they are).
+      function toggleAllSelection(entityKey, checked) {
+        if (!selectedIds[entityKey]) return;
+        const table = document.getElementById(tableIdByEntity[entityKey]);
+        Array.from(table.querySelectorAll(`input[type='checkbox'][data-entity='${entityKey}']`)).forEach(box => {
+          box.checked = checked;
+          const id = Number(box.getAttribute("data-id"));
+          if (checked) selectedIds[entityKey].add(id); else selectedIds[entityKey].delete(id);
+        });
+        lastSelectedRowIndex[entityKey] = null;
         updateSelectionCount(entityKey);
       }
 

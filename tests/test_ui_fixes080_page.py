@@ -290,3 +290,60 @@ def test_estimate_failure_text_still_knows_a_404_without_the_prefix():
       const e502 = new Error("Služba nie je dostupná"); e502.status = 502;
       console.log(JSON.stringify([estimateFailureText(e404), estimateFailureText(e502), estimateFailureText(new Error("Chyba 404: x"))]));""")
     assert "nenašla" in out[0] and "nie je dostupný" in out[1] and "nenašla" in out[2], out
+
+
+# ---------------------------------------------------------------- Y5: select all, counters outside the collapsed block
+
+def test_trips_and_refuels_counters_are_outside_the_collapsed_bulk_block():
+    block = re.search(r'<details class="group-menu" id="jazdy_bulk">.*?</details>', HTML, re.S).group(0)
+    assert "sel_count_trips" not in block and "sel_count_refuels" not in block
+    assert 'id="sel_count_trips"' in HTML and 'id="sel_count_refuels"' in HTML
+
+
+SEL_STUBS = """
+const selectedIds = { vehicles: new Set(), drivers: new Set(), customers: new Set(), plans: new Set(), trips: new Set(), refuels: new Set() };
+const lastSelectedRowIndex = { vehicles: null, drivers: null, customers: null, plans: null, trips: null, refuels: null };
+const tableIdByEntity = { trips: "trips_table", plans: "plans_table" };
+class Box { constructor(id) { this.checked = false; this.indeterminate = false; this.id = id; } getAttribute(k) { return k === "data-id" ? String(this.id) : "trips"; } }
+const head = { checked: false, indeterminate: false };
+let boxes = [];
+const table = { querySelector: s => (s.includes("data-select-all") ? head : null), querySelectorAll: s => boxes };
+const count = { textContent: "", getAttribute: () => null };
+const document = { getElementById: id => (id === "trips_table" ? table : id === "sel_count_trips" ? count : null), activeElement: null };
+function esc(v) { return String(v); }
+"""
+
+
+@needs_node
+def test_select_all_ticks_every_shown_row_and_the_header_follows_single_ticks():
+    out = run_node(SEL_STUBS, ["updateSelectionCount", "toggleAllSelection", "toggleSelection"], """
+      boxes = [new Box(4), new Box(5), new Box(6)];
+      toggleAllSelection("trips", true);
+      const all = { ids: [...selectedIds.trips], counter: count.textContent, boxes: boxes.map(b => b.checked), head: [head.checked, head.indeterminate] };
+      boxes[1].checked = false; toggleSelection("trips", 5, false, 1, null);
+      const some = { ids: [...selectedIds.trips], counter: count.textContent, head: [head.checked, head.indeterminate] };
+      toggleAllSelection("trips", false);
+      const none = { ids: [...selectedIds.trips], counter: count.textContent, boxes: boxes.map(b => b.checked), head: [head.checked, head.indeterminate] };
+      console.log(JSON.stringify({ all, some, none }));
+    """)
+    assert out["all"] == {"ids": [4, 5, 6], "counter": "Vybrané: 3", "boxes": [True, True, True], "head": [True, False]}, out
+    assert out["some"] == {"ids": [4, 6], "counter": "Vybrané: 2", "head": [False, True]}, out
+    assert out["none"] == {"ids": [], "counter": "Vybrané: 0", "boxes": [False, False, False], "head": [False, False]}, out
+
+
+@needs_node
+def test_every_list_with_bulk_actions_gets_a_select_all_box_in_the_header():
+    out = run_node("const selectedIds = { trips: new Set([1, 2]), plans: new Set([1]) };\nfunction esc(v) { return String(v); }\n", ["tableHtml"], """
+      const stubs = {};
+      globalThis.tripColumnLabel = c => c; globalThis.formatGeneratedPill = v => ""; globalThis.formatPrivatePill = v => ""; globalThis.formatFuelEstimate = () => ""; globalThis.formatDateSk = v => v;
+      const rows = [{ id: 1, a: 1 }, { id: 2, a: 2 }];
+      const allOn = tableHtml(["a"], rows, null, "trips");
+      const partly = tableHtml(["a"], rows, null, "plans");
+      const plain = tableHtml(["a"], rows, null, null);
+      console.log(JSON.stringify({ allOn, partly, plain }));
+    """)
+    head_on = re.search(r"<th[^>]*>.*?</th>", out["allOn"]).group(0)
+    assert "data-select-all='trips'" in head_on and re.search(r"\schecked\s", head_on) and "Výber" in head_on and "toggleAllSelection(" in head_on, head_on
+    head_part = re.search(r"<th[^>]*>.*?</th>", out["partly"]).group(0)
+    assert "data-select-all='plans'" in head_part and not re.search(r"\schecked\s", head_part), head_part   # only one of the two rows is ticked
+    assert "data-select-all" not in out["plain"] and "Výber" not in out["plain"]
