@@ -16,7 +16,7 @@ SCRIPT = inline_script()
 
 CARD_STUBS = """
 const focusLog = [];
-function mkEl(id) { return { id, value: "", textContent: "", attrs: {}, classList: { add() {}, remove() {}, toggle() {} }, isConnected: true,
+function mkEl(id) { return { id, value: "", textContent: "", attrs: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return true; } }, isConnected: true,
   setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute() {}, focus() { focusLog.push(id); }, contains(el) { return el === this || (this.children || []).includes(el); }, children: [] }; }
 const login_view = mkEl("login_view"), login_lead = mkEl("login_lead"), login_error = mkEl("login_error"), change_error = mkEl("change_error"), login_password = mkEl("login_password");
 const login_name = mkEl("login_name"), change_name = mkEl("change_name"), change_current = mkEl("change_current"), change_new = mkEl("change_new"), change_repeat = mkEl("change_repeat"), start_error_retry = mkEl("start_error_retry");
@@ -283,3 +283,44 @@ def test_month_arrows_do_not_leave_the_year_range_and_a_typed_year_outside_it_is
 
 def test_arrows_are_disabled_at_the_ends():
     assert re.search(r'ctx_prev\.disabled = guideCtx\.year === 2000 && guideCtx\.month === 1;\s*ctx_next\.disabled = guideCtx\.year === 2100 && guideCtx\.month === 12;', SCRIPT)
+
+
+# ---------------------------------------------------------------- V11: keyboard focus after login, forced change, user delete and a 401 from a dialog
+
+@needs_node
+def test_login_from_the_card_focuses_the_page_heading_only_when_the_card_was_open_and_nothing_is_to_go_back_to():
+    out = run_node(CARD_STUBS + """
+let cardOpen = true; login_view.classList.contains = () => cardOpen;
+const heading = mkEl("page_title"); document.querySelector = () => heading;
+const change_current_ = null;
+""", CARD_FUNCS + ["focusPageHeading"], """
+      const rows = {};
+      auth.returnFocus = null; focusLog.length = 0; hideLoginCard(); rows.first = { focus: focusLog.slice(), tabindex: heading.attrs.tabindex };
+      cardOpen = false; focusLog.length = 0; hideLoginCard(); rows.noCard = focusLog.slice();           // a page start with a valid session: no card was open, nothing is stolen
+      cardOpen = true; auth.returnFocus = mkEl("saveBtn"); focusLog.length = 0; hideLoginCard(); rows.back = focusLog.slice();   // a re-login goes back to the button
+      console.log(JSON.stringify(rows));
+    """)
+    assert out == {"first": {"focus": ["page_title"], "tabindex": "-1"}, "noCard": [], "back": ["saveBtn"]}, out
+
+
+@needs_node
+def test_a_button_that_was_disabled_by_its_request_still_gets_the_focus_back_after_a_401():
+    out = run_node(CARD_STUBS + "login_view.classList.contains = () => true;\n", CARD_FUNCS + ["focusPageHeading"], """
+      const save = mkEl("t_save"), inCard = mkEl("login_submit"); login_view.children.push(inCard);
+      document.activeElement = document.body;                  // the disabled button lost the focus
+      auth.lastButton = save; showLoginCard({ expired: true }); const held = auth.returnFocus && auth.returnFocus.id;
+      hideLoginCard(); auth.returnFocus = null;
+      auth.lastButton = inCard; document.activeElement = document.body; showLoginCard({}); const fromCard = auth.returnFocus;
+      console.log(JSON.stringify({ held, fromCard }));
+    """)
+    assert out == {"held": "t_save", "fromCard": None}, out
+
+
+def test_forced_change_and_user_delete_hand_the_focus_on():
+    change = SCRIPT[SCRIPT.index("async function submitForcedChange"):]
+    change = change[:change.index("\n      }\n")]
+    assert change.rstrip().endswith('announce("Heslo bolo zmenené.");')
+    action = SCRIPT[SCRIPT.index("async function userAction"):]
+    action = action[:action.index("function fillGeneratedPassword")]
+    assert "users_add.focus()" in action and action.index("await loadUsers();") < action.index("users_add.focus()")
+    assert HTML.count('<h2 class="page-title" tabindex="-1">') == HTML.count('class="page-title"') >= 1

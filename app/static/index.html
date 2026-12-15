@@ -107,6 +107,7 @@
       #company_logo { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: none; }
       h1 { margin: 0; font-size: 27px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
       .brand-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: baseline; }
+      .page-title:focus { outline: none; }   /* focused by the script after a login so the next Tab starts there */
       h2 { margin: 0 0 12px; font-size: var(--fs-h3); font-weight: 800; }
       .muted { color: var(--muted); font-size: var(--fs-label); margin: 0 0 14px; }
       .restore-line { margin: 6px 0 10px; font-size: var(--fs-label); }
@@ -538,7 +539,7 @@
       <section id="tab-mesiac" class="tab-panel active">
         <div class="page-head">
           <div>
-            <h2 class="page-title">Mesačná kniha jázd</h2>
+            <h2 class="page-title" tabindex="-1">Mesačná kniha jázd</h2>
             <p class="page-sub">Spravuj jazdy, tankovania a kilometre za vybraný mesiac.</p>
           </div>
           <p class="today" id="today_line"></p>
@@ -2168,7 +2169,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null, roleChecking: false, roleChanged: false };
+      const auth = { lastButton: null, returnFocus: null, lostWhileOpen: false, session: null, prompting: false, appShown: false, booted: false, busy: false, mode: "login", retryAfter: 0, wait: null, waitTimer: null, roleChecking: false, roleChanged: false };
 
       // A page opened as http://name:password@host/ui makes every request fail (the browser refuses a request URL with credentials).
       // Returns the Slovak sentence that says so, or "" when the address is fine.
@@ -2218,6 +2219,11 @@
         } catch (_) { /* no answer: the 403 text of the call itself stays the message */ }
         finally { auth.roleChecking = false; }
       }
+
+      document.addEventListener("click", event => {
+        const button = event.target && event.target.closest ? event.target.closest("button") : null;
+        if (button && !login_view.contains(button)) auth.lastButton = button;
+      }, true);
 
       function onMustChange() {
         if (auth.prompting && auth.mode === "change") return;
@@ -4043,7 +4049,9 @@
         auth.prompting = true;
         stopLoginWait();
         // remember who had the focus before the card (once: a second show for another mode must not replace it, and a focus already inside the card is not the one to give back); hideLoginCard gives it back
-        if (!auth.returnFocus && document.activeElement && document.activeElement !== document.body && !login_view.contains(document.activeElement)) auth.returnFocus = document.activeElement;
+        // (a button that was disabled while its request ran has lost the focus: the last button that was pressed outside the card stands in for it)
+        const holder = document.activeElement && document.activeElement !== document.body ? document.activeElement : (auth.lastButton && auth.lastButton.isConnected ? auth.lastButton : null);
+        if (!auth.returnFocus && holder && !login_view.contains(holder)) auth.returnFocus = holder;
         const mode = o.mode || (o.mustChange ? "change" : "login");
         setLoginMode(mode);
         login_lead.textContent = o.expired ? "Platnosť prihlásenia vypršala." : o.mustChange ? "Správca ti nastavil dočasné heslo. Zvoľ si vlastné, aby si mohol pokračovať." : "";
@@ -4061,6 +4069,7 @@
       }
 
       function hideLoginCard() {
+        const wasOpen = login_view.classList.contains("open");
         stopLoginWait();
         login_view.classList.remove("open");
         setAppInert(false);
@@ -4072,6 +4081,14 @@
         const back = auth.returnFocus;
         auth.returnFocus = null;
         if (back && back.isConnected !== false && typeof back.focus === "function") back.focus();
+        else if (wasOpen) focusPageHeading();   // a login from the card with nothing to go back to: the next Tab starts at the top of the page content
+      }
+
+      function focusPageHeading() {
+        const heading = document.querySelector(".tab-panel.active .page-title") || document.querySelector(".page-title");
+        if (!heading) return;
+        heading.setAttribute("tabindex", "-1");
+        heading.focus();
       }
 
       function setAppInert(on) {
@@ -4322,6 +4339,7 @@
         if (problem && problem.authLost) { clearPasswordFields(); return; }
         if (problem) { change_error.textContent = problem; lockAfterWait(change_submit); change_current.focus(); return; }
         await enterApp({ ...auth.session, must_change_password: false });
+        announce("Heslo bolo zmenené.");
       }
 
       // ===== Users and the own account (0.8.0) =====
@@ -4392,6 +4410,7 @@
       }
 
       async function userAction(kind, id) {
+        let deletedUserFocus = false;
         const user = usersCache.find(u => u.id === id);
         if (!user) { announce("Používateľ sa už nenašiel, načítaj zoznam znova.", true); return; }
         try {
@@ -4400,6 +4419,7 @@
             if (!(await askConfirm(`Zmazať používateľa ${user.name}?`, "Nebude sa môcť prihlásiť a zmazanie sa nedá vrátiť.", "Zmazať"))) return;
             await callApi(`/users/${id}`, "DELETE");
             announce(`Používateľ ${user.name} bol zmazaný.`);
+            deletedUserFocus = true;
           } else if (kind === "toggle") {
             await callApi(`/users/${id}`, "PUT", { is_active: !user.is_active });
             announce(user.is_active ? `Používateľ ${user.name} je vypnutý.` : `Používateľ ${user.name} je zapnutý.`);
@@ -4411,6 +4431,7 @@
             announce(`Zámok používateľa ${user.name} je zrušený.`);
           }
           await loadUsers();
+          if (deletedUserFocus) users_add.focus();   // the row with the button that asked is gone: the next Tab starts at the card's first button
         } catch (e) { showError(e); }
       }
 

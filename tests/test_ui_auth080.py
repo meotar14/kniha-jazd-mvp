@@ -88,7 +88,7 @@ class El {
 const focusLog = [];
 const dom = {};
 for (const id of %s) { dom[id] = new El(id); globalThis[id] = dom[id]; }
-const document = { getElementById: id => dom[id] || null, activeElement: null, querySelectorAll: () => [], body: new El("body"), documentElement: new El("html") };
+const document = { getElementById: id => dom[id] || null, activeElement: null, querySelectorAll: () => [], querySelector: () => null, body: new El("body"), documentElement: new El("html") };
 const sessionStorage = {};
 let metaCache = { version: "0.8.0" };
 async function callApi() { return metaCache; }
@@ -273,6 +273,7 @@ FORCED_STUBS = DOM + """
 let reply = null, sent = [], enterCalls = [];
 async function fetch(path, cfg) { sent.push({ path, body: JSON.parse(cfg.body) }); return { ok: reply.status < 400, status: reply.status, text: async () => JSON.stringify(reply.body || {}) }; }
 async function enterApp(s) { enterCalls.push(s); }
+const announced = []; function announce(t) { announced.push(t); }   // round 2 V11: the forced change says "Heslo bolo zmenené." after entering
 """
 
 

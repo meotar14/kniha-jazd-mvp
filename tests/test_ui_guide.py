@@ -73,7 +73,7 @@ def test_initial_context_prefers_stored_then_latest_plan_then_this_month():
 
 SYNC_STUBS = """
 function mkEl(v = "") { return { value: v, checked: false, hidden: false, innerHTML: "", textContent: "", options: [] }; }
-const today_line = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
+const today_line = mkEl(); const ctx_prev = mkEl(), ctx_next = mkEl(); const ctx_vehicle = mkEl(), ctx_month = mkEl(), ctx_year = mkEl(), ctx_plan = mkEl(), ctx_plan_wrap = mkEl(), ctx_state = mkEl();
 const x_mid = mkEl(), t_mid = mkEl(), list_mid_refuels = mkEl();
 let vehiclesCache = [{ id: 1, plate_number: "AA111AA", model: "M1" }, { id: 2, plate_number: "BB222BB", model: "M2" }, { id: 3, plate_number: "CC333CC", model: "M3" }];
 let driversCache = [{ id: 1 }];
