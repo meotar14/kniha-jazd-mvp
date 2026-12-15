@@ -1,99 +1,103 @@
-# Kniha jázd MVP (Docker)
+# Kniha jázd
 
-Backend pripravený pre Docker na evidenciu jázd a automatické dopočítanie jázd na konci mesiaca.
+Webová aplikácia na evidenciu jázd služobného vozidla: mesačné plány, jazdy, tankovania, report a export do Excelu. Chýbajúce kilometre do cieľového nájazdu vie dopočítať generovaním jázd. Beží ako dva Docker kontajnery (aplikácia a PostgreSQL).
+
+Tento súbor je pre vývojárov a správcov. Návod na prácu s aplikáciou je v [používateľskej príručke](docs/UZIVATELSKA_PRIRUCKA.md), prehľad funkcií v [Funkcionalitách](docs/FUNKCIONALITY.md).
 
 ## 1. Spustenie
 
+Potrebuješ Docker s Compose. V adresári s týmto repozitárom:
+
 ```bash
-cd kniha-jazd-mvp
 cp .env.example .env
 mkdir -p /path/to/appdata/kniha-jazd/postgres
 docker compose up -d
 ```
 
-V `.env` nastav hlavne:
+Adresár v `POSTGRES_DATA_PATH` musí existovať. Compose si stiahne hotový image z GHCR, nič sa nebuduje lokálne.
 
-```env
-POSTGRES_DATA_PATH=/path/to/appdata/kniha-jazd/postgres
-APP_PORT=8014
-POSTGRES_DB=kniha_jazd
-POSTGRES_USER=kniha_user
-POSTGRES_PASSWORD=strong_password_here
+Po spustení:
+
+- webové rozhranie: `http://localhost:8014/ui`
+- dokumentácia API (Swagger): `http://localhost:8014/docs`
+- kontrola stavu: `http://localhost:8014/health`
+
+Adresa `/meta` vráti verziu aplikácie a kontaktné e-maily.
+
+## 2. Nastavenie (`.env`)
+
+Súbor `.env.example` má tieto kľúče:
+
+| Kľúč | Význam | Kto ho číta |
+| --- | --- | --- |
+| `POSTGRES_DB` | názov databázy | aplikácia aj databáza |
+| `POSTGRES_USER` | používateľ databázy | aplikácia aj databáza |
+| `POSTGRES_PASSWORD` | heslo databázy, zmeň ho | aplikácia aj databáza |
+| `POSTGRES_HOST` | server databázy, pri tomto Compose súbore `db` | aplikácia |
+| `POSTGRES_PORT` | port databázy, `5432` | aplikácia |
+| `POSTGRES_DATA_PATH` | adresár na hostiteľovi, kde PostgreSQL drží dáta | len `docker-compose.yml` |
+| `APP_PORT` | port na hostiteľovi, na ktorom je aplikácia (vnútri kontajnera 8000) | len `docker-compose.yml` |
+
+Aplikácia číta len kľúče `POSTGRES_*` (`app/config.py`). Ak nie sú nastavené, použije predvolené hodnoty vrátane hostiteľa `localhost`, preto musí `POSTGRES_HOST` v Compose ostať `db`.
+
+Pri štarte si aplikácia sama vytvorí tabuľky a doplní chýbajúce stĺpce. Samostatné migrácie nie sú.
+
+## 3. Bezpečnosť a prevádzka
+
+- Aplikácia nemá prihlásenie. Kto sa dostane na jej port, môže čítať aj meniť všetky údaje. Nevystavuj ju do internetu bez reverzného proxy s vlastnou autentifikáciou (Traefik, Nginx) alebo bez obmedzenia prístupu na sieti.
+- Heslo v `POSTGRES_PASSWORD` zmeň z hodnoty v `.env.example`.
+- Logo nahraté zo súboru sa ukladá do adresára `app/static/uploads` v kontajneri. Compose pre neho nemá zväzok, takže po vytvorení kontajnera nanovo je súbor preč a logo treba nahrať znova. Do zálohy sa ukladá len adresa loga, nie súbor.
+- Databáza je v adresári `POSTGRES_DATA_PATH`. Zálohuj ju aj JSON zálohou z aplikácie.
+
+## 4. Image a značky na GHCR
+
+Image je `ghcr.io/meotar14/kniha-jazd-mvp`. Pri publikovaní sa nahrá so značkou `latest` a so značkou verzie (napr. `v0.6.7`), keď sa pošle git značka `vX.Y.Z`. Workflow je v `.github/workflows/docker-publish.yml` a dá sa spustiť aj ručne. Compose používa `latest`.
+
+## 5. Čo aplikácia robí
+
+- Eviduje autá (ŠPZ, model, spotreba, objem nádrže, hlavný vodič), vodičov a zákazníkov so vzdialenosťou od základne. Auto môže mať vlastný zoznam zákazníkov.
+- Eviduje mesačný plán na auto a mesiac (základná adresa, stav tachometra na začiatku a na konci), tankovania a jazdy (aj viacdňové).
+- Generuje chýbajúce jazdy do cieľového nájazdu plánu. Uprednostňuje pracovné dni, vynecháva sviatky a dni s ručnými jazdami, zohľadňuje dátumy tankovaní. Voliteľne vyčlení podiel súkromných km (rozhranie ponúka 10 %).
+- Rátá report: cieľ, evidované a súkromné km, natankované litre, odhadovanú a priemernú spotrebu.
+- Ukazuje pri ručných jazdách informatívny odhad paliva. Nie je to účtovný údaj, neukladá sa a nie je v exportoch.
+- Exportuje jazdy do CSV a Excelu (šablóna knihy jázd, hárky `MM_<rok>`), plán s hárkom `Tankovania`, report do CSV.
+- Importuje zákazníkov z CSV.
+- Zálohuje a obnovuje údaje po sekciách do JSON.
+- Má štátne sviatky Slovenska a vlastné dni voľna.
+
+Čo aplikácia nerobí: nemá používateľské účty ani prihlásenie, nepracuje s viacerými firmami, nezapisuje čas jazdy (stĺpce „doba jazdy" v šablóne ostávajú prázdne), ani nepočíta daňové či účtovné údaje.
+
+## 6. Online odhad vzdialenosti
+
+Odhad vzdialenosti používa dve verejné služby tretích strán:
+
+- Nominatim (OpenStreetMap, `nominatim.openstreetmap.org`) zistí súradnice adresy,
+- OSRM (`router.project-osrm.org`) vypočíta trasu autom.
+
+Služby sa volajú, len keď používateľ požiada o odhad (tlačidlá `Odhadnúť vzdialenosť` pri jazde a `Dopočítať km z mapy` pri zákazníkovi), a pri importe zákazníkov z CSV, ktorým chýba vzdialenosť, ak je v nastaveniach adresa základne. Nominatim dostane adresy (základne a cieľa) ako text, OSRM dostane súradnice oboch miest. Okrem toho služby vidia IP adresu servera a hlavičku `User-Agent` s názvom aplikácie. Iné údaje z aplikácie neodchádzajú.
+
+Obmedzenia: Nominatim dovoľuje približne jednu požiadavku za sekundu, preto server medzi dvoma vyhľadaniami čaká sekundu (ak ani jedna z adries nie je už v pamäti). Posledných 256 vyhľadaných adries si drží v pamäti procesu, po reštarte sú preč. Požiadavka má časový limit 15 sekúnd. Ak služba neodpovie alebo adresu nenájde, aplikácia vráti chybu a vzdialenosť sa zadá ručne. Výsledok je orientačný.
+
+## 7. Zálohovanie a obnova (API)
+
+Pracuje s tým aj sekcia `Záloha a obnova` v `Nastaveniach`.
+
+- `GET /backup/export?sections=...` vráti súbor JSON. Sekcie: `settings`, `drivers`, `vehicles`, `customers`, `month_plans`, `trips`, `refuels`, `holidays`. Bez parametra sú všetky.
+- `POST /backup/import` (formulár: `file`, `replace_existing`, predvolene `true`, a `sections`) nahrá súbor JSON.
+
+Pravidlá importu:
+
+- Úplná obnova je len pri `replace_existing=true` a všetkých ôsmich sekciách. Zmaže všetky údaje a nahrá ich zo súboru. Súbor musí mať sedem hlavných sekcií (všetky okrem `holidays`), inak vráti 400 a nič nezmení. Bez `holidays` v súbore ostanú uložené sviatky. Prázdne alebo chýbajúce `settings` nechá nastavenia ako sú.
+- Inak ide o čiastočný import. Sekcie, ktoré súbor nemá, sa preskočia a ostatné tabuľky sa nemažú. Záznamy sa párujú podľa ŠPZ, čísla preukazu, mena a adresy zákazníka, vozidla a mesiaca plánu a dátumu sviatku. Záznamy, ku ktorým sa nenájde nadradený záznam, sa preskočia. Odpoveď ukazuje, čo sa použilo a čo sa preskočilo.
+- Pri `replace_existing=true` a len niektorých sekciách sa jazdy a tankovania plánov zo súboru najprv zmažú a nahradia. Pri `false` sa údaje len dopĺňajú a aktualizujú.
+- Import beží v jednej transakcii: pri chybe sa nič nezmení.
+
+## 8. Testy
+
+Testy bežia lokálne, na vymyslených dátach, v pamäti (SQLite), bez servera a bez siete. Z koreňa repozitára:
+
+```bash
+python -m pytest
 ```
 
-API beží na:
-
-- `http://localhost:8014`
-- Swagger docs: `http://localhost:8014/docs`
-- Web UI: `http://localhost:8014/ui`
-
-## 2. Čo systém vie
-
-- Evidencia vozidla, vodiča, zákazníkov a ich vzdialenosti od základne
-- Možnosť nastaviť autu hlavného vodiča, ktorý sa pri novom mesačnom pláne predvyplní automaticky
-- Evidencia objemu nádrže na vozidle + kontrola, aby tankovanie neprekročilo kapacitu nádrže
-- Pri tankovaní je možné vybrať vozidlo a dátum, plán sa priradí automaticky podľa mesiaca
-- Evidencia mesačného plánu (`start_odometer_km`, `end_odometer_km`)
-- Počas bežiaceho mesiaca môže zostať `end_odometer_km` prázdne; systém ho dočasne uloží rovnako ako `start_odometer_km`, aby sa dali evidovať tankovania a plán priebežne dopĺňať
-- Pri novom mesačnom pláne sa vie predvyplniť počiatočný stav km z koncového stavu predchádzajúceho mesiaca rovnakého auta
-- Základná adresa sa vie predvyplniť z predchádzajúceho plánu rovnakého auta a vodiča
-- Backend vie prázdny `start_odometer_km` dopočítať aj na strane servera z predchádzajúceho plánu, ak existuje
-- Evidencia tankovaní
-- Ručný zápis jázd
-- Automatické generovanie chýbajúcich jázd na dorovnanie celkových km (preferencia pracovných dní)
-- Mesačný report s porovnaním odhadovanej spotreby a tankovania
-- Export jázd a reportu do CSV + export jázd do Excelu (.xlsx)
-- Export mesačného plánu do jedného Excelu (jazdy všetkých mesiacov roka pre vybrané vozidlo a navyše hárok `Tankovania` s tankovaniami za celý rok)
-- Voliteľné zohľadnenie 10 % súkromných km mimo evidencie jázd
-- Generované súkromné jazdy sa zobrazujú v zozname jázd aj v exportoch ako samostatné položky typu `Súkromná jazda`
-- Editácia a mazanie záznamov priamo z tabuliek (vozidlá, vodiči, zákazníci, plány, jazdy, tankovania)
-- Editácia všetkých entít cez plný formulár v modálnom okne
-- Výrazné potvrdenie uloženia po vytvorení auta, vodiča, zákazníka, plánu, jazdy a tankovania
-- Triedenie zákazníkov podľa mena, vzdialenosti, dátumu vytvorenia a dátumu úpravy
-- Vozidlo môže používať vlastný číselník zákazníkov oddelený od globálneho číselníka
-- Hromadné označovanie a odznačovanie zákazníkov vhodných pre generovanie
-- Výber viacerých riadkov v tabuľkách a hromadné mazanie
-- Filter plánov a jázd podľa auta, vodiča, roka a mesiaca
-- Export len ručných alebo len generovaných jázd
-- Rozhranie Mesačný sprievodca: horná navigácia Mesiac, Jazdy, Evidencia, Nastavenia; výber vozidla a mesiaca určuje plán, súhrn plánu z reportu, kroky Plán, Jazdy a tankovania, Kontrola, Export
-- Záložka Nastavenia: názov spoločnosti, IČO, logo, adresa sídla/základne
-- Nahrávanie loga aj zo súboru (nielen cez URL)
-- Import zákazníkov z CSV + mapovanie stĺpcov + dôvody zlyhania po riadkoch
-- Generátor jázd zohľadňuje dátumy tankovania a preferuje pracovné dni
-- Generátor sa vyhýba aj štátnym sviatkom a zadaným dňom pracovného voľna
-- Export a import zálohy po sekciách (nastavenia, autá, vodiči, zákazníci, plány, jazdy, tankovania, sviatky)
-- Úplná obnova zo zálohy alebo bezpečné doplnenie/aktualizácia vybraných sekcií
-
-## 3. Odporúčaný postup
-
-1. Vytvor vozidlo (`/vehicles`) a vodiča (`/drivers`)
-2. Nahraj zoznam zákazníkov (`/customers`)
-3. Vytvor mesiac (`/month-plans`)
-4. Zapíš reálne tankovania (`/refuels`) a prípadne ručné jazdy (`/trips`)
-5. Spusti generovanie (`POST /month-plans/{id}/generate`)
-6. Skontroluj report (`GET /month-plans/{id}/report`)
-7. Stiahni CSV (`GET /month-plans/{id}/trips.csv`, `GET /month-plans/{id}/report.csv`)
-
-## 4. Rýchly webový klient
-
-Po spustení otvor:
-
-- `http://localhost:8014/ui`
-
-V UI vyplníš:
-
-1. vozidlo, vodiča a zákazníkov
-2. mesačný plán
-3. tankovania a prípadné ručné jazdy
-4. spusti tlačidlom automatické generovanie jázd a stiahni export CSV
-
-## 5. Poznámky
-
-- Vzdialenosť k zákazníkovi je číslo v poli `distance_from_base_km`; pri novej jazde alebo zákazníkovi ju vie aplikácia aj odhadnúť cez online služby (adresy cez Nominatim, trasa cez OSRM). Odhad je orientačný a treba ho skontrolovať.
-- V produkcii používaj reverzný proxy server (Traefik/Nginx) a silné heslá v `.env`.
-- Verejný Docker image: `ghcr.io/meotar14/kniha-jazd-mvp:latest`
-
-## 6. Dokumentácia
-
-- Detailný prehľad funkcionalít, exportov a väzieb na tankovanie: [`docs/FUNKCIONALITY.md`](docs/FUNKCIONALITY.md)
-- Používateľská príručka: [`docs/UZIVATELSKA_PRIRUCKA.md`](docs/UZIVATELSKA_PRIRUCKA.md)
+Závislosti sú v `requirements-dev.txt`. Podrobnosti sú v `tests/README.md`.
