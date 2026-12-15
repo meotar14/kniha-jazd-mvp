@@ -75,3 +75,43 @@ def test_r1_cp1250_file_is_400_with_the_reason_and_writes_nothing(client, seed, 
     assert db.query(models.Customer).count() == before
 
 
+def _detected(client, header_line: str):
+    content = (header_line + "\n").encode("utf-8")
+    return client.post("/customers/import-csv", files={"file": ("c.csv", content, "text/csv")})
+
+
+def test_r2_delimiter_chosen_by_csv_reader_field_count(client, seed):
+    r = client.post(
+        "/customers/import-csv",
+        files={"file": ("c.csv", '"Názov, s.r.o.";Adresa\n"Firma, s.r.o.";Ulica 1\n'.encode(), "text/csv")},
+        data={"name_column": "Názov, s.r.o.", "address_column": "Adresa"},
+    )
+    assert r.status_code == 200 and r.json()["detected_columns"] == ["Názov, s.r.o.", "Adresa"], r.text
+    assert _detected(client, "name,address").json()["detected_columns"] == ["name", "address"]
+    assert _detected(client, "name;address").json()["detected_columns"] == ["name", "address"]
+    # one column: tie, comma
+    r = _detected(client, "name")
+    assert r.status_code == 400, r.text
+    # tie (2 vs 2 fields): comma wins; the old regex vote picked ";" here
+    r = _detected(client, 'ab"c,d"e;f,name')
+    assert r.status_code == 400 and "name/nazov" in r.json()["detail"], r.text
+
+
+def test_r2_tie_goes_to_comma_and_quote_in_the_middle_is_literal(client, seed):
+    # comma gives ['ab"c', 'd"e;f'], semicolon gives ['ab"c,d"e', 'f']: 2:2, comma wins
+    r = _detected(client, 'ab"c,d"e;f')
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "Súbor CSV musí obsahovať stĺpce name/nazov a address/adresa", r.text
+    r = client.post(
+        "/customers/import-csv",
+        files={"file": ("c.csv", 'ab"c,d"e;f\nx,y\n'.encode(), "text/csv")},
+        data={"name_column": 'ab"c', "address_column": 'd"e;f'},
+    )
+    assert r.status_code == 200 and r.json()["detected_columns"] == ['ab"c', 'd"e;f'], r.text
+
+
+def test_r2_unterminated_quote_does_not_crash(client, seed):
+    r = _detected(client, '"Názov;Adresa')
+    assert r.status_code == 400, r.text
+
+

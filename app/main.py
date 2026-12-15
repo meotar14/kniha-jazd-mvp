@@ -1,6 +1,5 @@
 import csv
 import json
-import re
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -930,8 +929,10 @@ def import_customers_csv(
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="Súbor CSV nie je v kódovaní UTF-8. V Exceli ho ulož ako „CSV UTF-8“.")
     preview_line = content.splitlines()[0] if content.splitlines() else ""
-    unquoted_header = re.sub(r'"[^"]*"', "", preview_line)  # delimiters inside quoted text do not vote
-    delimiter = ";" if unquoted_header.count(";") > unquoted_header.count(",") else ","
+    # the delimiter that splits the header into more fields (csv itself decides what is quoted); a tie goes to ","
+    comma_fields = len(next(csv.reader([preview_line], delimiter=","), []))
+    semicolon_fields = len(next(csv.reader([preview_line], delimiter=";"), []))
+    delimiter = ";" if semicolon_fields > comma_fields else ","
     reader = csv.DictReader(StringIO(content), delimiter=delimiter)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="Súbor CSV nemá hlavičku")
