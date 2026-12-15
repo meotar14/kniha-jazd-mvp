@@ -40,6 +40,7 @@ WARNING_TEXTS = {
     "country_not_in_text": "Krajina sa v texte bločku nenašla, zahraničie sa neoznačilo.",
     "foreign_receipt": "Na bločku je iná krajina než Slovensko, skontroluj označenie zahraničia.",
     "negative_amount": "Bloček obsahuje zápornú sumu (vrátenie?), skontroluj ho.",
+    "refund_wording": "Na bločku je storno alebo vrátenie, skontroluj ho.",
     "country_uncertain": "Na strane je viac krajín, krajinu nastav ručne.",
     "page_text_cut": "Text strany bol príliš dlhý, časť sa nečítala.",
 }
@@ -55,6 +56,7 @@ REASON_TEXTS = {
     "not_in_text": "Hodnota sa v texte bločku nenašla.",
     "arith": "Litre × cena sa nerovnajú sume.",
     "negative": "Bloček obsahuje zápornú sumu.",
+    "refund": "Na bločku je storno alebo vrátenie.",
     "country_uncertain": "Na strane je viac krajín.",
     "ambiguous": "Číslo sa dá prečítať viacerými spôsobmi.",
     "unreadable": "Číslo sa nepodarilo prečítať.",
@@ -284,6 +286,24 @@ def ocr_sign(printed, ocr_text) -> str:
 
 def ocr_negative(printed, ocr_text) -> bool:
     return ocr_sign(printed, ocr_text) == "negative"
+
+
+_REFUND_WORDS = ("storno", "stornier", "zrusen", "dobropis", "vratenie tovaru", "vratka", "gutschrift", "ruckerstattung",
+                 "retoure", "refund", "reversal", "credit note", "nota di credito", "rimborso", "annullat")   # FROZEN
+_REFUND_WHOLE = re.compile(r"(?<![^\W\d_])(?:void|cancel|cancelled|canceled)(?![^\W\d_])")
+_CR_AFTER_AMOUNT = re.compile(r"\d[.,]\d{2} ?CR(?![^\W\d_])")
+
+
+def refund_wording(ocr_text) -> bool:
+    """A refund/cancellation word on the page (frozen lexicon, matched on the case- and diacritics-folded normalised
+    page; `void` and `cancel[l]ed` only as whole words, `CR` only directly after an amount). Further words are a known
+    limit, not a code change."""
+    if not isinstance(ocr_text, str):
+        return False
+    page = norm_page(ocr_text)
+    folded = norm_ws(_fold(page))
+    return (any(word in folded for word in _REFUND_WORDS) or _REFUND_WHOLE.search(folded) is not None
+            or _CR_AFTER_AMOUNT.search(page) is not None)
 
 
 def number_candidates(text) -> list[float]:
@@ -663,6 +683,12 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     if country_cause:
         cause["country"] = country_cause
 
+    if r["status"] != "negative" and refund_wording(ocr_text):     # a signed refund already says it (no double warning)
+        # a refund slip with UNSIGNED amounts: values stay, everything the owner would trust turns amber
+        for name in ("date", "liters", "unit_price", "total"):
+            if marks.get(name) == "ok":
+                marks[name], cause[name] = "check", "refund"
+        codes.append("refund_wording")
     if text_cut:
         codes.append("page_text_cut")
     unique_codes = list(dict.fromkeys(codes))
