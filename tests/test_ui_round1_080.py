@@ -242,7 +242,7 @@ def test_login_after_an_expiry_says_once_that_the_last_action_was_not_saved():
       console.log(JSON.stringify({ quiet, after, again: said.length }));
     """)
     assert out["quiet"] == 0 and out["again"] == 0
-    assert out["after"] == [["Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.", False, True]]
+    assert out["after"] == [["Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.", False, True]]
 
 
 @needs_node

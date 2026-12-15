@@ -4147,7 +4147,7 @@
         auth.appShown = true;
         if (auth.lostWhileOpen) {   // sticky: stays until the next action replaces or clears the status line
           auth.lostWhileOpen = false;
-          announce("Prihlásil si sa. Posledná akcia sa neuložila, zopakuj ju.", false, true);
+          announce("Prihlásil si sa. Možno sa posledná akcia neuložila, skontroluj a zopakuj.", false, true);
         }
         if (!auth.booted) {
           auth.booted = true;
