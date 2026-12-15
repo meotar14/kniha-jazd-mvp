@@ -139,7 +139,15 @@
       }
       input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; padding: 0; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--ink); }
       label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 4px; color: var(--ink); }
-      input[type="file"]::file-selector-button { font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: 8px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
+      /* File picker: the real input stays in the page and focusable (visually hidden); the Slovak label is the button, the span shows the name. */
+      .file-pick { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; min-width: 0; }
+      .file-pick input.file-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; }
+      .file-pick .file-btn { order: 1; display: inline-flex; align-items: center; margin: 0; min-height: 44px; padding: 10px 14px; flex: 0 0 auto; cursor: pointer; font-weight: 700; font-size: 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--btn-line); border-radius: var(--radius-ctl); }
+      .file-pick .file-btn:hover { background: var(--card); }
+      .file-native:focus-visible + .file-btn { outline: 3px solid var(--ring); outline-offset: 2px; }
+      .file-native.field-invalid + .file-btn { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+      .file-pick .file-name { order: 2; flex: 1 1 140px; min-width: 0; color: var(--muted); font-size: var(--fs-label); overflow-wrap: anywhere; }
+      .file-pick .field-error { order: 3; flex: 1 1 100%; margin: 0; }
       select { -webkit-appearance: none; appearance: none; padding-right: 38px; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002d72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
       body[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ecd0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
@@ -658,14 +666,22 @@
             <label>Adresa sídla / základne</label><input id="s_company_base" />
             <label>URL loga spoločnosti</label><input id="s_company_logo" />
             <button onclick="saveSettings()">Uložiť nastavenia</button>
-            <input id="s_logo_file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" />
+            <div class="file-pick">
+              <input id="s_logo_file" type="file" class="file-native" accept=".png,.jpg,.jpeg,.webp,.svg" aria-label="Súbor s logom" aria-describedby="s_logo_file_name" />
+              <label class="file-btn" for="s_logo_file">Vybrať súbor</label>
+              <span class="file-name" id="s_logo_file_name">Nevybraný súbor</span>
+            </div>
             <button onclick="uploadLogo()">Nahrať logo zo súboru</button>
           </div>
           <div class="card">
             <h2>Import zákazníkov</h2>
             <p class="muted">CSV hlavičky: <code>name</code>/<code>nazov</code>, <code>address</code>/<code>adresa</code>, voliteľne <code>distance_from_base_km</code>.</p>
             <label for="import_customers_file">CSV súbor so zákazníkmi</label>
-            <input id="import_customers_file" type="file" accept=".csv" />
+            <div class="file-pick">
+              <input id="import_customers_file" type="file" class="file-native" accept=".csv" aria-describedby="import_customers_file_name" />
+              <label class="file-btn" for="import_customers_file">Vybrať súbor</label>
+              <span class="file-name" id="import_customers_file_name">Nevybraný súbor</span>
+            </div>
             <p class="muted" style="margin:6px 0;">Ak sa stĺpce volajú inak, vyber ich po načítaní súboru; súbor netreba upravovať.</p>
             <label for="import_name_col">Stĺpec s názvom zákazníka</label>
             <select id="import_name_col"><option value="">– najprv vyber CSV súbor –</option></select>
@@ -702,7 +718,11 @@
               <label><input type="checkbox" value="holidays" checked style="width:auto;" /> Sviatky</label>
             </div>
             <button onclick="downloadBackupJson()">Exportovať vybrané sekcie (JSON)</button>
-            <input id="backup_import_file" type="file" accept=".json" />
+            <div class="file-pick">
+              <input id="backup_import_file" type="file" class="file-native" accept=".json" aria-label="Súbor so zálohou" aria-describedby="backup_import_file_name" />
+              <label class="file-btn" for="backup_import_file">Vybrať súbor</label>
+              <span class="file-name" id="backup_import_file_name">Nevybraný súbor</span>
+            </div>
             <div class="toolbar" id="backup_sections_import">
               <label><input type="checkbox" value="settings" checked style="width:auto;" /> Nastavenia</label>
               <label><input type="checkbox" value="drivers" checked style="width:auto;" /> Vodiči</label>
@@ -2429,6 +2449,15 @@
       }
 
       document.getElementById("import_customers_file").addEventListener("change", importFileChanged);
+
+      // The name of the chosen file next to the Slovak picker button (the browser's own text is hidden).
+      function showPickedFileName(input) {
+        const target = document.getElementById(`${input.id}_name`);
+        if (!target) return;
+        target.textContent = input.files && input.files.length ? input.files[0].name : "Nevybraný súbor";
+      }
+
+      document.addEventListener("change", event => { if (event.target && event.target.type === "file") showPickedFileName(event.target); });
 
       document.addEventListener("input", onFieldEdited);
       document.addEventListener("change", onFieldEdited);
