@@ -369,6 +369,56 @@
       .subnav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
       .sub-section { display: none; }
       .sub-section.active { display: block; }
+
+      /* ===== Sign-in card (0.8.0): full-screen, own look, the page's tokens in both themes ===== */
+      .login-view { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; padding: 20px; background: var(--bg); overflow: auto; }
+      .login-view.open { display: flex; }
+      .login-card { width: min(420px, 100%); margin: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 24px; padding: 30px 28px 20px; box-shadow: var(--shadow), 0 26px 60px -34px rgba(0, 45, 114, 0.4); }
+      .login-card.shake { animation: login-shake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+      @keyframes login-shake {
+        15% { transform: translateX(-8px); }
+        30% { transform: translateX(7px); }
+        45% { transform: translateX(-5px); }
+        60% { transform: translateX(3px); }
+        75% { transform: translateX(-1px); }
+      }
+      @media (prefers-reduced-motion: reduce) { .login-card.shake { animation: none; } .login-submit[aria-busy="true"]::before { animation: none; } .login-wait .ring-fg { transition: none; } }
+      .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+      .login-brand .brand-mark { width: 46px; height: 46px; border-radius: 14px; }
+      .login-brand .brand-mark svg { width: 28px; height: 28px; }
+      .login-brand strong { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+      .login-card h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+      .login-lead { margin: 0 0 16px; min-height: 0; color: var(--muted); font-size: var(--fs-label); }
+      .login-lead:empty { display: none; }
+      .login-lead.warn { color: var(--warn); background: var(--warn-bg); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+      .login-card label { margin-bottom: 6px; font-weight: 600; }
+      .login-card input { min-height: 52px; border-radius: 14px; margin-bottom: 14px; }
+      .login-card input[readonly] { background: var(--panel); color: var(--muted); }
+      .login-card input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+      .pw-box { position: relative; }
+      .pw-box input { padding-right: 58px; }
+      .pw-box .pw-toggle { position: absolute; right: 6px; top: 6px; width: 40px; min-height: 0; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; }
+      .pw-box .pw-toggle:hover { background: var(--panel); }
+      .login-hint { margin: -6px 0 12px; font-size: var(--fs-small); color: var(--warn); font-weight: 700; display: none; }
+      .login-hint.show { display: block; }
+      .login-error { margin: 0 0 12px; color: var(--danger); font-weight: 700; font-size: var(--fs-label); }
+      .login-error:empty { display: none; }
+      .login-submit { min-height: 52px; border-radius: 14px; font-size: 17px; margin-bottom: 6px; }
+      .login-submit[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+      .login-submit[aria-busy="true"]::before { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: login-spin 0.8s linear infinite; }
+      @keyframes login-spin { to { transform: rotate(360deg); } }
+      .login-wait { display: none; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+      .login-wait.show { display: flex; }
+      .login-wait .ring { position: relative; width: 64px; height: 64px; flex: 0 0 auto; }
+      .login-wait svg { width: 64px; height: 64px; transform: rotate(-90deg); }
+      .login-wait circle { fill: none; stroke-width: 5; }
+      .login-wait .ring-bg { stroke: var(--line); }
+      .login-wait .ring-fg { stroke: var(--ring); stroke-linecap: round; stroke-dasharray: 175.93; transition: stroke-dashoffset 1s linear; }
+      .login-wait .ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .login-wait p { margin: 0; font-weight: 600; }
+      .login-pane { display: none; }
+      .login-card[data-mode="login"] .pane-login, .login-card[data-mode="change"] .pane-change, .login-card[data-mode="error"] .pane-error { display: block; }
+      .login-foot { margin: 14px 0 0; text-align: center; font-size: var(--fs-small); color: var(--muted); }
     </style>
   </head>
   <body>
@@ -835,6 +885,58 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="login-view" id="login_view">
+      <section class="login-card" id="login_card" data-mode="login" aria-labelledby="login_title">
+        <div class="login-brand">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4v-4z"/><path d="M8 13.5h.01M16 13.5h.01"/></svg></span>
+          <strong>Kniha jázd</strong>
+        </div>
+        <p class="login-lead" id="login_lead" role="status"></p>
+        <div class="login-pane pane-login">
+          <h2 id="login_title">Prihlásenie</h2>
+          <form id="login_form" novalidate onsubmit="submitLogin(event)">
+            <label for="login_name">Meno</label>
+            <input id="login_name" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" maxlength="64" />
+            <label for="login_password">Heslo</label>
+            <div class="pw-box">
+              <input id="login_password" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="1024" />
+              <button id="login_toggle" class="pw-toggle" type="button" aria-pressed="false" aria-label="Zobraziť heslo" title="Zobraziť heslo" onclick="togglePasswordView('login_password', 'login_toggle')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+            <p class="login-hint" id="login_caps" role="status">Caps Lock je zapnutý.</p>
+            <p class="login-error" id="login_error" role="alert"></p>
+            <div class="login-wait" id="login_wait" role="timer" aria-live="off" aria-label="Zostávajúci čas zámku">
+              <span class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-bg" cx="32" cy="32" r="28"/><circle class="ring-fg" id="login_wait_ring" cx="32" cy="32" r="28"/></svg><span class="ring-num" id="login_wait_num">0</span></span>
+              <p id="login_wait_hint"></p>
+            </div>
+            <button id="login_submit" class="btn-primary login-submit" type="submit">Prihlásiť sa</button>
+          </form>
+        </div>
+        <div class="login-pane pane-change">
+          <h2>Zmena hesla</h2>
+          <form id="change_form" novalidate onsubmit="submitForcedChange(event)">
+            <label for="change_name">Meno</label>
+            <input id="change_name" name="username" type="text" autocomplete="username" readonly />
+            <label for="change_current">Súčasné heslo</label>
+            <input id="change_current" name="current-password" type="password" autocomplete="current-password" maxlength="1024" />
+            <p class="login-hint" id="change_caps" role="status">Caps Lock je zapnutý.</p>
+            <label for="change_new">Nové heslo (aspoň 15 znakov)</label>
+            <input id="change_new" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+            <label for="change_repeat">Nové heslo znova</label>
+            <input id="change_repeat" name="new-password-repeat" type="password" autocomplete="new-password" minlength="15" maxlength="1024" />
+            <p class="login-error" id="change_error" role="alert"></p>
+            <button id="change_submit" class="btn-primary login-submit" type="submit">Zmeniť heslo</button>
+          </form>
+        </div>
+        <div class="login-pane pane-error">
+          <h2>Server je nedostupný</h2>
+          <p class="login-error" id="start_error_text" role="alert"></p>
+          <button id="start_error_retry" class="btn-primary login-submit" type="button" onclick="startPage()">Skúsiť znova</button>
+        </div>
+        <p class="login-foot" id="login_version">Kniha jázd</p>
+        <p class="sr-only" id="login_announce" role="status"></p>
+      </section>
     </div>
 
     <script>
@@ -1798,7 +1900,7 @@
       }
 
       // State of the sign-in (0.8.0): the login card is shown ONCE however many requests fail with 401 at the same time.
-      const auth = { session: null, prompting: false, appShown: false, booted: false, waitTimer: null };
+      const auth = { session: null, prompting: false, appShown: false, booted: false, busy: false, wait: null, waitTimer: null };
 
       // The ONE door for every request of the page (JSON calls, uploads): a 401 means the login is gone, so the login card appears
       // (once) over the page and the typed-in work stays where it is. 503 and every other status are ordinary answers.
@@ -3420,7 +3522,222 @@
         }
       }
 
-      bootstrap();
+      // ===== Sign-in (0.8.0) =====
+      const LOGIN_LIMITS = { timeoutMs: 15000 };   // the login request is given up after 15 s
+
+      // Page start: the cookie-only session answer decides what the user sees. 200 the app, 401 the login card, anything else a retryable error.
+      async function startPage() {
+        initTheme();
+        let res = null;
+        try { res = await fetch("/auth/session"); } catch (_) { showStartError("Server neodpovedá. Skús to znova."); return; }
+        if (res.status === 200) { await enterApp(await readApiPayload(res)); return; }
+        if (res.status === 401) { showLoginCard({ expired: false }); return; }
+        const payload = await readApiPayload(res);
+        showStartError(payload && typeof payload.detail === "string" ? payload.detail : "Server je dočasne nedostupný, skús to znova.");
+      }
+
+      function showStartError(text) {
+        start_error_text.textContent = text;
+        showLoginCard({ mode: "error" });
+      }
+
+      function setLoginMode(mode) { login_card.setAttribute("data-mode", mode); }
+
+      // The login card covers the page; the page below becomes inert (no Tab into it) and keeps its state, so typed-in work survives a re-login.
+      function showLoginCard(opts) {
+        const o = opts || {};
+        auth.prompting = true;
+        stopLoginWait();
+        const mode = o.mode || (o.mustChange ? "change" : "login");
+        setLoginMode(mode);
+        login_lead.textContent = o.expired ? "Platnosť prihlásenia vypršala." : o.mustChange ? "Správca ti nastavil dočasné heslo. Zvoľ si vlastné, aby si mohol pokračovať." : "";
+        login_lead.classList.toggle("warn", Boolean(o.expired));
+        login_error.textContent = "";
+        change_error.textContent = "";
+        login_password.removeAttribute("aria-invalid");
+        if (!login_name.value && auth.session) login_name.value = auth.session.name || "";
+        if (o.mustChange) change_name.value = (auth.session && auth.session.name) || login_name.value;
+        login_view.classList.add("open");
+        setAppInert(true);
+        fillLoginVersion();
+        const first = mode === "change" ? change_current : mode === "error" ? start_error_retry : (login_name.value ? login_password : login_name);
+        first.focus();
+      }
+
+      function hideLoginCard() {
+        stopLoginWait();
+        login_view.classList.remove("open");
+        setAppInert(false);
+        auth.prompting = false;
+        login_password.value = "";
+        change_current.value = "";
+        change_new.value = "";
+        change_repeat.value = "";
+      }
+
+      function setAppInert(on) {
+        document.querySelectorAll(".skip, .topnav, #main").forEach(el => { el.inert = on; if (on) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden"); });
+      }
+
+      async function fillLoginVersion() {
+        try {
+          const meta = metaCache || await callApi("/meta");
+          login_version.textContent = `Kniha jázd | verzia ${meta.version}`;
+        } catch (_) { /* the footer line stays plain; nothing depends on it */ }
+      }
+
+      function setLoginBusy(on) {
+        auth.busy = on;
+        if (on) { login_submit.setAttribute("aria-busy", "true"); login_submit.setAttribute("aria-disabled", "true"); }
+        else { login_submit.removeAttribute("aria-busy"); if (!auth.wait) login_submit.removeAttribute("aria-disabled"); }
+        login_submit.textContent = on ? "Overujem…" : "Prihlásiť sa";
+      }
+
+      // A refusal: the message under the fields; a wrong password also shakes the card, keeps the name and selects the password.
+      function loginProblem(text, wrongPassword) {
+        login_error.textContent = text;
+        if (wrongPassword) {
+          login_password.setAttribute("aria-invalid", "true");
+          login_card.classList.remove("shake");
+          void login_card.offsetWidth;   // restart the animation when it is the second wrong try in a row
+          login_card.classList.add("shake");
+        }
+        login_password.focus();
+        if (wrongPassword) login_password.select();
+      }
+
+      async function submitLogin(event, setT = setTimeout, clearT = clearTimeout) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy || auth.wait) return;
+        const name = login_name.value.trim();
+        const password = login_password.value;
+        login_password.removeAttribute("aria-invalid");
+        if (!name || !password) {
+          login_error.textContent = "Zadaj meno a heslo.";
+          (name ? login_password : login_name).focus();
+          return;
+        }
+        login_error.textContent = "";
+        setLoginBusy(true);
+        const controller = new AbortController();
+        const timer = setT(() => controller.abort(), LOGIN_LIMITS.timeoutMs);
+        let res = null, payload = null, failure = null;
+        try {
+          res = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, password }), signal: controller.signal });
+          payload = await readApiPayload(res);
+        } catch (_) {
+          failure = controller.signal.aborted ? "Server neodpovedá. Skús to znova." : "Spojenie so serverom sa nepodarilo. Skús to znova.";
+        }
+        clearT(timer);
+        setLoginBusy(false);
+        if (failure) { loginProblem(failure, false); return; }
+        if (res.status === 200) { login_password.value = ""; await enterApp(payload); return; }
+        if (res.status === 429) {
+          const header = res.headers && typeof res.headers.get === "function" ? Number(res.headers.get("Retry-After")) : 0;
+          startLoginWait(Number(payload && payload.retry_after) || header || 60);
+          return;
+        }
+        const detail = payload && typeof payload.detail === "string" ? payload.detail : "Prihlásenie sa nepodarilo.";
+        loginProblem(detail, res.status === 401);
+      }
+
+      // The lock after too many wrong passwords: a ring and digits with the server's seconds. The sentence is announced once, not every second.
+      function startLoginWait(seconds, setI = setInterval) {
+        stopLoginWait();
+        const total = Math.max(1, Math.round(seconds));
+        auth.wait = { total, until: Date.now() + total * 1000 };
+        login_submit.setAttribute("aria-disabled", "true");
+        login_wait.classList.add("show");
+        login_error.textContent = "";
+        login_announce.textContent = `Prihlásenie je dočasne zamknuté, skús o ${total} s.`;
+        tickLoginWait(auth.wait.until - total * 1000);
+        auth.waitTimer = setI(() => tickLoginWait(Date.now()), 1000);
+      }
+
+      function tickLoginWait(now) {
+        if (!auth.wait) return;
+        const left = Math.ceil((auth.wait.until - now) / 1000);
+        if (left <= 0) { stopLoginWait(); login_password.focus(); return; }
+        login_wait_num.textContent = String(left);
+        login_wait_hint.textContent = `Prihlásenie je dočasne zamknuté, skús o ${left} s.`;
+        login_wait_ring.style.strokeDashoffset = String(175.93 * (1 - left / auth.wait.total));
+      }
+
+      function stopLoginWait() {
+        if (auth.waitTimer) { clearInterval(auth.waitTimer); auth.waitTimer = null; }
+        auth.wait = null;
+        login_wait.classList.remove("show");
+        login_submit.removeAttribute("aria-disabled");
+      }
+
+      function togglePasswordView(inputId, buttonId) {
+        const input = document.getElementById(inputId), button = document.getElementById(buttonId);
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", show ? "true" : "false");
+        button.setAttribute("aria-label", show ? "Skryť heslo" : "Zobraziť heslo");
+        button.title = show ? "Skryť heslo" : "Zobraziť heslo";
+        input.focus();
+      }
+
+      function updateCapsHint(event, hint) {
+        hint.classList.toggle("show", Boolean(event.getModifierState && event.getModifierState("CapsLock")));
+      }
+      [["login_password", "login_caps"], ["change_current", "change_caps"]].forEach(([inputId, hintId]) => {
+        const input = document.getElementById(inputId), hint = document.getElementById(hintId);
+        ["keydown", "keyup"].forEach(type => input.addEventListener(type, event => updateCapsHint(event, hint)));
+        input.addEventListener("blur", () => hint.classList.remove("show"));
+      });
+      // Esc in the login card must not reach the dialog handler of the page below (it would close a dialog with typed-in work)
+      login_view.addEventListener("keydown", event => event.stopPropagation());
+
+      // The session is known: the page below gets its role, the card goes away, the page loads once.
+      async function enterApp(session) {
+        const previous = auth.session;
+        if (auth.booted && previous && previous.name !== session.name) { location.reload(); return; }   // another person signed in: no data of the first one stays on screen
+        auth.session = session;
+        applySession(session);
+        if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
+        hideLoginCard();
+        auth.appShown = true;
+        if (!auth.booted) {
+          auth.booted = true;
+          await bootstrap();
+        }
+      }
+
+      function applySession(session) {
+        document.body.setAttribute("data-role", session.role === "admin" ? "admin" : "user");
+      }
+
+      // One request for both password forms (the forced step and "Môj účet"): null when it worked, otherwise the sentence to show.
+      async function changeOwnPassword(current, next, repeat) {
+        if (!current) return "Zadaj súčasné heslo.";
+        if (next.length < 15) return "Nové heslo musí mať aspoň 15 znakov.";
+        if (next !== repeat) return "Nové heslá sa nezhodujú.";
+        const res = await apiFetch("/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current_password: current, new_password: next }) });
+        if (res.status === 204) return null;
+        const payload = await readApiPayload(res);
+        if (res.status === 401) return "Platnosť prihlásenia vypršala.";
+        return payload && typeof payload.detail === "string" ? payload.detail : "Heslo sa nepodarilo zmeniť.";
+      }
+
+      async function submitForcedChange(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (auth.busy) return;
+        auth.busy = true;
+        change_submit.setAttribute("aria-busy", "true");
+        change_submit.textContent = "Mením…";
+        change_error.textContent = "";
+        const problem = await changeOwnPassword(change_current.value, change_new.value, change_repeat.value).catch(() => "Spojenie so serverom sa nepodarilo. Skús to znova.");
+        auth.busy = false;
+        change_submit.removeAttribute("aria-busy");
+        change_submit.textContent = "Zmeniť heslo";
+        if (problem) { change_error.textContent = problem; change_current.focus(); return; }
+        await enterApp({ ...auth.session, must_change_password: false });
+      }
+
+      startPage();
     </script>
   </body>
 </html>
