@@ -82,3 +82,12 @@ def test_e2_the_cash_change_label_before_the_date_on_the_same_line_is_ambiguous_
 def test_e2_the_cash_change_after_the_date_or_on_its_own_line_never_counts():
     assert clean(run("03.12.2026 Zmena 31,61 EUR\n" + FUEL))
     assert clean(run("Zmena 31,61 EUR\n03.12.2026\n" + FUEL))
+
+
+def test_r8_the_amount_memo_store_is_part_of_the_privacy_walk():
+    page = f"Dátum 03.12.2026 {MARKER}\nCena 5,00 EUR\n"
+    R._line_amounts(R.norm_page(page))
+    assert R._MEMO_STORES and all(isinstance(k, bytes) and len(k) == 16 for s in R._MEMO_STORES for k in s)
+    seen = set()
+    assert not any(_holds_marker(s, seen) for s in R._MEMO_STORES)
+    R.clear_page_memos()

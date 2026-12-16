@@ -55,8 +55,8 @@ def test_the_pre_discount_price_printed_again_after_the_fuel_line_contradicts_th
 
 def test_exact_cents_the_old_tolerance_is_gone():
     assert "iná suma" in R.settle_discount(80.0, 5.0, True, 75.02)["reason"] and R.settle_discount(80.0, 5.0, True, 75.02)["total"] == 75.0
-    assert R.settle_discount(80.0, 5.0, True, 75.0)["reason"] == confirmed("80,00", "5,00", "75,00")
-    assert R.settle_discount(80.0, 5.0, True, 75.0 + 1e-12)["reason"] == confirmed("80,00", "5,00", "75,00")          # float noise only
+    assert R.settle_discount(80.0, 5.0, True, 75.0, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")
+    assert R.settle_discount(80.0, 5.0, True, 75.0 + 1e-12, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")          # float noise only
     d = run(page("Zľava -5,00", "Cena celkom 75,02 EUR"), discount_text="-5,00", paid_text="75,02")
     assert total(d) == (75.0, "check") and "75,02" in reason(d)
 
@@ -219,10 +219,8 @@ def test_a_huge_page_line_and_a_400_digit_token_never_break_the_draft():
     long_line = "9" * 20000
     token = "9" * 400 + ",00"
     for extra in (long_line, token, "Zľava -" + token, "Cena celkom " + token + " EUR"):
-        t0 = time.perf_counter()
         d = run(page("Zľava -5,00", extra, "Cena celkom 75,00 EUR"), discount_text="-5,00", paid_text="75,00")
         assert d["fields"]["total_price_eur"] is not None and d["marks"]["total"] == "check", extra[:10]
-        assert time.perf_counter() - t0 < 5
 
 
 def test_a_400_digit_model_amount_is_unreadable_and_amber():
@@ -256,3 +254,45 @@ def test_the_scan_limits_are_structural_not_timing():
     short, long_line = "Cena 5,00 EUR", "Cena 5,00 EUR " + "x " * 120
     amounts = R._line_amounts(short + "\n" + long_line + "\n" + "1234567890123456,00 EUR\n1234567890123,00 EUR")
     assert [len(items) for items in amounts] == [1, 0, 0, 1]
+
+
+# ---- round 8
+def test_r8_settle_discount_defaults_to_the_cautious_wording():
+    assert "poloha sa nedala overiť" in R.settle_discount(80.0, 5.0, True, 75.0)["reason"]
+    assert R.settle_discount(80.0, 5.0, True, 75.0, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")
+
+
+def test_r8_backstop_without_a_fuel_line_scans_the_whole_page():
+    merged = "Diesel 50,00 l 2,000 100,00 EUR " + "x " * 120                 # one long merged line: no line holds the fuel price alone
+    text = "Dátum: 03.12.2026\n" + merged + "\nÚprava ceny -10,00\nCena celkom: 90,00 EUR\n" + TAIL
+    d = run(text, quantity_text="50,00", unit_price_text="2,000", total_text="100,00", discount_text=None, paid_text=None)
+    assert d["marks"]["total"] == "check" and "discount_check" in codes(d) and d["fields"]["total_price_eur"] in (100.0, 90.0)
+    assert R.negative_adjustments("Cena 100,00 EUR " + "x " * 120 + "\nZľava -10,00", 100.0) == [10.0]
+    assert R.negative_adjustments("Vrátiť -0,00\nZľava 5,00", 100.0) == []
+
+
+# invariant cases: too_many, currency conflict, two receipts on one page, two discounts with a subtotal
+def test_r8_invariant_on_a_too_many_page():
+    text = page("Zľava -5,00", "Cena celkom: 75,00 EUR") + "80,00 " * 60
+    d = run(text, discount_text="-5,00", paid_text="75,00")
+    assert d["marks"]["total"] != "ok"
+
+
+def test_r8_invariant_on_a_currency_conflict_page():
+    d = run(page("Zľava -5,00", "Cena celkom: 75,00 EUR", "Kurz 25,00 Kč"), discount_text="-5,00", paid_text="75,00")
+    assert d["marks"]["total"] == "check" and "currency_conflict" in codes(d)
+
+
+def test_r8_invariant_with_two_receipts_on_one_page():
+    text = (page("Zľava -5,00", "Cena celkom: 75,00 EUR") + "---\nDátum: 05.12.2026\nDiesel 30,00 l 1,700 51,00 EUR\nZľava -1,00\nCena celkom: 50,00 EUR\n" + TAIL)
+    first = R.interpret_receipt(dict(BASE, discount_text="-5,00", paid_text="75,00"), text, TODAY, 2)
+    second = R.interpret_receipt(dict(BASE, date_text="05.12.2026", quantity_text="30,00", unit_price_text="1,700", total_text="51,00",
+                                      discount_text="-1,00", paid_text="50,00"), text, TODAY, 2)
+    assert first["marks"]["total"] == "check" and second["marks"]["total"] == "check"
+
+
+def test_r8_invariant_two_discount_lines_with_a_subtotal():
+    text = ("Dátum: 03.12.2026\nDiesel 50,00 l 2,000 100,00 EUR\nZľava -10,00\nMedzisúčet: 90,00\nVernostná zľava -5,00\nCena celkom: 85,00 EUR\n" + TAIL)
+    for paid in ("90,00", "85,00"):
+        d = run(text, quantity_text="50,00", unit_price_text="2,000", total_text="100,00", discount_text="-10,00", paid_text=paid)
+        assert d["marks"]["total"] == "check" and "discount_check" in codes(d)

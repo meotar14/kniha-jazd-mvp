@@ -668,12 +668,19 @@ def country_in_text(iso: str, ocr_text) -> bool:
 
 
 PAGE_MEMO_SIZE = 64
+_MEMO_STORES: list = []          # every page memo store: cleared at the end of each scan (the real lifetime is ONE request)
+
+
+def clear_page_memos() -> None:
+    for store in _MEMO_STORES:
+        store.clear()
 
 
 def _page_memo(fn):
     """Memo of a page-level fact (`str` -> frozenset) for the 40 receipts of ONE page. PRIVACY: the key is a 16-byte one-way digest
     of the page, only the small result set is kept, not the OCR text; at most PAGE_MEMO_SIZE entries."""
     store: dict = {}
+    _MEMO_STORES.append(store)
 
     @functools.wraps(fn)
     def wrapper(text: str):
@@ -835,7 +842,7 @@ def _cents(value):
     return round(value * 100)
 
 
-def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = True):
+def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False):
     """PURE. `total` = the fuel line as printed (BEFORE a discount); `discount` = |amount| of the discount line the model named
     (None when the number cannot be read); `discount_named` = the model named a discount line that really is on the page;
     `paid` = the printed amount actually charged (None when not clearly printed); `roles` = the page structure confirms where
@@ -939,13 +946,11 @@ def roles_ok(page: str, total: float, discount: float, paid: float) -> bool:
 
 def negative_adjustments(page: str, total: float) -> list:
     """Model-independent backstop: amounts printed with a MINUS sign (the sign rules of `_sign_at`), 0 < x < total, alone on a
-    line AFTER the fuel line. Zero amounts never count."""
+    line AFTER the fuel line (the whole page when the fuel line cannot be found). Zero amounts never count."""
     lines = _line_amounts(page)
     fuel = _fuel_line(lines, total)
-    if fuel is None:
-        return []
     found = []
-    for items in lines[fuel + 1:]:
+    for items in lines[0 if fuel is None else fuel + 1:]:            # no fuel line found (a merged long line): the whole page, never silence
         if len(items) == 1 and items[0][2] and 0.004 < abs(items[0][2][0]) < total and _sign_at(page, items[0][0], items[0][1]):
             found.append(abs(items[0][2][0]))
     return found
@@ -1652,8 +1657,10 @@ def _forget_the_scan() -> None:
     no slot never get here (a full collection stops the event loop). (1) httpx leaves a reference cycle behind every call (response <->
     its bound stream, request, timer) that holds the outgoing request, i.e. the base64 receipt image, until the next full
     garbage collection: collect it now. (2) `re` caches compiled patterns that were built from model-returned values
-    (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules)."""
+    (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules). (3) the page
+    memos hold the numbers of up to PAGE_MEMO_SIZE pages: clear them, their lifetime is one request."""
     re.purge()
+    clear_page_memos()
     gc.collect()
 
 
