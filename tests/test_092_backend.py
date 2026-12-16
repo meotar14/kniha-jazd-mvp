@@ -1,0 +1,46 @@
+"""0.9.2 backend: a plain receipt never talks about a discount. A discount the model names that is structurally impossible
+(D <= 0 or D >= the fuel line, exact cents) is no discount at all. INVENTED receipts only."""
+import pytest
+
+from app import receipts as R
+from test_r5 import BASE, TODAY, codes, total
+
+PLAIN = ("Dátum: 03.12.2026\nDiesel 50.000 L 1.800 Eur/L 90.00 EUR\nCena celkom 90.00 EUR\nPlatba kartou 90.00 EUR\n"
+         "DPH 23%  Základ 73.17  DPH 16.83\nIČ DPH SK2020123456\n")
+PLAIN_MODEL = dict(BASE, quantity_text="50.000", unit_price_text="1.800", total_text="90.00")
+
+
+def run(text, **kw):
+    return R.interpret_receipt(dict(PLAIN_MODEL, **kw), text, TODAY)
+
+
+@pytest.mark.parametrize("dtext,ptext", [("90.00", None), ("90.00", "90.00"), (None, "90.00"), ("0", None), ("0,00", None), ("-0,00", None), ("", None), ("100.00", "90.00")])
+def test_a_plain_receipt_stays_calm_whatever_impossible_discount_the_model_names(dtext, ptext):
+    d = run(PLAIN, discount_text=dtext, paid_text=ptext)
+    assert total(d) == (90.0, "ok") and codes(d) == [] and "total" not in d["reasons"]
+
+
+def test_the_total_as_discount_with_a_different_paid_amount_is_the_paid_rule_not_a_discount_story():
+    d = run(PLAIN, discount_text="90.00", paid_text="73.17")
+    assert total(d) == (73.17, "check") and codes(d) == ["discount_check"] and "nie je menšia" not in d["reasons"]["total"]
+
+
+def test_settle_discount_is_none_for_d_not_below_the_fuel_line_and_exact_in_cents():
+    assert R.settle_discount(90.0, 90.0, True, 90.0) is None
+    assert R.settle_discount(90.0, 120.0, True, None) is None
+    assert R.settle_discount(90.0, 89.99, True, None)["total"] == pytest.approx(0.01)                      # one cent below the line is still a possible discount
+    assert R.settle_discount(90.0, 90.004, True, None) is None                              # same cents as the line
+
+
+def test_a_real_discount_receipt_is_still_amber_exactly_as_in_091():
+    page = "Dátum: 03.12.2026\nDiesel 40,00 l 2,000 80,00 EUR\nZľava -9,00\nCena celkom 71,00 EUR\nIČ DPH SK2020123456\n"
+    d = R.interpret_receipt(dict(BASE, discount_text="-9,00", paid_text="71,00"), page, TODAY)
+    assert total(d) == (71.0, "check") and codes(d) == ["discount_check"]
+    assert "80,00" in d["reasons"]["total"] and "9,00" in d["reasons"]["total"] and "71,00" in d["reasons"]["total"]
+    d = R.interpret_receipt(dict(BASE), page, TODAY)                                          # the model named nothing: the negative line decides, as before
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]
+
+
+def test_a_possible_discount_is_never_calm_even_when_it_looks_like_a_page_number():
+    d = run(PLAIN, discount_text="16.83")
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]                        # 0 < D < T stays amber (known limit)
