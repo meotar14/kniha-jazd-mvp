@@ -158,3 +158,31 @@ def judge(interpret, today, pages=None):
                 result["wrong_amber_single"] += not exp["mixed"]
                 result["details"].append((pid, index, "; ".join(why)))
     return result
+
+
+# ---------------------------------------------------------------- round 4c (V13): honest shapes the generator never prints
+HONEST_RAW = {"date_text": "03.12.2026", "quantity_text": "41,23", "quantity_unit": "l", "unit_price_text": "1,683", "total_text": "69,39",
+              "currency": "EUR", "country_printed": "SK", "city": None, "fuel_type": "Diesel"}
+_SK = "IČ DPH SK2020123456\nSlovensko"
+HONEST_V13 = [
+    ("cash payment with a change line above the date", "Diesel 41,23 l x 1,683 69,39 EUR\nHotovosť 100,00\nZmena 31,61 EUR\n03.12.2026 14:32\n" + _SK, {}),
+    ("table row with an empty dash cell", "Dátum: 03.12.2026\n| Diesel | 41,23 l | 1,683 | 69,39 EUR | - |\n" + _SK, {}),
+    ("loyalty points line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nBody 41\nZostatok 1 234\n" + _SK, {}),
+    ("uppercase receipt", "USCHOVAJTE BLOČEK\nĎAKUJEME ZA NÁKUP\nDIESEL 41,23 L X 1,683 69,39 EUR\nDÁTUM: 03.12.2026\nIČ DPH SK2020123456 SLOVENSKO", {}),
+    ("tab separated with the unit printed", "Dátum: 03.12.2026\nDiesel\t41,23 l\t1,683\t69,39\tEUR\n" + _SK, {}),
+    ("one value per line", "Dátum: 03.12.2026\nMnožstvo:\n41,23 l\nCena za liter:\n1,683 EUR\nSpolu:\n69,39 EUR\n" + _SK, {}),
+    ("returned zero line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nVrátené 0,00\n" + _SK, {}),
+    ("discount on the basket", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nZľava -2,00\n" + _SK, {}),
+    ("date after a long footer", "Diesel 41,23 l x 1,683 69,39 EUR\n" + _SK + "\nĎakujeme za nákup\nTel. 02/123 456\nwww.example.test\nPrajeme šťastnú cestu\nKarta *** 0000\n03.12.2026", {}),
+    ("date with a time on its own line", "Diesel 41,23 l x 1,683 69,39 EUR\n03.12.2026 14:32\n" + _SK, {}),
+]
+
+
+def honest_v13_counts(interpret, today):
+    """(failed, names): a page FAILS when any mark is not `ok` or a warning is present."""
+    failed = []
+    for name, page, kw in HONEST_V13:
+        d = interpret(dict(HONEST_RAW, **kw), page, today, 1)
+        if d["warnings"] or set(d["marks"].values()) != {"ok"}:
+            failed.append(name)
+    return len(failed), failed
