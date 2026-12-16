@@ -6,6 +6,7 @@ import re
 import pytest
 
 from app import receipts
+from app import receipts  # noqa: F401
 from fake_mistral import Fake, PAGE_TEXT, RECEIPT, KEY  # noqa: F401
 from test_scan_route import post, scan_on  # noqa: F401
 
@@ -65,14 +66,118 @@ def test_f2_the_re_cache_holds_no_pattern_built_from_the_receipt(client, scan_on
     assert [k for k in list(cache) if CITY.lower() in repr(k).lower()] == []
 
 
-def test_f1_f2_the_scan_forgets_once_per_request(client, scan_on, monkeypatch):
-    scan_on(QuietFake())
+# ---- round 4g: the cleanup runs only after a slot was taken (a refused request must not stop the event loop)
+import asyncio  # noqa: E402
+
+from test_scan_route import _scope  # noqa: E402
+from app.main import app  # noqa: E402
+from fake_mistral import PDF  # noqa: E402
+
+
+@pytest.fixture
+def spy(monkeypatch):
     calls = []
     real_collect, real_purge = gc.collect, re.purge
     monkeypatch.setattr(gc, "collect", lambda *a: calls.append("gc") or real_collect(*a))
     monkeypatch.setattr(re, "purge", lambda: calls.append("purge") or real_purge())
+    return calls
+
+
+class _NoSlot:
+    def reset(self):
+        pass
+
+    def slot(self):
+        raise receipts.Busy()
+
+
+class _QueuedForever:
+    def reset(self):
+        pass
+
+    def slot(self):
+        return self
+
+    async def __aenter__(self):
+        await asyncio.sleep(30)
+
+    async def __aexit__(self, *a):
+        return False
+
+
+def _forgot_once(spy):
+    assert spy.count("gc") == 1 and spy.count("purge") == 1, spy
+
+
+def test_g_scan_switched_off_does_not_forget(client, spy):
+    assert post(client, IMAGE, "image/jpeg").status_code == 404
+    assert spy == []
+
+
+def test_g_wrong_type_and_declared_size_do_not_forget(client, scan_on, spy):
+    scan_on(QuietFake(), scan_max_bytes=100)
+    assert post(client, b"x", "text/plain").status_code == 415
+    assert post(client, IMAGE + b"y" * 200, "image/jpeg").status_code == 413
+    assert spy == []
+
+
+def test_g_busy_without_a_slot_does_not_forget(client, scan_on, spy, monkeypatch):
+    scan_on(QuietFake())
+    monkeypatch.setattr(receipts, "admission", _NoSlot())
+    assert post(client, IMAGE, "image/jpeg").status_code == 429
+    assert spy == []
+
+
+def test_g_429_after_a_queue_wait_that_timed_out_does_not_forget(client, scan_on, spy, monkeypatch):
+    scan_on(QuietFake())
+    monkeypatch.setattr(receipts, "admission", _QueuedForever())
+    monkeypatch.setattr(receipts, "DEADLINE_SECONDS", 0.1)
+    assert post(client, IMAGE, "image/jpeg").status_code == 429
+    assert spy == []
+
+
+def test_g_good_scan_forgets_once(client, scan_on, spy):
+    scan_on(QuietFake())
     assert post(client, IMAGE, "image/jpeg").status_code == 200
-    assert calls.count("gc") == 1 and calls.count("purge") == 1
-    calls.clear()
-    assert post(client, b"not an image", "image/jpeg").status_code == 415            # a refused scan forgets too
-    assert calls.count("gc") == 1 and calls.count("purge") == 1
+    _forgot_once(spy)
+
+
+def test_g_bad_magic_bytes_after_the_body_was_read_forget_once(client, scan_on, spy):
+    scan_on(QuietFake())
+    assert post(client, b"plain text, no magic", "image/jpeg").status_code == 415
+    _forgot_once(spy)
+
+
+def test_g_deadline_504_forgets_once(client, scan_on, spy, monkeypatch):
+    monkeypatch.setattr(receipts, "DEADLINE_SECONDS", 0.2)
+    scan_on(QuietFake(delay=2.0))
+    assert post(client, IMAGE, "image/jpeg").status_code == 504
+    _forgot_once(spy)
+
+
+def test_g_an_internal_exception_502_forgets_once(client, scan_on, spy, monkeypatch):
+    scan_on(QuietFake())
+
+    async def boom(*a, **k):
+        raise RuntimeError("bug")
+    monkeypatch.setattr(receipts, "_scan", boom)
+    assert post(client, IMAGE, "image/jpeg").status_code == 502
+    _forgot_once(spy)
+
+
+def test_g_client_gone_499_forgets_once(client, scan_on, spy):
+    scan_on(QuietFake())
+    sent, state = [], {"i": 0}
+
+    async def receive():
+        state["i"] += 1
+        if state["i"] == 1:
+            return {"type": "http.request", "body": PDF, "more_body": True}
+        return {"type": "http.disconnect"}
+
+    async def send(m):
+        sent.append(m)
+    scope = _scope()
+    asyncio.run(app(scope, receive, send))
+    assert sent and sent[0]["status"] == 499
+    _forgot_once(spy)

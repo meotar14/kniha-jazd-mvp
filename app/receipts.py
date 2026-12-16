@@ -668,7 +668,7 @@ PAGE_MEMO_SIZE = 64
 
 def _page_memo(fn):
     """Memo of a page-level fact (`str` -> frozenset) for the 40 receipts of ONE page. PRIVACY: the key is a 16-byte one-way digest
-    of the page, only the small result set is stored, never the OCR text; at most PAGE_MEMO_SIZE entries."""
+    of the page, only the small result set is kept, not the OCR text; at most PAGE_MEMO_SIZE entries."""
     store: dict = {}
 
     @functools.wraps(fn)
@@ -1453,7 +1453,9 @@ async def _scan_watched(request: Request, cfg, body: bytes, mime: str, stats: di
 
 
 def _forget_the_scan() -> None:
-    """PRIVACY, once per scan after the answer is built. (1) httpx leaves a reference cycle behind every call (response <->
+    """PRIVACY, once per scan that took a slot, after the answer is built. The receipt is stored nowhere and released at the end of
+    the request; memory is freed, not zeroed, and the allocator may keep the pages (best effort). Refused requests that took
+    no slot never get here (a full collection stops the event loop). (1) httpx leaves a reference cycle behind every call (response <->
     its bound stream, request, timer) that holds the outgoing request, i.e. the base64 receipt image, until the next full
     garbage collection: collect it now. (2) `re` caches compiled patterns that were built from model-returned values
     (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules)."""
@@ -1462,13 +1464,14 @@ def _forget_the_scan() -> None:
 
 
 async def handle_scan(request: Request) -> Response:
-    """POST /refuels/scan. Nothing is stored; the answer holds drafts only. Counts and milliseconds are logged, never values."""
+    """POST /refuels/scan. Nothing is stored; the receipt is released at the end of the request (best effort, see `_forget_the_scan`); the answer holds drafts only. Counts and milliseconds are logged, never values."""
     cfg = config.settings
     if not cfg.scan_enabled:
         return ScanError(404, MSG["disabled"]).response()
     started = monotonic()
     stats = {"pages": 0, "drafts": 0, "non_fuel": 0, "check": 0, "missing": 0, "page_errors": 0}
     outcome, status = "error", 500                        # what the log says unless a branch below sets the real result
+    running = False                                       # True once a slot was taken: only then is there a receipt to forget
     try:
         mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
         if mime not in ALLOWED_TYPES:
@@ -1476,7 +1479,6 @@ async def handle_scan(request: Request) -> Response:
         declared = request.headers.get("content-length", "")
         if declared.isascii() and declared.isdigit() and int(declared) > cfg.scan_max_bytes:
             raise ScanError(413, too_big_message(cfg.scan_max_bytes))
-        running = False
         try:
             async with asyncio.timeout(DEADLINE_SECONDS):                # covers the queue, the body and the calls
                 async with admission.slot():                             # taken BEFORE the body is read
@@ -1517,4 +1519,5 @@ async def handle_scan(request: Request) -> Response:
         log.info("scan: status=%d result=%s pages=%d drafts=%d non_fuel=%d check=%d missing=%d page_errors=%d ms=%d",
                  status, outcome, stats["pages"], stats["drafts"], stats["non_fuel"], stats["check"], stats["missing"],
                  stats["page_errors"], int((monotonic() - started) * 1000))
-        _forget_the_scan()
+        if running:
+            _forget_the_scan()
