@@ -233,6 +233,9 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), do 30 znakov pred dátumom na TOM ISTOM riadku označí dátum oranžovo.
 - Hlavička v dvoch stĺpcoch, napríklad `Dátum | Splatnosť` nad dvoma dátumami, označí oranžovo oba dátumy (stránka nerozlíši stĺpce).
 - `Zmena <suma> <dátum>` na JEDNOM riadku (vrátené drobné pred dátumom) označí dátum oranžovo.
+- Kompaktné pole dátumu a okná používajú CSS selektor `:has()` (Safari 15.4+, Firefox 121+, Chrome 105+): v starších prehliadačoch ukáže karta so zoznamom bločkov šírku 600 px namiesto 760 px.
+- Označenie celého textu dátumu pri vstupe do poľa používa `select()`, čo na starších iOS nemusí fungovať.
+- Po prepnutí na stránku z iného okna sa v zameranom poli dátumu označí aj rozpísaný dátum; ďalšie písanie ho prepíše.
 - Pri konci dvojstĺpcového okna na počítači maska pod tlačidlom uloženia môže orezať dolný okraj rámika (zameranie klávesnicou) tlačidiel `Preskočiť` a `Späť na zoznam`.
 - Čistenie pamäte po čítaní: bloček sa nikam neukladá a po skončení požiadavky sa uvoľní; pamäť sa uvoľní, nie vynuluje, a systém môže stránky ponechať procesu (best effort). Odmietnuté nahratie (napríklad zlý typ súboru) môže zostať v pamäti webového servera najviac do zatvorenia spojenia (niekoľko sekúnd).
 
