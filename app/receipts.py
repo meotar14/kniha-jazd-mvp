@@ -9,6 +9,7 @@ numbers are resolved by arithmetic, never by a silent pick; only litres fill lit
 never reaches a code, a warning, a reason or a log line (every text a user sees comes from the tables below).
 """
 import functools
+import hashlib
 import itertools
 import re
 import unicodedata
@@ -661,13 +662,32 @@ def country_in_text(iso: str, ocr_text) -> bool:
     return any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", folded) for name in _COUNTRY_NAMES.get(iso, ()))
 
 
+PAGE_MEMO_SIZE = 64
+
+
+def _page_memo(fn):
+    """Memo of a page-level fact (`str` -> frozenset) for the 40 receipts of ONE page. PRIVACY: the key is a 16-byte one-way digest
+    of the page, only the small result set is stored, never the OCR text; at most PAGE_MEMO_SIZE entries."""
+    store: dict = {}
+
+    @functools.wraps(fn)
+    def wrapper(text: str):
+        key = hashlib.blake2b(text.encode("utf-8", "surrogatepass"), digest_size=16).digest()
+        if key not in store:
+            if len(store) >= PAGE_MEMO_SIZE:
+                store.pop(next(iter(store)))
+            store[key] = fn(text)
+        return store[key]
+    return wrapper
+
+
 def strong_countries(ocr_text) -> frozenset:
     """Countries (SK included) with STRONG evidence: a full country name or a VAT-style prefix + digits, never a bare
     two-letter token."""
     return _strong_countries(ocr_text) if isinstance(ocr_text, str) else frozenset()
 
 
-@functools.lru_cache(maxsize=64)
+@_page_memo
 def _strong_countries(ocr_text: str) -> frozenset:
     folded = _fold(ocr_text)
     out = set()
@@ -683,7 +703,7 @@ def countries_in_text(ocr_text) -> frozenset:
     return _countries_in_text(ocr_text) if isinstance(ocr_text, str) else frozenset()
 
 
-@functools.lru_cache(maxsize=64)
+@_page_memo
 def _countries_in_text(ocr_text: str) -> frozenset:
     return frozenset(iso for iso in (*_COUNTRY_NAMES, "SK") if country_in_text(iso, ocr_text))
 
@@ -730,7 +750,7 @@ def currency_families(ocr_text) -> frozenset:
     return _currency_families(ocr_text) if isinstance(ocr_text, str) else frozenset()
 
 
-@functools.lru_cache(maxsize=64)
+@_page_memo
 def _currency_families(ocr_text: str) -> frozenset:
     return frozenset(code for code in _KNOWN_CODES if currency_in_text(code, ocr_text, strict=True))
 
