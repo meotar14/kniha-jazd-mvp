@@ -240,7 +240,7 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Kompaktné pole dátumu a okná používajú CSS selektor `:has()` (Safari 15.4+, Firefox 121+, Chrome 105+): v starších prehliadačoch ukáže karta so zoznamom bločkov šírku 600 px namiesto 760 px.
 - Označenie celého textu dátumu pri vstupe do poľa používa `select()`, čo na starších iOS nemusí fungovať.
 - Po prepnutí na stránku z iného okna sa v zameranom poli dátumu označí aj rozpísaný dátum; ďalšie písanie ho prepíše.
-- Vysvetlenia pri čítaní bločku (dôvod oranžovej značky, upozornenia) sa ukážu až po podržaní kurzora na značke alebo na riadku „Porovnaj hodnoty s bločkom“, alebo po ťuknutí či Enter/medzerníku; tooltip potrebuje myš, na dotyku a klávesnici ostáva ťuknutie.
+- Vysvetlenia pri čítaní bločku (dôvod oranžovej značky, upozornenia) sa ukážu až po podržaní kurzora na značke alebo na riadku „Porovnaj hodnoty s bločkom“, alebo po ťuknutí či Enter/medzerníku; tooltip potrebuje myš, na dotyku a klávesnici ostáva ťuknutie. Vždy viditeľné ostávajú upozornenie na chýbajúci plán, veta, že tankovanie už existuje, červené riadky chýb a upozornenia bločku, ktorý nemá žiadne oranžové pole.
 - Pri konci dvojstĺpcového okna na počítači maska pod tlačidlom uloženia môže orezať dolný okraj rámika (zameranie klávesnicou) tlačidiel `Preskočiť` a `Späť na zoznam`.
 - Čistenie pamäte po čítaní: bloček sa nikam neukladá a po skončení požiadavky sa uvoľní; pamäť sa uvoľní, nie vynuluje, a systém môže stránky ponechať procesu (best effort). Odmietnuté nahratie (napríklad zlý typ súboru) môže zostať v pamäti webového servera najviac do zatvorenia spojenia (niekoľko sekúnd).
 

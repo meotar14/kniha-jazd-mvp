@@ -128,6 +128,31 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
       await p._ctx.close();
     } catch (e) { out.err = String(e).slice(0, 400); }
     try {
+      // a warning with no amber field behind it stays a visible bullet, the line is amber and is no toggle
+      let p = await open(true);
+      await openDialog(p);
+      await scanOf(p, 'cut');
+      out.cut = await p.evaluate(() => { const b = document.querySelector('.scan-compare'); return { cls: b.className, role: b.getAttribute('role'), title: b.getAttribute('title'), ctl: b.getAttribute('aria-controls'), notes: [...document.querySelectorAll('#scan_notes li')].filter(li => li.getBoundingClientRect().height > 0 && li.innerText.trim()).map(li => li.innerText.trim()), card: document.querySelector('.modal-card.scan-active').innerText, noteText: (document.getElementById('fe_r_liters') || {}).innerText }; });
+      await shot(p, 'warning-only');
+      await p._ctx.close();
+    } catch (e) { out.err_cut = String(e).slice(0, 400); }
+    try {
+      // an input with its OWN title gets it back; editing the field while the more-line is open removes note and line
+      let p = await open(true);
+      await openDialog(p);
+      await scanOf(p, 'marks');
+      await p.evaluate(() => { document.getElementById('r_liters').setAttribute('title', 'Vlastný popis'); document.getElementById('r_liters').setAttribute('aria-description', 'vlastný opis'); document.getElementById('r_city').setAttribute('aria-description', 'opis mesta'); });
+      await rowButton(p, 0);
+      out.own = { during: await p.evaluate(() => document.getElementById('r_liters').getAttribute('title')), ctl: await p.evaluate(() => document.querySelector('.scan-compare').getAttribute('aria-controls')), list: await p.evaluate(() => !!document.getElementById('scan_notes')) };
+      await p.click('#fe_r_liters');
+      out.own.openMore = await p.evaluate(() => !!document.querySelector('#fe_r_liters + .scan-more'));
+      await p.evaluate(() => { const i = document.getElementById('r_liters'); i.value = '40'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      out.own.afterEdit = await p.evaluate(() => ({ note: !!document.getElementById('fe_r_liters'), more: document.querySelectorAll('.scan-more').length, title: document.getElementById('r_liters').getAttribute('title'), desc: document.getElementById('r_liters').getAttribute('aria-description'), cls: document.getElementById('r_liters').className }));
+      await backToList(p);
+      out.own.afterList = await p.evaluate(() => ({ title: document.getElementById('r_liters').getAttribute('title'), desc: document.getElementById('r_liters').getAttribute('aria-description'), more: document.querySelectorAll('.scan-more').length, dateTitle: document.getElementById('r_date').getAttribute('title'), cityDesc: document.getElementById('r_city').getAttribute('aria-description') }));
+      await p._ctx.close();
+    } catch (e) { out.err_own = String(e).slice(0, 400); }
+    try {
       const p = await open(false);
       await openDialog(p);
       out.off = await p.evaluate(() => ({ notes: !!document.getElementById('scan_notes'), compare: !!document.querySelector('.scan-compare'), titles: ['r_date', 'r_liters', 'r_price', 'r_city'].map(i => document.getElementById(i).getAttribute('title')), marks: document.querySelectorAll('.scan-mark').length }));
@@ -182,7 +207,7 @@ SHORT = "z bločku – skontroluj"
 
 @needs_browser
 def test_no_script_errors_and_the_run_finished(r):
-    assert "err" not in r and "err_off" not in r, (r.get("err"), r.get("err_off"))
+    assert not [k for k in r if k.startswith("err") and k != "errors"], {k: v for k, v in r.items() if k.startswith("err")}
     assert r["errors"] == []
 
 
@@ -237,3 +262,32 @@ def test_the_plan_warning_the_duplicate_sentence_and_the_red_line_stay_visible(r
 @needs_browser
 def test_with_the_scan_off_nothing_of_it_is_in_the_page(r):
     assert r["off"] == {"notes": False, "compare": False, "titles": [None, None, None, None], "marks": 0}
+
+
+@needs_browser
+def test_a_warning_with_no_amber_field_is_amber_visible_and_no_toggle(r):
+    c = r["cut"]
+    assert "scan-calm" not in c["cls"] and c["role"] is None and c["title"] is None and c["ctl"] is None
+    assert c["notes"] == ["Text strany bol príliš dlhý, časť sa nečítala."] and "časť sa nečítala" in c["card"]
+    assert c["noteText"] == "z bločku"   # the fields themselves are calm
+
+
+@needs_browser
+def test_a_row_with_an_amber_field_keeps_the_sentences_behind_the_tooltip_and_the_line_controls_the_list(r):
+    assert r["a"]["ban"]["role"] == "button" and r["own"]["ctl"] == "scan_notes" and r["own"]["list"] is True
+    assert r["a"]["notes"] == []
+
+
+@needs_browser
+def test_a_title_the_input_had_before_the_mark_comes_back_and_editing_removes_note_and_more_line(r):
+    o = r["own"]
+    assert o["during"] == "Litre × cena sa nerovnajú sume." and o["openMore"] is True
+    assert o["afterEdit"]["note"] is False and o["afterEdit"]["more"] == 0
+    assert o["afterEdit"]["title"] == "Vlastný popis" and o["afterEdit"]["cls"].find("scan-check") < 0
+    assert o["afterList"]["title"] == "Vlastný popis" and o["afterList"]["more"] == 0 and o["afterList"]["dateTitle"] is None
+    assert o["afterList"]["cityDesc"] == "opis mesta"   # a calm mark never set aria-description, so it never removes it
+
+
+@needs_browser
+def test_the_compare_line_has_no_button_role_without_server_texts(r):
+    assert r["dup"]["ban"]["role"] is None and r["dup"]["ban"]["tab"] is None and r["dup"]["ban"]["title"] is None
