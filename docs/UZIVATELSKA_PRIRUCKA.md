@@ -114,7 +114,7 @@ Ak správca zapol čítanie bločkov, okno `Tankovanie` má hore tlačidlo `Odfo
 Postup:
 1. Najprv vyber `Vozidlo` (podľa neho sa hľadá možný duplikát).
 2. Stlač `Odfotiť alebo nahrať bloček` a vyber fotku alebo PDF (JPEG, PNG, WebP, PDF). Na telefóne ti výber súboru podľa prehliadača ponúkne aj fotoaparát. Veľkú fotku (nad 8 MB) stránka sama zmenší; PDF sa nezmenšuje. Na jednom nahratí môže byť viac bločkov (viac na jednej strane alebo viac strán v PDF; najviac 8 strán a 40 bločkov). Kým sa číta, vidíš `Čítam bloček…` s počtom sekúnd a tlačidlo `Zrušiť`.
-3. Ak je na nahratí jediný bloček, formulár sa predvyplní hneď. Ak je ich viac, uvidíš zoznam: strana, dátum, litre, spolu a stav (`nové`, `označené na kontrolu`, `možný duplikát`, `uložené`, `preskočené`). Pri každom je `Skontrolovať`. Pod zoznamom je `Ďalší` (ďalší neuložený bloček). Kým je otvorený len zoznam, tlačidlo uloženia je vypnuté: ukladá sa vždy jeden bloček, ktorý máš otvorený.
+3. Ak je na nahratí jediný bloček, formulár sa predvyplní hneď. Ak je ich viac, uvidíš zoznam: strana, dátum, litre, spolu a stav (`nové`, `označené na kontrolu`, `možný duplikát`, `uložené`, `preskočené`). Pri každom je `Skontrolovať`. Pod zoznamom je `Ďalší` (ďalší neuložený bloček). Kým je otvorený len zoznam, tlačidlo uloženia sa neukazuje a nad zoznamom je veta `Najprv vyber bloček zo zoznamu.`; formulár je vtedy stlmený a nedá sa doň písať. Ukladá sa vždy jeden bloček, ktorý máš otvorený.
 4. Pri otvorenom bločku vidíš vľavo `Z bločku`: hodnoty tak, ako sú vytlačené (dátum, litre, cena za liter, spolu, mesto, mena, palivo, krajina) a pod nimi zmenšenú fotku bločku, ktorú môžeš kliknutím zväčšiť. Vpravo je formulár predvyplnený. Porovnaj ho s bločkom, oprav, čo treba, a ulož bežným tlačidlom. Nič sa neuloží bez teba. Odometer (`Tachometer`) sa nikdy nepredvypĺňa, zadávaš ho ty.
 5. Po uložení sa vrátiš na zoznam a stav bločku je `uložené`. Bloček, ktorý nechceš, dáš `Preskočiť`; `Späť na zoznam` ho nechá neuložený. Pri návrate na zoznam, pri preskočení aj po uložení sa formulár vyprázdni, aby sa hodnoty jedného bločku nedostali k inému.
 
@@ -145,6 +145,7 @@ Na čo sa nespoliehať:
 - Ten istý súbor prečítaný dvakrát môže dať iné hodnoty.
 - Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
 - Každý bloček na strane s viacerými krajinami je označený oranžovo pri krajine; tak je to určené.
+- Popis tlače alebo splatnosti s ďalšími slovami samotný na riadku nad dátumom (`Printed on`, `Due on`, `Dátum a čas tlače`, `Fälligkeitsdatum`, `Splatné do`) sa nerozpozná: takýto dátum môže vyzerať v poriadku; porovnaj ho vždy s bločkom.
 - Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), tesne pred dátumom na tom istom riadku označí dátum oranžovo.
 - Hlavička v dvoch stĺpcoch (napríklad `Dátum | Splatnosť`) nad dvoma dátumami označí oranžovo oba dátumy.
 - `Zmena <suma> <dátum>` na jednom riadku označí dátum oranžovo.

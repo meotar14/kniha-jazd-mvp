@@ -84,6 +84,8 @@ class State:
         self.scan_calls = 0
         self.delay = 0.0
         self.refuse = 0
+        self.scanfail = 0
+        self.writes = []
 
 
 def make_handler(state: State):
@@ -129,11 +131,13 @@ def make_handler(state: State):
                     state.scenario = query["scenario"][0]
                 if "scan" in query:
                     state.scan_on = query["scan"][0] != "off"
+                if "scanfail" in query:
+                    state.scanfail = int(query["scanfail"][0])
                 if "refuse" in query:
                     state.refuse = int(query["refuse"][0])
                 if "delay" in query:
                     state.delay = float(query["delay"][0])
-                self.send_json({"ok": True, "scenario": state.scenario, "scan_on": state.scan_on, "scan_calls": state.scan_calls, "saved": len(state.saved), "saved_bodies": state.saved})
+                self.send_json({"ok": True, "scenario": state.scenario, "scan_on": state.scan_on, "scan_calls": state.scan_calls, "saved": len(state.saved), "saved_bodies": state.saved, "writes": state.writes})
             elif url.path in gets:
                 self.send_json(gets[url.path])
             else:
@@ -148,7 +152,15 @@ def make_handler(state: State):
                 if state.delay:
                     import time
                     time.sleep(state.delay)
-                if not state.scan_on:
+                if state.scanfail == 429:
+                    body = json.dumps({"detail": "Čítanie je práve zaneprázdnené, skús to o chvíľu.", "retry_after": 2, "busy": True}).encode("utf-8")
+                    self.send_response(429)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Retry-After", "2")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif not state.scan_on:
                     self.send_json({"detail": "Čítanie bločkov nie je zapnuté."}, 404)
                 else:
                     self.send_json(scenario(state.scenario))
@@ -161,7 +173,25 @@ def make_handler(state: State):
                 state.saved.append(data)
                 self.send_json(data, 201)
             else:
-                self.send_json({"detail": "nie"}, 404)
+                try:
+                    data = json.loads(body or b"{}")
+                except ValueError:
+                    data = {}
+                state.writes.append({"method": "POST", "path": url.path, "body": data})
+                self.send_json({"id": 5, **data}, 201)
+
+        def do_PUT(self):
+            url = urlparse(self.path)
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length) if length else b""
+            try:
+                data = json.loads(body or b"{}")
+            except ValueError:
+                data = {}
+            state.writes.append({"method": self.command, "path": url.path, "body": data})
+            self.send_json({"id": 5, "month_plan_id": 7, **data})
+
+        do_PATCH = do_PUT
 
     return Handler
 

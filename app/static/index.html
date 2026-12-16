@@ -289,7 +289,10 @@
       /* a value read without doubt is calm: a small neutral note and nothing on the field itself (amber is kept for "check" and "missing") */
       .scan-mark.scan-ok { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
       .scan-compare.scan-calm { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 700; }
-      .scan-save-hint { margin: 6px 0 0; }
+      .scan-save-hint { margin: 6px 0 8px; font-weight: 700; color: var(--ink); }
+      #r_save[hidden] { display: none; }
+      .modal-card.scan-built { scroll-padding-bottom: 80px; }   /* a focused field never lands under the sticky save button */
+      .scan-draft.scan-settling { pointer-events: none; }   /* the second click of a double click on "Skontrolovať" must not hit a button of the row that has just opened */
       .scan-fields[inert] { opacity: .5; cursor: default; }   /* only the list is shown: the form is visibly resting (no layout change) */
       #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 0 var(--card), 0 24px 0 0 var(--card); }   /* the save button stays in reach while the card scrolls; the card colour masks the strip above it and the padding below it (content slides under the button) */
       input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
@@ -373,7 +376,8 @@
       .u431-field .u431-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
       .u431-field .u431-open:disabled { opacity: 0.4; cursor: default; }
       .u431-field .u431-open svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      .u431-field .u431-hint { margin: -8px 0 12px; }
+      .u431-field .u431-hint { margin: -8px 0 12px; min-height: 1.4em; }
+      .u431-field .u431-hint[hidden] { display: block; visibility: hidden; }   /* the space is kept: the hint appearing on blur must not move the button that is being clicked */
       .u431 {
         --ux-surface: var(--card); --ux-surface-2: var(--panel); --ux-surface-3: var(--group);
         --ux-ink: var(--ink); --ux-ink-2: var(--muted); --ux-ink-3: var(--muted);
@@ -1711,7 +1715,7 @@
 
       function modalFocusable(id) {
         return Array.from(document.getElementById(id).querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
-          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null && !(el.closest && el.closest("[inert]")));   // nothing in a resting (inert) part counts
       }
 
       // The opener may have been re-rendered while the dialog was open: then a stable control gets the focus.
@@ -1951,7 +1955,12 @@
 
       // Typing in (or changing) a marked input removes its mark.
       function onFieldEdited(event) {
-        fieldState.marks.filter(m => m.input === (event && event.target)).forEach(clearFieldMark);
+        const marks = fieldState.marks.filter(m => m.input === (event && event.target));
+        marks.forEach(clearFieldMark);
+        if (marks.some(m => !m.scan) && typeof activeModalId !== "undefined" && activeModalId) {   // the red line of the dialog was about this field
+          const line = document.getElementById(`${activeModalId}_msg`);
+          if (line && line.classList.contains("error")) { line.textContent = ""; line.classList.remove("error"); }
+        }
       }
 
       // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
@@ -2885,11 +2894,12 @@
         };
         f.refresh = () => { text.value = u431Format(native.get.call(el)); };
         f.setBad = message => { f.bad = !!message; hint.textContent = message || ""; hint.hidden = !message; f.sync(); };
-        f.setIso = iso => {
+        f.pending = () => text.value.trim() !== u431Format(native.get.call(el));   // typed text the value holder does not know yet
+        f.setIso = (iso, keepText) => {
           const was = native.get.call(el);
           native.set.call(el, iso);
           f.setBad("");
-          f.refresh();
+          if (!keepText) f.refresh();
           if (native.get.call(el) !== was) {
             el.dispatchEvent(new Event("input", { bubbles: true }));
             el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2911,7 +2921,10 @@
         el.focus = options => text.focus(options);
         el.showPicker = () => u431Open(f, true);
         el.addEventListener("focus", () => text.focus());       // a click on the label
-        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false); if (typeof onFieldEdited === "function") onFieldEdited({ target: el }); });   // the first key removes the page's mark of this field (the real input gets no event before the entry is committed)
+        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false);
+          const raw = text.value.trim();   // a complete date (four-digit year) goes into the value holder at once, so it never lags behind what the field shows
+          if (/^(\d{1,2}[.\/]\d{1,2}[.\/]\d{4}|\d{4}-\d{2}-\d{2})$/.test(raw)) { const iso = u431ParseTyped(raw); if (iso && u431InRange(iso, el.getAttribute("min") || "", el.getAttribute("max") || "")) f.setIso(iso, true); }
+          if (typeof onFieldEdited === "function") onFieldEdited({ target: el }); });   // the first key removes the page's mark of this field (the real input gets no event before the entry is committed)
         text.addEventListener("change", event => { event.stopPropagation(); f.commit(); });
         text.addEventListener("keydown", event => {
           if (event.key === "Enter") f.commit();
@@ -2941,6 +2954,21 @@
         found.forEach(u431Enhance);
       }
 
+      // Before a save reads a date field: the text typed into it is committed (a tap on a button does not always blur the field). An unreadable text refuses the save.
+      function commitDateFields(ids) {
+        let bad = null;
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          const f = el && el.u431Field;
+          if (!f) return;
+          if (f.pending()) f.commit();
+          if (f.bad && !bad) bad = el;
+        });
+        if (!bad) return true;
+        showError(bad.u431Field.hint.textContent || "Zadaj dátum ako 3.12.2026", { field: bad.id });
+        return false;
+      }
+
       // A field whose wrapper left the document (an edit dialog's form was replaced) lets go of its observer.
       function u431Release() {
         u431.fields.forEach(f => {
@@ -2968,6 +2996,14 @@
         }).observe(document.body, { childList: true, subtree: true });
         // form.reset() puts the native value back without telling the value shim: the visible text follows after the reset has happened.
         // (valueAsDate and defaultValue are not mirrored; the page uses neither.)
+        // the calendar leaves when the focus goes to anything outside the field and the calendar; Esc closes it wherever the focus fell inside it
+        document.addEventListener("focusin", event => {
+          const f = u431.field;
+          if (f && event.target && !f.wrap.contains(event.target) && !(u431.pop && u431.pop.root.contains(event.target))) u431Close(false);
+        });
+        document.addEventListener("keydown", event => {
+          if (event.key === "Escape" && u431.field) { event.preventDefault(); event.stopPropagation(); u431Close(true); }
+        }, true);
         document.addEventListener("reset", event => {
           const form = event.target;
           setTimeout(() => u431.fields.forEach(f => { if (f.el.form === form) f.refresh(); }), 0);
@@ -3248,6 +3284,8 @@
 
       async function submitFormModal() {
         if (!modalSubmitHandler) return;
+        const dateIds = Array.from(editModalBody.querySelectorAll('input[type="date"]')).map(e => e.id).filter(Boolean);
+        if (dateIds.length && (typeof commitDateFields === "function" && !commitDateFields(dateIds))) return;
         await modalSubmitHandler();
       }
 
@@ -4048,6 +4086,7 @@
 
       async function createHoliday() {
         try {
+          if ((typeof commitDateFields === "function" && !commitDateFields(["holiday_date"]))) return;
           const holidayDate = holiday_date.value;
           if (!holidayDate) { showError("Vyber dátum.", { field: "holiday_date" }); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
@@ -4109,6 +4148,7 @@
 
       async function createTrip() {
         if (tripSaving) return;
+        if ((typeof commitDateFields === "function" && !commitDateFields(["t_date", "t_date_to"]))) return;
         const planId = Number(t_mid.value || x_mid.value || 0);
         const tripDate = t_date.value;
         const tripEndDate = t_date_to.value || null;
@@ -4163,6 +4203,7 @@
       async function createRefuel() {
         await runGuarded("refuelSave", r_save, r_save, "Ukladám…", async () => {
           try {
+            if ((typeof commitDateFields === "function" && !commitDateFields(["r_date"]))) return;
             const odometer = r_odo.value ? Number(r_odo.value) : null;
             const vehicleId = Number(r_vehicle.value || 0);
             const refuelDate = r_date.value;
@@ -4223,7 +4264,7 @@
       const scan = {
         ui: null, wired: false, moved: [],
         token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
-        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", foreignBase: null, formTouched: false, force: false, pendingFile: null, runId: 0, msgKind: "",
+        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", foreignBase: null, formTouched: false, loaded: false, settleTimer: 0, force: false, pendingFile: null, runId: 0, msgKind: "",
       };
 
       function scanEnabled() {
@@ -4289,8 +4330,9 @@
         box.insertAdjacentElement("afterend", cols);
         scan.moved.forEach(el => fields.appendChild(el));
         const saveButton = document.getElementById("r_save");   // the save button leaves the column: it sits at the end of the card and stays in reach while the card scrolls
-        cols.insertAdjacentElement("afterend", hint);
-        if (saveButton) hint.insertAdjacentElement("afterend", saveButton);
+        list.insertAdjacentElement("beforebegin", hint);   // the reason for the missing save button stands on top of the list, where it is seen
+        card.classList.add("scan-built");
+        if (saveButton) cols.insertAdjacentElement("afterend", saveButton);
         button.addEventListener("click", () => { if (!button.disabled && !scanSaving()) file.click(); });
         file.addEventListener("change", () => {
           const picked = file.files && file.files[0] ? file.files[0] : null;
@@ -4313,6 +4355,9 @@
         scan.ui = null;
         ui.fields.inert = false;
         ui.hint.remove();
+        ui.card.classList.remove("scan-built");
+        const saveBack = document.getElementById("r_save");
+        if (saveBack) saveBack.hidden = false;
         scan.moved.forEach(el => ui.card.appendChild(el));   // the form goes back where it was
         scan.moved = [];
         ui.box.remove();
@@ -4400,6 +4445,8 @@
           if (scan.retryLeft <= 0) {
             scanStopCountdown();
             if (scan.ui && scan.msgKind === "wait") scanShowMessage("Môžeš skúsiť znova.", false);   // the red "try in N s" is over
+            const now = document.activeElement;
+            if (scan.ui && (!now || now === document.body || now === scan.ui.line) && !(typeof auth !== "undefined" && auth.prompting)) scan.ui.button.focus();
           } else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
         }, 1000);
       }
@@ -4429,7 +4476,10 @@
           ui.busy.replaceChildren();
           ui.busy.hidden = true;
           const active = document.activeElement;
-          if ((hadFocus || !active || active === document.body) && !(typeof auth !== "undefined" && auth.prompting) && !ui.button.disabled) ui.button.focus();
+          if ((hadFocus || !active || active === document.body) && !(typeof auth !== "undefined" && auth.prompting)) {
+            if (!ui.button.disabled) ui.button.focus();
+            else { ui.line.tabIndex = -1; ui.line.focus({ preventScroll: true }); }   // a waiting button cannot take the focus: the message line does, and the button gets it when the wait ends
+          }
         }
       }
 
@@ -4455,6 +4505,7 @@
           if (scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;   // the tick goes back to what it was before the scan
         }
         scan.formTouched = false;
+        scan.loaded = false;
         scan.force = false;
         scan.pendingFile = null;
         scan.urls.forEach(url => URL.revokeObjectURL(url));
@@ -4477,6 +4528,7 @@
         ui.confirmBox.hidden = true;
         ui.cols.classList.remove("scan-open");
         ui.card.classList.remove("scan-active");
+        if (save) save.hidden = false;
         ui.fields.inert = false;   // no list is left: the form is live again for a manual entry, and the hint for the list goes
         ui.hint.hidden = true;
       }
@@ -4563,6 +4615,7 @@
         if (!save || !scan.ui) return;
         const listOnly = scan.current < 0 && scan.rows.some(scanIsOpen);
         save.disabled = scan.running || listOnly;
+        save.hidden = listOnly && !scan.running;   // with only the list shown there is no save button (the hint on top of the list says why); while a scan runs it stays, disabled
         scan.ui.fields.inert = listOnly;   // only the list is shown: no mouse, key or Tab reaches the form (a click meant for the row that just closed lands on nothing)
         if (scan.ui.hint) scan.ui.hint.hidden = !listOnly;
       }
@@ -4577,6 +4630,7 @@
       function scanDismissQuestion() {
         const ui = scan.ui;
         if (!ui) return;
+        scanClearDialogError();
         ui.confirmBox.hidden = true;
         ui.confirmBox.replaceChildren();
         scan.pendingFile = null;
@@ -4584,11 +4638,13 @@
 
       function scanAskReplace(file) {
         const ui = scan.ui;
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
         const unsaved = scan.rows.filter(scanIsOpen).length;
         const keep = scanEl("button", { type: "button", id: "scan_replace_keep", class: "btn-small", text: "Ponechať" });
         const yes = scanEl("button", { type: "button", id: "scan_replace_yes", class: "btn-small", text: "Nahradiť" });
         scan.pendingFile = file;
-        keep.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus(); });
+        keep.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true }); });
         yes.addEventListener("click", () => { const picked = scan.pendingFile; scanDismissQuestion(); if (picked) scanStart(picked); });
         ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Nový sken ich nahradí.` }), yes, keep);
         ui.confirmBox.hidden = false;
@@ -4597,6 +4653,7 @@
 
       async function scanReceipt(file) {
         if (!scan.ui || !file || scanSaving()) return;
+        scanClearDialogError();
         if (scan.rows.some(scanIsOpen)) {   // a file that cannot be read is refused before the question: nothing would be replaced by it
           const problem = scanPrecheck(file, scanContentType(file));
           if (problem) { scanStopCountdown(); scanShowMessage(problem, true); return; }
@@ -4857,7 +4914,10 @@
         const row = scan.rows[index];
         if (!ui || !row) return;
         clearFieldMarks();
-        const firstRow = !scan.formTouched;   // what was typed before the first row of a scan is opened stays; later rows start clean
+        const rowWasLoaded = scan.loaded;   // the odometer is cleared only when a row that was loaded is left (typed before the first row, or with no row loaded, it stays)
+        scan.loaded = true;
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
         scan.current = index;
         scan.last = index;
         scan.formTouched = true;
@@ -4870,7 +4930,7 @@
           document.getElementById(id).value = level === "missing" || value === null ? "" : String(value);   // a value the scan did not find is emptied, never the one of the last row
           scanMarkField(id, level, d.reasons[mark]);
         });
-        if (!firstRow) r_odo.value = "";   // the odometer is the user's own: typed before the first row it stays, but it never travels from one row to another
+        if (rowWasLoaded) r_odo.value = "";   // the odometer is the user's own: typed before the first row it stays, but it never travels from one row to another
         r_city.value = d.fields.location_city || "";
         scanMarkField("r_city", d.fields.location_city ? "ok" : "missing", "");
         // the tick belongs to THIS row: ticked only when its draft says foreign, whatever stood there before (a click that landed on it stays with the old row)
@@ -4883,13 +4943,34 @@
         ui.cols.classList.add("scan-open");
         ui.card.classList.add("scan-active");
         scanRenderDraft(row);
+        ui.draft.classList.add("scan-settling");
+        clearTimeout(scan.settleTimer);
+        scan.settleTimer = setTimeout(() => ui.draft.classList.remove("scan-settling"), 400);
         scanSyncSave();
+        scanRevealDraft();
+      }
+
+      // After a row opens, the receipt readout is what the person sees first (on a phone the form would scroll into view otherwise).
+      function scanRevealDraft() {
+        const ui = scan.ui;
+        if (!ui) return;
+        ui.card.scrollTop = 0;
+        if (typeof ui.card.getBoundingClientRect !== "function") return;
+        const c = ui.card.getBoundingClientRect(), d = ui.draft.getBoundingClientRect();
+        if (d.top > c.bottom - 120 && typeof ui.draft.scrollIntoView === "function") ui.draft.scrollIntoView({ block: "start" });
+      }
+
+      // The red lines (the dialog's and the scan's) are about something that is gone once another receipt is shown, a question comes or a new file is chosen.
+      function scanClearDialogError() {
+        const line = document.getElementById("modal_refuel_msg");
+        if (line && line.classList.contains("error")) { line.textContent = ""; line.classList.remove("error"); }
+        if (scan.ui && scan.ui.line.classList.contains("error")) scanClearMessage();
       }
 
       function scanOpenRow(index) {
         if (scan.running || scanSaving()) return;
         scanLoadRow(index);
-        if (scan.ui && scan.current >= 0) r_date.focus();
+        if (scan.ui && scan.current >= 0) r_date.focus({ preventScroll: true });
       }
 
       // The list again (after a save, a skip, "Späť na zoznam", or a new scan). `clear`: the scan fields of the loaded row go away with it.
@@ -4897,7 +4978,9 @@
         const ui = scan.ui;
         if (!ui) return;
         clearFieldMarks();
-        if (clear) scanClearFields();   // date, litres, price, city and the odometer of the row that was open
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
+        if (clear) { scanClearFields(); scan.loaded = false; }   // date, litres, price, city and the odometer of the row that was open
         scanSettleForeign(clear);
         scan.current = -1;
         ui.draft.replaceChildren();
@@ -4911,7 +4994,7 @@
 
       function scanFocusAfterScan() {
         if (!scan.ui) return;
-        if (scan.current >= 0) { r_date.focus(); return; }
+        if (scan.current >= 0) { r_date.focus({ preventScroll: true }); return; }
         (scan.focusTarget && scan.focusTarget.isConnected ? scan.focusTarget : scan.ui.button).focus();
       }
 
@@ -4997,10 +5080,13 @@
       function scanAfterSave(result) {
         if (!scan.ui || scan.current < 0) return false;
         scan.rows[scan.current].state = "saved";
+        scan.foreignBase = null;   // as in 0.8.0 the tick is off after every save; the state before the scan does not come back
         const left = scan.rows.filter(scanIsOpen).length;
         scanShowList(true);
         if (!left) return false;
-        scanShowMessage(`Tankovanie bolo uložené. ${scanCountWord(left, "Zostáva", "Zostávajú", "Zostáva")} ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);
+        scanShowMessage(`${scanCountWord(left, "Zostáva", "Zostávajú", "Zostáva")} ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);   // "Tankovanie bolo uložené." is said once, by the page banner
+        const dialogLine = document.getElementById("modal_refuel_msg");
+        if (dialogLine) { dialogLine.textContent = ""; dialogLine.classList.remove("error"); }
         scanFocusAfterScan();
         return true;
       }

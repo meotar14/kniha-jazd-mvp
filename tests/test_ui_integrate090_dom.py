@@ -315,7 +315,7 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     out.u2_skip = await formState(p);
     await rowButton(p, 2);
     await p.evaluate(() => document.getElementById('r_save').click());
-    await p.waitForFunction(() => /uložen/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 }).catch(() => {});
+    await p.waitForFunction(() => /Zostáv/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 }).catch(() => {});
     await sleep(200);
     const bodies = await savedBodies();
     out.u2_post = bodies.length ? bodies[bodies.length - 1] : null;
@@ -410,7 +410,7 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     const bodiesBefore = (await savedBodies()).length;
     const sv = await p.evaluate(() => { const e = document.getElementById('r_save'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
     await p.mouse.click(sv.x, sv.y);
-    await p.waitForFunction(() => scan.current < 0 && /uložen/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
+    await p.waitForFunction(() => scan.current < 0 && /Zostáv/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
     await p.mouse.click(sv.x, sv.y);                       // the second click of the double click, after the layout changed
     const tickAt = await centre(p, '#r_foreign');
     await p.mouse.click(tickAt.x, tickAt.y);               // and a stray one on the tick
@@ -586,6 +586,180 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     await shot(p, 'pg7-sticky-end');
     await p._ctx.close();
     } catch (e) { out.err_PG7 = String(e).slice(0, 400); try { await p._ctx.close(); } catch (_) {} }
+
+    try {
+    // ---- page round 4 (PG8) ----
+    const ctr = async (page, sel) => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel);
+    const writes = async () => (await ctl('x=1')).writes;
+    const setText = (page, id, v) => page.evaluate(([id, v]) => { const t = document.getElementById(id).previousElementSibling.querySelector('.u431-text'); t.value = v; }, [id, v]);   // typed, no event, no blur
+    const realOf = (page, id) => page.evaluate(i => document.getElementById(i).value, id);
+
+    // PG8-1: a save commits the typed text first (no blur, no input event), or refuses
+    p = await open();
+    const w0 = (await writes()).length;
+    await setText(p, 'holiday_date', '20.12.26'); await p.evaluate(() => { holiday_name.value = 'X'; });
+    await p.evaluate(() => createHoliday()); await sleep(250);
+    await setText(p, 't_date', '20.12.26'); await setText(p, 't_date_to', '22.12.26');
+    await p.evaluate(() => { t_mid.value = '7'; t_start.value = 'A'; t_end.value = 'B'; t_dist.value = '10'; });
+    await p.evaluate(() => createTrip()); await sleep(300);
+    await openDialog(p);
+    await setText(p, 'r_date', '20.12.26'); await p.evaluate(() => { r_liters.value = '10'; r_vehicle.value = '1'; });
+    await p.evaluate(() => document.getElementById('r_save').click()); await sleep(300);
+    out.pg81_refuel_saved = (await savedBodies()).slice(-1)[0].refuel_date;
+    await p.evaluate(() => editRefuel(1)); await sleep(250);
+    await setText(p, 'edit_refuel_date', '21.12.26');
+    await p.evaluate(() => submitFormModal()); await sleep(300);
+    await p.evaluate(() => editTrip(5, { id: 5, month_plan_id: 7, trip_date: '2026-12-02', trip_end_date: '2026-12-03', start_address: 'A', end_address: 'B', distance_km: 10, note: '' })); await sleep(250);
+    await setText(p, 'edit_trip_date', '21.12.26'); await setText(p, 'edit_trip_date_to', '23.12.26');
+    await p.evaluate(() => submitFormModal()); await sleep(300);
+    const wl = (await writes()).slice(w0);
+    out.pg81_writes = wl.map(w => [w.method, w.path, w.body.holiday_date || w.body.trip_date || w.body.refuel_date || null, w.body.trip_end_date || null]);
+    // garbage: refused, nothing sent, the field shows its error
+    const w1 = (await writes()).length;
+    await p.evaluate(() => editTrip(5, { id: 5, month_plan_id: 7, trip_date: '2026-12-02', trip_end_date: '2026-12-03', start_address: 'A', end_address: 'B', distance_km: 10, note: '' })); await sleep(250);
+    await setText(p, 'edit_trip_date_to', 'zzz');
+    await p.evaluate(() => submitFormModal()); await sleep(250);
+    out.pg81_garbage_edit = { sent: (await writes()).length - w1, bad: await p.evaluate(() => document.getElementById('edit_trip_date_to').u431Field.bad), real: await realOf(p, 'edit_trip_date_to') };
+    await p.evaluate(() => closeFormModal());
+    await setText(p, 'holiday_date', 'zzz'); await p.evaluate(() => createHoliday()); await sleep(200);
+    await setText(p, 't_date', '20.12.26'); await setText(p, 't_date_to', 'zzz'); await p.evaluate(() => createTrip()); await sleep(200);
+    await setText(p, 'r_date', 'zzz'); await p.evaluate(() => document.getElementById('r_save').click()); await sleep(200);
+    out.pg81_garbage_create = { sent: (await writes()).length - w1, holiday: await p.evaluate(() => holiday_date.u431Field.bad), tripTo: await p.evaluate(() => t_date_to.u431Field.bad), refuel: await p.evaluate(() => r_date.u431Field.bad), err: await p.evaluate(() => !!document.getElementById('fe_r_date')) };
+    await p._ctx.close();
+    // real keyboard, scanned date replaced by a typed one, no blur: the typed date is saved and the holder follows at once
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'one');
+    await p.evaluate(`${vis('r_date')}.focus()`);
+    await p.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await p.keyboard.type('20.12.2026');
+    out.pg81_holder_follows = await realOf(p, 'r_date');
+    const w2 = (await writes()).length;
+    await p.evaluate(() => document.getElementById('r_save').click()); await sleep(400);
+    out.pg81_typed_saved = (await writes()).length === w2 ? (await savedBodies()).slice(-1)[0].refuel_date : (await writes()).slice(w2)[0].body.refuel_date;
+    await p._ctx.close();
+
+    // PG8-2: only the list shown: Tab and Shift+Tab never leave the dialog and never reach an inert field
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    const trail = async key => { const r = []; for (let i = 0; i < 30; i++) { await p.keyboard.press(key); r.push(await p.evaluate(() => { const a = document.activeElement; return { inDialog: !!(a && a.closest && a.closest('#modal_refuel')), inert: !!(a && a.closest && a.closest('[inert]')) }; })); } return r; };
+    await p.evaluate(() => document.getElementById('scan_btn').focus());
+    const fwd = await trail('Tab');
+    await p.evaluate(() => document.querySelector('#modal_refuel .modal-head button').focus());
+    const back = await trail('Shift+Tab');
+    out.pg82 = { fwdOut: fwd.filter(x => !x.inDialog).length, fwdInert: fwd.filter(x => x.inert).length, backOut: back.filter(x => !x.inDialog).length, backInert: back.filter(x => x.inert).length };
+    // PG8-4: no save button, the hint is in view, rows are not covered
+    out.pg84_list = await p.evaluate(() => {
+      const save = document.getElementById('r_save'), hint = document.getElementById('scan_save_hint'), h = hint.getBoundingClientRect();
+      const rows = [...document.querySelectorAll('#scan_table tbody button')].filter(b => b.textContent === 'Skontrolovať');
+      const covered = rows.filter(b => { const r = b.getBoundingClientRect(); if (r.bottom > window.innerHeight || r.top < 0) return false; const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(e && (e === b || b.contains(e))); }).length;
+      return { saveDisplay: getComputedStyle(save).display, hintInView: h.top >= 0 && h.bottom <= window.innerHeight && h.height > 0, covered, rows: rows.length };
+    });
+    await shot(p, 'pg84-list-only');
+    await rowButton(p, 0);
+    out.pg84_row = await p.evaluate(() => ({ saveDisplay: getComputedStyle(document.getElementById('r_save')).display, hintHidden: document.getElementById('scan_save_hint').hidden }));
+    // PG8-5 on a row opened from the list: the readout is in view
+    out.pg85_row = await p.evaluate(() => { const c = document.querySelector('#modal_refuel .modal-card'), d = document.getElementById('scan_readout').getBoundingClientRect(); return { top: d.top, h: window.innerHeight, scrollTop: c.scrollTop }; });
+    // PG8-11: a double click on "Skontrolovať" does not skip anything
+    await backToList(p);
+    const dbl = [];
+    for (const n of [0, 2]) {
+      await p.evaluate(i => document.querySelectorAll('#scan_table tbody button')[i].scrollIntoView({ block: 'center' }), n);
+      const b = await p.evaluate(i => { const r = document.querySelectorAll('#scan_table tbody button')[i].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, n);
+      await p.mouse.dblclick(b.x, b.y); await sleep(700);
+      dbl.push(await p.evaluate(() => scan.rows.map(r => r.state).join(',')));
+      await backToList(p);
+    }
+    out.pg811 = dbl;
+    await p._ctx.close();
+
+    // PG8-3 / PG8-5: Tab trail after a scan and in the idle dialog; the focused field is never under the save button; the readout is in view after a single scan
+    const trailCover = async page => {
+      await page.evaluate(() => document.getElementById('r_vehicle').focus());
+      const res = [];
+      for (let i = 0; i < 14; i++) {
+        res.push(await page.evaluate(() => {
+          const a = document.activeElement, save = document.getElementById('r_save');
+          const vis = a.classList && a.classList.contains('u431-text') ? a : a;
+          const r = vis.getBoundingClientRect(), s = save.getBoundingClientRect(), c = document.querySelector('#modal_refuel .modal-card').getBoundingClientRect();
+          const cover = save.hidden || a === save || save.contains(a) ? 0 : Math.max(0, Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top));
+          return { id: a.id || a.className, cover, inCard: r.top >= c.top - 1 && r.bottom <= c.bottom + 1 };
+        }));
+        await page.keyboard.press('Tab');
+      }
+      return res;
+    };
+    p = await open();
+    await openDialog(p);
+    out.pg83_idle = await trailCover(p);
+    await p._ctx.close();
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'one');
+    out.pg85_single = await p.evaluate(() => { const c = document.querySelector('#modal_refuel .modal-card'), d = document.getElementById('scan_readout').getBoundingClientRect(); return { top: d.top, h: window.innerHeight, scrollTop: c.scrollTop, focus: document.activeElement.className.includes('u431-text') && document.activeElement === document.getElementById('r_date').previousElementSibling.querySelector('.u431-text') }; });
+    out.pg83_scan = await trailCover(p);
+    // PG8-8b: the sentence "Tankovanie bolo uložené." is on the screen once
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    const sv2 = await ctr(p, '#r_save');
+    await p.mouse.click(sv2.x, sv2.y);
+    await p.waitForFunction(() => scan.current < 0 && /Zostáva/.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
+    out.pg88b = await p.evaluate(() => ['save_notice', 'modal_refuel_msg', 'scan_msg'].map(id => (document.getElementById(id).textContent.match(/Tankovanie bolo uložené\./g) || []).length).reduce((a, b) => a + b, 0));
+    await p._ctx.close();
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    await rowButton(p, 2);                                  // the foreign row: its tick and the amber note are reachable
+    await p.evaluate(() => document.getElementById('r_city').focus());
+    await p.keyboard.press('Tab');
+    out.pg83_foreign = await p.evaluate(() => { const a = document.activeElement, n = document.getElementById('fe_r_foreign'), s = document.getElementById('r_save').getBoundingClientRect(); const ar = a.getBoundingClientRect(), nr = n ? n.getBoundingClientRect() : null; const over = r => Math.max(0, Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top)); return { id: a.id, cover: over(ar), noteCover: nr ? over(nr) : null, note: !!n }; });
+    await p._ctx.close();
+
+    // PG8-9: after a busy answer the focus is on the message line and returns to the scan button when the wait ends
+    p = await open();
+    await openDialog(p);
+    await ctl('scanfail=429');
+    await p.setInputFiles('#scan_file', { name: 'r.png', mimeType: 'image/png', buffer: PNG });
+    await p.waitForFunction(() => /zaneprázdnené/.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
+    await sleep(150);
+    out.pg89_during = await p.evaluate(() => ({ active: document.activeElement.id || document.activeElement.tagName, inDialog: !!document.activeElement.closest('#modal_refuel'), btnDisabled: document.getElementById('scan_btn').disabled }));
+    await sleep(2600);
+    out.pg89_after = await p.evaluate(() => ({ active: document.activeElement.id || document.activeElement.tagName, msg: document.getElementById('scan_msg').textContent }));
+    await ctl('scanfail=0');
+    await p._ctx.close();
+
+    // PG8-10: one click on Save lands after an invalid typed date; the calendar leaves with focus and with Esc; the list and the question close it
+    p = await open();
+    await p.evaluate(() => openAddTrip()); await sleep(150);
+    await p.evaluate(() => { window.__clicks = 0; const orig = window.createTrip; window.createTrip = function () { window.__clicks += 1; return orig.apply(this, arguments); }; });
+    const tx = await p.evaluate(`(() => { const e = ${vis('t_date')}; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    await p.mouse.click(tx.x, tx.y);
+    await p.keyboard.type('zzz');
+    const sb = await ctr(p, '#t_save');
+    await p.mouse.click(sb.x, sb.y);
+    await sleep(250);
+    out.pg810a = await p.evaluate(() => window.__clicks);
+    await p.evaluate(() => closeModalById('modal_trip'));
+    await openDialog(p);
+    await p.evaluate(() => document.querySelector('#r_date').previousElementSibling.querySelector('.u431-open').click()); await sleep(150);
+    await p.evaluate(`${vis('r_date')}.focus()`);
+    const tabs = [];
+    await p.keyboard.press('Tab'); tabs.push(await popOpen(p));
+    await p.keyboard.press('Tab'); await sleep(100); tabs.push(await popOpen(p));
+    out.pg810b = tabs;
+    await p.evaluate(() => document.querySelector('#r_date').previousElementSibling.querySelector('.u431-open').click()); await sleep(150);
+    const tt = await ctr(p, '.u431-hd b');
+    await p.mouse.click(tt.x, tt.y);
+    await p.keyboard.press('Escape'); await sleep(100);
+    out.pg810c = [await popOpen(p), await dialogOpen(p)];
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    await p.evaluate(() => document.querySelector('#r_date').previousElementSibling.querySelector('.u431-open').click()); await sleep(150);
+    await p.evaluate(() => { scanReceipt({ type: 'image/png', size: 10, name: 'x.png' }); }); await sleep(150);
+    out.pg810d = [await popOpen(p), await confirmShown(p)];
+    await p._ctx.close();
+    } catch (e) { out.err_PG8 = String(e).slice(0, 500); try { await p._ctx.close(); } catch (_) {} }
     out.errors = errors;
   }
   await browser.close();
@@ -907,3 +1081,77 @@ def test_pg7_4_the_sticky_save_button_stays_inside_the_card_and_hides_no_field(r
     for name, g in r["pg7_sticky"].items():
         assert g["saveInside"] is True, (name, g)
     assert r["pg7_sticky"]["end"]["odoClear"] is True
+
+
+# ---- page round 4 (PG8) ----
+@needs_browser
+def test_pg8_no_runner_error(r):
+    assert "err_PG8" not in r, r.get("err_PG8")
+
+
+@needs_browser
+def test_pg8_1_a_save_commits_the_typed_date_or_refuses(r):
+    w = r["pg81_writes"]
+    assert ["POST", "/holidays", "2026-12-20", None] in w
+    assert ["POST", "/trips", "2026-12-20", "2026-12-22"] in w
+    assert r["pg81_refuel_saved"] == "2026-12-20"
+    assert any(x[1] == "/refuels/1" and x[2] == "2026-12-21" for x in w), w
+    assert any(x[1] == "/trips/5" and x[2] == "2026-12-21" and x[3] == "2026-12-23" for x in w), w
+    assert r["pg81_garbage_edit"] == {"sent": 0, "bad": True, "real": ""}
+    g = r["pg81_garbage_create"]
+    assert g["sent"] == 0 and g["holiday"] is True and g["tripTo"] is True and g["refuel"] is True and g["err"] is True
+    assert r["pg81_holder_follows"] == "2026-12-20" and r["pg81_typed_saved"] == "2026-12-20"
+
+
+@needs_browser
+def test_pg8_2_the_focus_trap_ignores_the_resting_form(r):
+    assert r["pg82"] == {"fwdOut": 0, "fwdInert": 0, "backOut": 0, "backInert": 0}
+
+
+@needs_browser
+def test_pg8_3_the_focused_field_is_never_under_the_sticky_save_button(r):
+    for key in ("pg83_idle", "pg83_scan"):
+        for step in r[key]:
+            assert step["cover"] == 0, (key, step)
+    f = r["pg83_foreign"]
+    assert f["id"] == "r_foreign" and f["cover"] == 0 and f["note"] is True and f["noteCover"] == 0, f
+
+
+@needs_browser
+def test_pg8_4_list_only_has_no_save_button_the_hint_is_in_view_and_rows_are_free(r):
+    l = r["pg84_list"]
+    assert l["saveDisplay"] == "none" and l["hintInView"] is True and l["covered"] == 0 and l["rows"] == 7
+    assert r["pg84_row"] != {"saveDisplay": "none", "hintHidden": False} and r["pg84_row"]["saveDisplay"] != "none" and r["pg84_row"]["hintHidden"] is True
+
+
+@needs_browser
+def test_pg8_5_the_readout_is_in_view_after_a_scan_and_after_opening_a_row(r):
+    for key in ("pg85_single", "pg85_row"):
+        d = r[key]
+        assert 0 <= d["top"] < d["h"] - 100 and d["scrollTop"] <= 5, (key, d)
+    assert r["pg85_single"]["focus"] is True
+
+
+@needs_browser
+def test_pg8_8_the_save_sentence_is_on_the_screen_once(r):
+    assert r["pg88b"] == 1
+
+
+@needs_browser
+def test_pg8_9_after_a_busy_answer_the_focus_returns_to_the_scan_button(r):
+    assert r["pg89_during"]["inDialog"] is True and r["pg89_during"]["btnDisabled"] is True
+    assert r["pg89_after"]["active"] == "scan_btn", r["pg89_after"]
+
+
+@needs_browser
+def test_pg8_10_one_click_lands_and_the_calendar_leaves_with_focus_esc_and_the_question(r):
+    assert r["pg810a"] == 1
+    assert r["pg810b"][-1] is False
+    assert r["pg810c"] == [False, True]
+    assert r["pg810d"] == [False, True]
+
+
+@needs_browser
+def test_pg8_11_a_double_click_on_check_skips_nothing(r):
+    for states in r["pg811"]:
+        assert "skipped" not in states, r["pg811"]

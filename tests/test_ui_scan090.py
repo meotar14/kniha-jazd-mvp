@@ -1031,8 +1031,9 @@ def test_pg6a_slovak_counts_and_no_stale_remaining_message_after_the_last_skip()
       res.push(document.getElementById("scan_msg").textContent);
       console.log(JSON.stringify(res));
     """)
-    assert out[0] == "Tankovanie bolo uložené. Zostáva 1 bloček."
-    assert out[1] == "Tankovanie bolo uložené. Zostávajú 2 bločky." and out[2] == "Tankovanie bolo uložené. Zostáva 5 bločkov."
+    # page round 4 (PG8-8b): "Tankovanie bolo uložené." is said once, by the page banner; the scan line carries only the count
+    assert out[0] == "Zostáva 1 bloček."
+    assert out[1] == "Zostávajú 2 bločky." and out[2] == "Zostáva 5 bločkov."
     assert out[3] == ""
 
 
@@ -1132,3 +1133,79 @@ def test_pg7_1_the_form_is_live_again_after_every_way_out_of_the_list_state():
     live = {"inert": False, "hintHidden": True, "saveOff": False}
     assert out["closed"] == live and out["reset"] == live and out["forced"] == live and out["emptyAnswer"] == live
     assert out["off"] == {"inert": False, "ui": False}
+
+
+# ------------------------------------------------------------------ page round 4 (PG8)
+
+@needs_node
+def test_pg8_4_with_only_the_list_shown_there_is_no_save_button_and_the_hint_is_on_top_of_the_list():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const save = document.getElementById("r_save"), hint = document.getElementById("scan_save_hint"), list = document.getElementById("scan_list");
+      const res = { list: [save.hidden, save.disabled, hint.hidden, hint.parentElement.id, hint.parentElement.children.indexOf(list) === hint.parentElement.children.indexOf(hint) + 1] };
+      document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[0].click();
+      res.row = [save.hidden, save.disabled, hint.hidden];
+      scan.rows.forEach(r => { r.state = "skipped"; }); scanShowList(true);
+      res.none = [save.hidden, save.disabled, hint.hidden];
+      scan.rows.forEach(r => { r.state = ""; }); scanShowList(true); scan.running = true; scanSyncSave(); scan.running = false;
+      res.running = [save.hidden, save.disabled];
+      console.log(JSON.stringify(res));
+    """)
+    assert out == {"list": [True, True, False, "scan_box", True], "row": [False, False, True], "none": [False, False, True], "running": [False, True]}
+
+
+@needs_node
+def test_pg8_6_a_foreign_tick_set_by_hand_before_the_scan_does_not_come_back_after_a_save():
+    out = runc("""
+      const res = {};
+      r_foreign.checked = true; handler = async () => OK([DRAFT()]); await scanReceipt(file());
+      await createRefuel(); res.single = [r_foreign.checked, activeModalId];
+      activeModalId = "modal_refuel"; r_foreign.checked = true;
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const open = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click();
+      open(0); await createRefuel(); res.afterFirst = [r_foreign.checked, scan.rows.map(r => r.state)];
+      open(1); r_foreign.checked = true; await createRefuel(); res.afterSecond = [r_foreign.checked, activeModalId, scan.rows.map(r => r.state)];
+      console.log(JSON.stringify(res));
+    """)
+    assert out == {"single": [False, None], "afterFirst": [False, ["saved", ""]], "afterSecond": [False, None, []]}   # after the last row the dialog closes and the scan is reset
+
+
+@needs_node
+def test_pg8_7_an_odometer_typed_with_no_row_loaded_survives_the_next_scan():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const open = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click();
+      open(0); document.getElementById("scan_skip").click(); open(0); document.getElementById("scan_skip").click();   // everything skipped, the form is empty and live
+      r_odo.value = "555";
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      open(0); const first = r_odo.value;
+      r_odo.value = "777"; scanShowList(true); open(1);                                  // a value typed on a loaded row goes with that row
+      console.log(JSON.stringify({ first, second: r_odo.value }));
+    """)
+    assert out == {"first": "555", "second": ""}
+
+
+@needs_node
+def test_pg8_8_the_red_lines_go_when_their_cause_is_gone_and_a_save_says_it_once():
+    out = runc("""
+      const line = () => document.getElementById("modal_refuel_msg");
+      const red = t => { line().textContent = t; line().classList.add("error"); };
+      const txt = () => line().textContent;
+      const res = {};
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const open = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click();
+      red("Vyber dátum tankovania."); open(0); res.open = txt();
+      red("x"); document.getElementById("scan_skip").click(); res.skip = txt();
+      red("x"); open(0); red("x"); document.getElementById("scan_back").click(); res.back = txt();
+      red("x"); scanShowMessage("Súbor je prázdny.", true); await scanReceipt(file("application/pdf", 10)); res.newFileLine = [txt(), document.getElementById("scan_msg").textContent];
+      scanShowMessage("Súbor je prázdny.", true); scanAskReplace(file()); res.question = [txt(), document.getElementById("scan_msg").textContent];
+      scanShowMessage("Súbor je prázdny.", true); scanDismissQuestion(); res.answered = document.getElementById("scan_msg").textContent;
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await rescan(file("application/pdf", 10));
+      open(1); markFieldError("r_date", "Vyber dátum tankovania."); red("Vyber dátum tankovania."); onFieldEdited({ target: r_date }); res.edited = [txt(), !!noteOf("r_date")];
+      red("x"); res.keptWhenNotAboutTheField = (onFieldEdited({ target: r_city }), txt());
+      await createRefuel(); res.afterSave = [txt(), document.getElementById("scan_msg").textContent];
+      console.log(JSON.stringify(res));
+    """, names=["markFieldError"])
+    assert out["open"] == "" and out["skip"] == "" and out["back"] == "" and out["newFileLine"] == ["", ""]
+    assert out["question"] == ["", ""] and out["answered"] == "" and out["edited"][0] == "" and out["keptWhenNotAboutTheField"] == "x"
+    assert out["afterSave"] == ["", "Zostáva 1 bloček."]
