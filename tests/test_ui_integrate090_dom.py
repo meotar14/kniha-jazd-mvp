@@ -533,6 +533,59 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     await p.evaluate(async () => { closeModalById('modal_refuel'); });
     await p._ctx.close();
     } catch (e) { out.err_PG = String(e).slice(0, 400); try { await p._ctx.close(); } catch (_) {} }
+
+    try {
+    // ---- page round 3 (PG7) ----
+    const centre = async (page, sel) => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel);
+    const live = page => page.evaluate(() => ({ inert: document.getElementById('scan_fields').inert === true, hintHidden: document.getElementById('scan_save_hint').hidden, saveOff: document.getElementById('r_save').disabled, opacity: getComputedStyle(document.getElementById('scan_fields')).opacity }));
+    const clickAt = async (page, sel) => { const c = await centre(page, sel); await page.mouse.click(c.x, c.y); };
+    const manualEntry = async page => {
+      await clickAt(page, '#r_liters'); await page.keyboard.type('12.5');
+      await clickAt(page, '#r_price'); await page.keyboard.type('20.4');
+      await page.evaluate(`${vis('r_date')}.focus()`); await page.keyboard.type('5.12.2026'); await page.keyboard.press('Tab');
+      const before = (await savedBodies()).length;
+      await clickAt(page, '#r_save');
+      await sleep(400);
+      const bodies = await savedBodies();
+      return { n: bodies.length - before, body: bodies[bodies.length - 1], liters: await page.evaluate(() => r_liters.value) };
+    };
+    for (const way of ['button', 'esc', 'reset']) {
+      p = await open();
+      await openDialog(p);
+      await scanOf(p, 'seven');
+      out['pg7_list_' + way] = await live(p);
+      if (way === 'button') { await closeBtn(p); await sleep(100); await p.evaluate(() => document.getElementById('scan_confirm_leave').click()); }
+      else if (way === 'esc') { await p.keyboard.press('Escape'); await sleep(100); await p.evaluate(() => document.getElementById('scan_confirm_leave').click()); }
+      else { await p.evaluate(() => { scanReset(); closeModalById('modal_refuel'); }); }
+      await sleep(150);
+      await openDialog(p);
+      out['pg7_' + way] = { ...(await live(p)), open: await dialogOpen(p) };
+      out['pg7_' + way + '_manual'] = await manualEntry(p);
+      await p._ctx.close();
+    }
+    // PG7-4: the sticky save button at the end of the card
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'one');
+    out.pg7_sticky = await p.evaluate(async () => {
+      const card = document.querySelector('#modal_refuel .modal-card'), save = document.getElementById('r_save');
+      const res = {};
+      for (const [name, top] of [['top', 0], ['mid', Math.max(0, (card.scrollHeight - card.clientHeight) / 2)], ['end', card.scrollHeight]]) {
+        card.scrollTop = top; await new Promise(r => setTimeout(r, 60));
+        const c = card.getBoundingClientRect(), b = save.getBoundingClientRect();
+        const lastField = document.getElementById('r_odo').getBoundingClientRect();
+        res[name] = { scrollable: card.scrollHeight > card.clientHeight, saveBottomGap: Math.round(c.bottom - b.bottom), saveInside: b.top >= c.top && b.bottom <= c.bottom + 1, odoClear: lastField.bottom <= b.top + 1 || lastField.top >= b.bottom };
+      }
+      return res;
+    });
+    await p.evaluate(() => { const c = document.querySelector('#modal_refuel .modal-card'); c.scrollTop = 120; });
+    await sleep(100);
+    await shot(p, 'pg7-sticky-mid');
+    await p.evaluate(() => { const c = document.querySelector('#modal_refuel .modal-card'); c.scrollTop = c.scrollHeight; });
+    await sleep(100);
+    await shot(p, 'pg7-sticky-end');
+    await p._ctx.close();
+    } catch (e) { out.err_PG7 = String(e).slice(0, 400); try { await p._ctx.close(); } catch (_) {} }
     out.errors = errors;
   }
   await browser.close();
@@ -830,3 +883,27 @@ def test_pg6_focus_in_the_date_field_save_in_reach_hint_and_today_colour(r):
     assert r["pg6i"]["disabled"] is False and r["pg6i"]["bottom"] <= r["pg6i"]["h"] and r["pg6i"]["top"] >= 0
     assert r["pg6h"] and r["pg6h"]["day"] == r["pg6h"]["text"]
     assert r["pg6f"] == {"text": "Najprv vyber bloček zo zoznamu.", "shown": True, "disabled": True}
+
+
+# ---- page round 3 (PG7) ----
+@needs_browser
+def test_pg7_no_runner_error(r):
+    assert "err_PG7" not in r, r.get("err_PG7")
+
+
+@needs_browser
+def test_pg7_1_after_closing_the_list_the_form_is_live_and_a_manual_entry_saves(r):
+    for way in ("button", "esc", "reset"):
+        assert r["pg7_list_" + way]["inert"] is True and r["pg7_list_" + way]["hintHidden"] is False
+        assert r["pg7_list_" + way]["opacity"] == "0.5"     # PG7-2: the resting form is dimmed
+        after = r["pg7_" + way]
+        assert (after["open"], after["inert"], after["hintHidden"], after["saveOff"], after["opacity"]) == (True, False, True, False, "1"), (way, after)
+        m = r["pg7_" + way + "_manual"]
+        assert m["n"] == 1 and m["body"]["liters"] == 12.5 and m["body"]["total_price_eur"] == 20.4 and m["body"]["refuel_date"] == "2026-12-05" and not m["body"].get("is_foreign"), (way, m)
+
+
+@needs_browser
+def test_pg7_4_the_sticky_save_button_stays_inside_the_card_and_hides_no_field(r):
+    for name, g in r["pg7_sticky"].items():
+        assert g["saveInside"] is True, (name, g)
+    assert r["pg7_sticky"]["end"]["odoClear"] is True

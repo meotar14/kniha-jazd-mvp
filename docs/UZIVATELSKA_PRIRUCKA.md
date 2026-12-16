@@ -145,6 +145,9 @@ Na čo sa nespoliehať:
 - Ten istý súbor prečítaný dvakrát môže dať iné hodnoty.
 - Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
 - Každý bloček na strane s viacerými krajinami je označený oranžovo pri krajine; tak je to určené.
+- Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), tesne pred dátumom na tom istom riadku označí dátum oranžovo.
+- Hlavička v dvoch stĺpcoch (napríklad `Dátum | Splatnosť`) nad dvoma dátumami označí oranžovo oba dátumy.
+- `Zmena <suma> <dátum>` na jednom riadku označí dátum oranžovo.
 - Nesprávny dátum zo susedného bločku na strane s viacerými bločkami sa nezistí; pri takých stranách skontroluj dátum každého bločku.
 - Vrátenie vytlačené len s kladnými sumami a bez slova o vrátení sa nerozpozná. Pomlčka s medzerami po obyčajnom slove (`Suma - 69,39`) sa číta ako oddeľovač, nie ako mínus.
 - Zápis jednotky ako `ℓ` alebo iný nezvyčajný zápis dá označené litre (hodnota ostane). Veľké `SI` v texte (napríklad `NECHAJTE SI`) môže dať označenú krajinu.

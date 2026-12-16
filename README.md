@@ -226,6 +226,9 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Ten istý súbor prečítaný dvakrát môže dať odlišné hodnoty.
 - Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
 - Každý bloček na strane s viacerými krajinami je označený na kontrolu pri krajine; tak je to určené.
+- Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), do 30 znakov pred dátumom na TOM ISTOM riadku označí dátum oranžovo.
+- Hlavička v dvoch stĺpcoch, napríklad `Dátum | Splatnosť` nad dvoma dátumami, označí oranžovo oba dátumy (stránka nerozlíši stĺpce).
+- `Zmena <suma> <dátum>` na JEDNOM riadku (vrátené drobné pred dátumom) označí dátum oranžovo.
 
 ## Ďalšie zmeny 0.9.0 viditeľné pre prevádzku a API
 

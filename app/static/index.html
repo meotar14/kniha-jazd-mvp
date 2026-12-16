@@ -290,7 +290,8 @@
       .scan-mark.scan-ok { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
       .scan-compare.scan-calm { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 700; }
       .scan-save-hint { margin: 6px 0 0; }
-      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 12px 0 0 var(--card); }   /* the save button stays in reach while the card scrolls */
+      .scan-fields[inert] { opacity: .5; cursor: default; }   /* only the list is shown: the form is visibly resting (no layout change) */
+      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 0 var(--card), 0 24px 0 0 var(--card); }   /* the save button stays in reach while the card scrolls; the card colour masks the strip above it and the padding below it (content slides under the button) */
       input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
       input.scan-missing, select.scan-missing { border-style: dashed; border-color: var(--warn); }
       .notice {
@@ -4372,8 +4373,8 @@
         if (status === 429) {
           const retry = wait || (payload && payload.busy ? 3 : 10);
           return payload && payload.busy
-            ? { text: `Čítanie je práve zaneprázdnené, skús to o ${retry} s.`, retry }
-            : { text: `${detail || "Čítanie je dočasne zaneprázdnené."} Skús to o ${retry} s.`, retry };
+            ? { text: "Čítanie je práve zaneprázdnené, skús to o chvíľu.", retry }   // the seconds are shown once, by the countdown next to the button
+            : { text: detail || "Čítanie je dočasne zaneprázdnené.", retry };
         }
         if (status === 503) return { text: detail || "Služba čítania bločkov je preťažená, skús to neskôr.", retry: wait };   // the seconds are shown once, by the countdown next to the button
         if (status === 502 || status === 504) return { text: detail || (status === 504 ? "Čítanie bločku trvalo príliš dlho, skús to znova." : generic), retry: 0 };
@@ -4476,6 +4477,8 @@
         ui.confirmBox.hidden = true;
         ui.cols.classList.remove("scan-open");
         ui.card.classList.remove("scan-active");
+        ui.fields.inert = false;   // no list is left: the form is live again for a manual entry, and the hint for the list goes
+        ui.hint.hidden = true;
       }
 
       async function scanRefreshFeatures() {

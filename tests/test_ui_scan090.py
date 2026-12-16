@@ -315,10 +315,11 @@ def test_429_counts_down_disables_the_button_and_never_retries_by_itself():
       console.log(JSON.stringify({ s, b, calls: calls.length, timers: timers.filter(t => t.live).length }));
     """)
     s = out["s"]
-    assert s[0]["msg"] == "Čítanie je práve zaneprázdnené, skús to o 3 s." and s[0]["wait"] == "3 s" and s[0]["btn"] is True
+    assert s[0]["msg"] == "Čítanie je práve zaneprázdnené, skús to o chvíľu."   # page round 3 (PG7-3): the seconds are shown once, by the countdown next to the button
+    assert s[0]["msg"] == s[0]["msg"] and s[0]["wait"] == "3 s" and s[0]["btn"] is True
     assert s[1]["wait"] == "2 s" and s[1]["btn"] is True
     assert s[2]["btn"] is False and s[2]["wait"] == "" and s[3]["btn"] is False
-    assert out["b"]["msg"] == "Príliš veľa neúspešných pokusov. Skús to o 5 s." and out["b"]["btn"] is True and out["calls"] == 2
+    assert out["b"]["msg"] == "Príliš veľa neúspešných pokusov." and out["b"]["btn"] is True and out["calls"] == 2
 
 
 @needs_node
@@ -1108,3 +1109,26 @@ function announce() {} function openPlanInMonth() {}
       console.log(JSON.stringify({ open, closed: { dialog: lines.modal_refuel_msg.kids.length, status: action_status.kids.length } }));
     """)
     assert out == {"open": {"dialog": 2, "hidden": 0}, "closed": {"dialog": 2, "status": 2}}
+
+
+# ------------------------------------------------------------------ page round 3 (PG7)
+
+@needs_node
+def test_pg7_1_the_form_is_live_again_after_every_way_out_of_the_list_state():
+    out = runc("""
+      const two = () => { handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); return rescan(file("application/pdf", 10)); };
+      const st = () => ({ inert: document.getElementById("scan_fields").inert === true, hintHidden: document.getElementById("scan_save_hint").hidden, saveOff: document.getElementById("r_save").disabled });
+      const res = {};
+      await two(); res.list = st();
+      closeModalById("modal_refuel"); document.getElementById("scan_confirm_leave").click();      // "Zavrieť aj tak"
+      res.closed = st();
+      await two(); scanReset(); res.reset = st();                                                  // logout / another session
+      await two(); scan.force = true; closeModalById("modal_refuel"); res.forced = st();
+      await two(); handler = async () => OK([]); await rescan(file("application/pdf", 10)); res.emptyAnswer = st();   // a second scan that finds nothing replaces the list
+      await two(); auth.session.features = { scan: false }; syncScanFeature(); res.off = { inert: document.getElementById("scan_fields") ? document.getElementById("scan_fields").inert === true : false, ui: !!scan.ui };
+      console.log(JSON.stringify(res));
+    """)
+    assert out["list"] == {"inert": True, "hintHidden": False, "saveOff": True}
+    live = {"inert": False, "hintHidden": True, "saveOff": False}
+    assert out["closed"] == live and out["reset"] == live and out["forced"] == live and out["emptyAnswer"] == live
+    assert out["off"] == {"inert": False, "ui": False}
