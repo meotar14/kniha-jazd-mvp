@@ -172,7 +172,7 @@ HONEST_V13 = [
     ("tab separated with the unit printed", "Dátum: 03.12.2026\nDiesel\t41,23 l\t1,683\t69,39\tEUR\n" + _SK, {}),
     ("one value per line", "Dátum: 03.12.2026\nMnožstvo:\n41,23 l\nCena za liter:\n1,683 EUR\nSpolu:\n69,39 EUR\n" + _SK, {}),
     ("returned zero line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nVrátené 0,00\n" + _SK, {}),
-    ("discount on the basket", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nZľava -2,00\n" + _SK, {}),
+    ("discount on the basket", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nZľava 0,00\n" + _SK, {}),      # round 6: a NEGATIVE amount after the fuel line is amber by design (test_r6)
     ("date after a long footer", "Diesel 41,23 l x 1,683 69,39 EUR\n" + _SK + "\nĎakujeme za nákup\nTel. 02/123 456\nwww.example.test\nPrajeme šťastnú cestu\nKarta *** 0000\n03.12.2026", {}),
     ("date with a time on its own line", "Diesel 41,23 l x 1,683 69,39 EUR\n03.12.2026 14:32\n" + _SK, {}),
 ]

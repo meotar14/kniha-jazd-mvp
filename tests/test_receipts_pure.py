@@ -420,6 +420,10 @@ def test_every_receipt_key_must_be_present():
     for key in R.RECEIPT_KEYS:
         item = _item()
         del item[key]
+        if key in R.OPTIONAL_KEYS:                       # round 6: a reply without the two new keys reads them as null
+            ok, _ = R.parse_extraction(_j.dumps({"receipts": [item], "non_fuel_count": 0}))
+            assert ok[0][key] is None
+            continue
         with pytest.raises(R.SchemaError):
             R.parse_extraction(_j.dumps({"receipts": [item], "non_fuel_count": 0}))
     ok, _ = R.parse_extraction(_j.dumps({"receipts": [_item(extra="x")], "non_fuel_count": 0}))
