@@ -12,6 +12,7 @@ import functools
 import gc
 import hashlib
 import itertools
+import math
 import re
 import unicodedata
 from datetime import date, timedelta
@@ -819,6 +820,7 @@ def parse_extraction(text: str) -> tuple[list[dict], int]:
 
 
 # ---------------------------------------------------------------- discount and paid amount
+MAX_AMOUNT = 1e9               # an amount above this is no amount
 CENT_TOLERANCE = 0.02          # rounding of printed cents; the line arithmetic keeps its own, wider tolerance
 
 
@@ -826,37 +828,45 @@ def _money(value: float) -> str:
     return f"{value:.2f}".replace(".", ",")
 
 
-def settle_discount(total: float, discount, discount_named: bool, paid, tolerance_cents: int = 0):
+def _cents(value):
+    """Integer cents of a finite, sane amount; None for anything else (a bad number is simply not an amount, never an OverflowError)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) > MAX_AMOUNT:
+        return None
+    return round(value * 100)
+
+
+def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = True):
     """PURE. `total` = the fuel line as printed (BEFORE a discount); `discount` = |amount| of the discount line the model named
     (None when the number cannot be read); `discount_named` = the model named a discount line that really is on the page;
-    `paid` = the printed amount actually charged (None when not clearly printed). Returns None (nothing changes) or
-    {"total", "ok", "reason"}: the price to prefill, whether the arithmetic confirms it, and a fixed Slovak reason built from
-    printed numbers only (never from model text). Never silently the larger amount: when the rules do not settle it the
-    mark is amber and the numbers are in the reason."""
-    if paid is not None and paid <= 0:
+    `paid` = the printed amount actually charged (None when not clearly printed); `roles` = the page structure confirms where
+    the discount and the paid amount stand. Returns None (no discount involved) or {"total", "reason"}: the price to prefill
+    and a fixed Slovak reason built from printed numbers only (never from model text). INVARIANT: a total the discount logic
+    touched is NEVER calm, the caller marks it amber; `roles` only chooses the wording, the number is the same."""
+    if _cents(paid) is None or paid <= 0:
         paid = None                                            # `Vrátiť 0,00` is no paid amount
-    if discount_named and discount is not None and discount <= 0.004:
-        discount_named, discount = False, None                 # `Zľava 0,00` is no discount
+    if discount_named and discount is not None and (_cents(discount) is None or discount <= 0.004):
+        discount_named, discount = (discount is not None and _cents(discount) is None), None      # `Zľava 0,00` is no discount; a huge one is unreadable
     if discount_named:
         if discount is None:
-            return {"total": total, "ok": False, "reason": "Na bločku je zľava, jej výšku sa nepodarilo prečítať."}
+            return {"total": total, "reason": "Na bločku je zľava, jej výšku sa nepodarilo prečítať."}
         if discount >= total:
-            return {"total": total, "ok": False,
-                    "reason": f"Zľava na bločku ({_money(discount)}) nie je menšia než cena riadku paliva ({_money(total)})."}
+            return {"total": total, "reason": f"Zľava na bločku ({_money(discount)}) nie je menšia než cena riadku paliva ({_money(total)})."}
         net = total - discount
         if paid is None:
-            return {"total": net, "ok": False, "reason": "Na bločku je zľava, zaplatená suma nie je jasne vytlačená."}
-        if abs(round(net * 100) - round(paid * 100)) <= tolerance_cents:        # EXACT cents unless a printed figure has more than two decimals
-            return {"total": paid, "ok": True, "reason": None}
-        return {"total": net, "ok": False,
-                "reason": f"Zľava na bločku; cena po zľave je {_money(net)}, zaplatené je iná suma ({_money(paid)})."}
+            return {"total": net, "reason": "Na bločku je zľava, zaplatená suma nie je jasne vytlačená."}
+        if _cents(net) == _cents(paid):                                    # EXACT cents
+            if roles:
+                return {"total": paid, "reason": f"Na bločku je zľava: cena riadku {_money(total)} − zľava {_money(discount)} = {_money(net)}; "
+                                                 f"zaplatená suma na bločku je {_money(paid)}. Skontroluj."}
+            return {"total": paid, "reason": f"Na bločku je zľava, ale jej poloha sa nedala overiť: cena riadku {_money(total)} − zľava "
+                                             f"{_money(discount)} = {_money(net)}, zaplatená suma {_money(paid)}. Skontroluj."}
+        return {"total": net, "reason": f"Zľava na bločku; cena po zľave je {_money(net)}, zaplatené je iná suma ({_money(paid)})."}
     if paid is not None and paid < total - CENT_TOLERANCE:
-        return {"total": paid, "ok": False,
-                "reason": f"Zaplatená suma ({_money(paid)}) je nižšia než cena riadku paliva ({_money(total)})."}
+        return {"total": paid, "reason": f"Zaplatená suma ({_money(paid)}) je nižšia než cena riadku paliva ({_money(total)})."}
     return None
 
 
-_PERCENT = re.compile(r"\d+(?:[.,]\d+)?\s*%")
+_PERCENT = re.compile(r"(?<![\d.,])\d{1,15}(?:[.,]\d{1,15})?\s*%")
 
 
 def _amount(text, ocr_text):
@@ -870,26 +880,36 @@ def _amount(text, ocr_text):
     if number_unreadable(text):
         return None, "unreadable"
     candidates = number_candidates(text)
-    return (abs(candidates[0]), "ok") if len(candidates) == 1 else (None, "unreadable")
+    return (abs(candidates[0]), "ok") if len(candidates) == 1 and _cents(candidates[0]) is not None else (None, "unreadable")
 
 
 _AMOUNT = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?(?![.,]?\d)")   # a date or a time is no amount
 
 
-def _line_amounts(page: str) -> list:
-    """Per line of the normalised page: [(start, end, candidates)] of its AMOUNTS (numeric tokens with a decimal part, a
-    percentage such as `23%` is not an amount). Structure only, no word is read."""
+MAX_LINE_CHARS = 200           # a longer line holds no amounts (OCR noise, a hostile page)
+MAX_AMOUNT_DIGITS = 15
+
+
+@_page_memo
+def _line_amounts(page: str) -> tuple:
+    """Per line of the normalised page: ((start, end, candidates), ...) of its AMOUNTS (numeric tokens with a decimal part, a
+    percentage such as `23%` is not an amount). Structure only, no word is read. Computed once per page (the memo keeps
+    numbers and offsets, never text)."""
     out, pos = [], 0
     for line in page.split("\n"):
-        masked = _PERCENT.sub(lambda m: " " * len(m.group(0)), line)
-        items = [(pos + m.start(), pos + m.end(), number_candidates(m.group(0))) for m in _AMOUNT.finditer(masked) if re.search(r"[.,]\d", m.group(0))]
+        items = ()
+        if len(line) <= MAX_LINE_CHARS:
+            masked = _PERCENT.sub(lambda m: " " * len(m.group(0)), line)
+            items = tuple((pos + m.start(), pos + m.end(), tuple(number_candidates(m.group(0)))) for m in _AMOUNT.finditer(masked)
+                          if re.search(r"[.,]\d", m.group(0)) and len(re.sub(r"\D", "", m.group(0))) <= MAX_AMOUNT_DIGITS)
         out.append(items)
         pos += len(line) + 1
-    return out
+    return tuple(out)
 
 
 def _is(candidates, value) -> bool:
-    return any(round(c * 100) == round(value * 100) for c in candidates)
+    cents = _cents(value)
+    return cents is not None and any(_cents(c) == cents for c in candidates)
 
 
 def _fuel_line(lines, total):
@@ -1093,27 +1113,25 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         paid, p_state = _amount(raw.get("paid_text"), ocr_text)
         if p_state != "ok" or ocr_sign(raw.get("paid_text"), ocr_text) == "negative":
             paid = None
-        decimals = max(_decimals(texts["total_text"]), _decimals(raw.get("discount_text")), _decimals(raw.get("paid_text")))
-        settled = settle_discount(t, discount, d_state != "none", paid, 2 if decimals > 2 else 0)
-        usable = d_state == "ok" and discount > 0.004
-        if settled is not None and settled["ok"] and not roles_ok(page, t, discount, paid):
-            settled = {"total": t, "ok": False, "reason": f"Zľava a zaplatená suma sa na bločku nedali spoľahlivo priradiť "
-                                                         f"(riadok paliva {_money(t)}, zľava {_money(discount)}, zaplatené {_money(paid)})."}
-        elif settled is None and not usable:
-            found = negative_adjustments(page, t)
+        settled = None
+        if discount is not None and paid is not None and _cents(t - discount) == _cents(paid):
+            settled = settle_discount(t, discount, True, paid, roles_ok(page, t, discount, paid))
+        else:
+            settled = settle_discount(t, discount, d_state != "none", paid)
+        if settled is None:
+            found = negative_adjustments(page, t)                 # the model named nothing usable: the page's own negative amount
             if found:
                 net = round(t - found[0], 2)
-                settled = {"total": net if _on_page(page, net) else t, "ok": False,
+                settled = {"total": net if _on_page(page, net) else t,
                            "reason": f"Na bločku je záporná suma ({_money(found[0])}); cena po tejto sume by bola {_money(net)}, riadok paliva je {_money(t)}."}
-        if settled is not None:
+        if settled is not None:                                   # a total the discount logic touched is NEVER calm
             t = settled["total"]
-            if settled["ok"] and paid is not None:
+            if paid is not None and _cents(t) == _cents(paid):
                 seen_total = raw.get("paid_text")
-            if not settled["ok"]:
-                if marks.get("total") == "ok":
-                    marks["total"], cause["total"] = "check", "discount"
-                    reason_extra["total"] = settled["reason"]
-                codes.append("discount_check")
+            if marks.get("total") == "ok":
+                marks["total"], cause["total"] = "check", "discount"
+                reason_extra["total"] = settled["reason"]
+            codes.append("discount_check")
     for name, key in (("liters", "quantity_text"), ("unit_price", "unit_price_text"), ("total", "total_text")):
         if key in dropped:
             marks[name], cause[name] = "check", "not_in_text"
