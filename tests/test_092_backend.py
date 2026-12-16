@@ -88,8 +88,8 @@ def test_plain_receipt_paid_equals_total_a_smaller_named_amount_is_no_discount(d
 
 
 def test_paid_equal_in_exact_cents_only():
-    assert R.settle_discount(90.0, 16.83, True, 89.996) is None                       # same cents
-    out = R.settle_discount(90.0, 16.83, True, 89.994)
+    assert R.settle_discount(90.0, 16.83, True, 89.996, total_again=True) is None                       # same cents
+    out = R.settle_discount(90.0, 16.83, True, 89.994, total_again=True)
     assert out is not None and out["total"] == pytest.approx(73.17)                    # 8999 cents != 9000: unchanged
 
 
@@ -110,3 +110,52 @@ def test_a_minus_signed_line_with_paid_equal_total_is_never_calm():
     assert total(d)[1] == "check" and codes(d) == ["discount_check"]
     d = R.interpret_receipt(dict(BASE, discount_text=None, paid_text="80,00"), page, TODAY)       # backstop alone
     assert total(d)[1] == "check" and codes(d) == ["discount_check"]
+
+
+# ---- round 4: paid == fuel line counts only when the fuel line amount is printed AGAIN on a later line
+SCEN = "Dátum: 03.12.2026\nDiesel 40.000 L 2.000 80.00 EUR\nZľava 9.00\nCena celkom 71.00 EUR\nIČ DPH SK2020123456\n"
+
+
+def run80(page, **kw):
+    return R.interpret_receipt(dict(BASE, quantity_text="40.000", unit_price_text="2.000", total_text="80.00", **kw), page, TODAY)
+
+
+def test_r4_unsigned_discount_with_paid_read_as_the_fuel_line_is_amber_71_not_calm():
+    d = run80(SCEN, discount_text="9.00", paid_text="80.00")
+    assert total(d) == (71.0, "check") and codes(d) == ["discount_check"]
+    r = d["reasons"]["total"]
+    assert "80,00" in r and "71,00" in r and "iná suma" in r
+
+
+@pytest.mark.parametrize("line", ["Cena celkom 90.00 EUR", "Spolu: 90,00 EUR", "VISA 90.00", "EUR 90.00 Spolu", "Spolu 90.00 EUR  Body 12.00"])
+@pytest.mark.parametrize("dtext", ["90.00", "16.83", "73.17"])
+def test_r4_plain_receipt_with_the_total_printed_again_stays_calm(line, dtext):
+    page = f"Dátum: 03.12.2026\nDiesel 50.000 L 1.800 Eur/L 90.00 EUR\n{line}\nDPH 23%  Základ 73.17  DPH 16.83\nIČ DPH SK2020123456\n"
+    d = run(page, discount_text=dtext, paid_text="90.00")
+    assert total(d) == (90.0, "ok") and codes(d) == []
+
+
+def test_r4_unreadable_discount_needs_the_corroboration_too():
+    page = "Dátum: 03.12.2026\nDiesel 50.000 L 1.800 Eur/L 90.00 EUR\nIČ DPH SK2020123456\n"
+    d = run(page, discount_text="1.800", paid_text="90.00")
+    assert total(d)[1] == "check" and "výšku sa nepodarilo prečítať" in d["reasons"]["total"]
+    d = run(page.replace("IČ", "VISA 90.00\nIČ"), discount_text="1.800", paid_text="90.00")
+    assert total(d) == (90.0, "ok") and codes(d) == []
+
+
+def test_r4_signed_discount_with_paid_equal_total_takes_the_old_path_not_the_backstop():
+    page = "Dátum: 03.12.2026\nDiesel 40.000 L 2.000 80.00 EUR\nZľava -9.00\nSpolu 80.00 EUR\nIČ DPH SK2020123456\n"
+    d = run80(page, discount_text="9.00", paid_text="80.00")
+    assert total(d) == (71.0, "check") and "iná suma" in d["reasons"]["total"] and "(80,00)" in d["reasons"]["total"]
+
+
+def test_r4_corroboration_boundaries():
+    assert R.settle_discount(90.0, 16.83, True, 89.996, total_again=False)["total"] == pytest.approx(73.17)
+    base = "Dátum: 03.12.2026\n{a}Diesel 50.000 L 1.800 Eur/L 90.00 EUR\n{b}IČ DPH SK2020123456\n"
+    # the first line that carries the amount IS the fuel line (the helper's notion): a line before it makes the real line the 'later' one
+    # a later line with a DIFFERENT amount (89.99, not the same cents) does not corroborate
+    d = run(base.format(a="", b="Spolu 89.99 EUR\nDPH 16.83\n"), discount_text="16.83", paid_text="90.00")
+    assert total(d)[1] == "check"
+    # a VAT row that repeats the fuel line amount on a later line DOES count (helpers see an amount token, no words are read)
+    d = run(base.format(a="", b="DPH 23%  73.17  16.83  90.00\n"), discount_text="16.83", paid_text="90.00")
+    assert total(d) == (90.0, "ok")

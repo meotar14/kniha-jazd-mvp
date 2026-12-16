@@ -842,7 +842,7 @@ def _cents(value):
     return round(value * 100)
 
 
-def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False, signed: bool = False):
+def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False, signed: bool = False, total_again: bool = False):
     """PURE. `total` = the fuel line as printed (BEFORE a discount); `discount` = |amount| of the discount line the model named
     (None when the number cannot be read); `discount_named` = the model named a discount line that really is on the page;
     `paid` = the printed amount actually charged (None when not clearly printed); `roles` = the page structure confirms where
@@ -850,13 +850,15 @@ def settle_discount(total: float, discount, discount_named: bool, paid, roles: b
     and a fixed Slovak reason built from printed numbers only (never from model text). INVARIANT: a total the discount logic
     touched is NEVER calm, the caller marks it amber; `roles` only chooses the wording, the number is the same. `signed` = the
     named discount is printed with a MINUS sign: then a discount not smaller than the fuel line stays amber (a real discount
-    larger than the fuel line); unsigned, it is no discount of the fuel line (the model took the total line)."""
+    larger than the fuel line); unsigned, it is no discount of the fuel line (the model took the total line). `total_again` =
+    the fuel line amount is printed again on a LATER line of the page (corroboration): only then does a paid amount equal to the
+    fuel line mean that nothing reduced it."""
     if _cents(paid) is None or paid <= 0:
         paid = None                                            # `Vrátiť 0,00` is no paid amount
     if discount_named and discount is not None and (_cents(discount) is None or discount <= 0.004):
         discount_named, discount = (discount is not None and _cents(discount) is None), None      # `Zľava 0,00` is no discount; a huge one is unreadable
     if discount_named and not signed and _cents(total) is not None:
-        paid_in_full = paid is not None and _cents(paid) == _cents(total)      # nothing reduced the line, whatever the model named (even an unreadable number)
+        paid_in_full = total_again and paid is not None and _cents(paid) == _cents(total)      # nothing reduced the line, whatever the model named (even an unreadable number)
         if paid_in_full or (discount is not None and _cents(discount) >= _cents(total)):
             discount_named, discount = False, None             # not a discount of this line (D >= T, exact cents, or paid in full): as if none was named
     if discount_named:
@@ -960,6 +962,14 @@ def negative_adjustments(page: str, total: float) -> list:
         if len(items) == 1 and items[0][2] and 0.004 < abs(items[0][2][0]) < total and _sign_at(page, items[0][0], items[0][1]):
             found.append(abs(items[0][2][0]))
     return found
+
+
+def total_printed_again(page: str, total: float) -> bool:
+    """The fuel line amount (exact cents, a whole amount token) is printed on a LATER line than the fuel line itself (a total or
+    payment line; it need not stand alone). Same notion of the fuel line and of `later` as `roles_ok` / `negative_adjustments`."""
+    lines = _line_amounts(page)
+    fuel = _fuel_line(lines, total)
+    return fuel is not None and any(_is(c, total) for items in lines[fuel + 1:] for _, _, c in items)
 
 
 def _on_page(page: str, value: float) -> bool:
@@ -1130,7 +1140,7 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
         if discount is not None and paid is not None and _cents(t - discount) == _cents(paid):
             settled = settle_discount(t, discount, True, paid, roles_ok(page, t, discount, paid))
         else:
-            settled = settle_discount(t, discount, d_state != "none", paid, signed=d_signed)
+            settled = settle_discount(t, discount, d_state != "none", paid, signed=d_signed, total_again=total_printed_again(page, t))
         if settled is None:
             found = negative_adjustments(page, t)                 # the model named nothing usable: the page's own negative amount
             if found:
