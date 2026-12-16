@@ -858,8 +858,9 @@ def settle_discount(total: float, discount, discount_named: bool, paid, roles: b
             if roles:
                 return {"total": paid, "reason": f"Na bločku je zľava: cena riadku {_money(total)} − zľava {_money(discount)} = {_money(net)}; "
                                                  f"zaplatená suma na bločku je {_money(paid)}. Skontroluj."}
-            return {"total": paid, "reason": f"Na bločku je zľava, ale jej poloha sa nedala overiť: cena riadku {_money(total)} − zľava "
-                                             f"{_money(discount)} = {_money(net)}, zaplatená suma {_money(paid)}. Skontroluj."}
+            return {"total": paid if paid >= discount else total,           # a paid amount below the discount is not plausible: keep the fuel price
+                    "reason": f"Na bločku je zľava, ale jej poloha sa nedala overiť: cena riadku {_money(total)} − zľava "
+                              f"{_money(discount)} = {_money(net)}, zaplatená suma {_money(paid)}. Skontroluj."}
         return {"total": net, "reason": f"Zľava na bločku; cena po zľave je {_money(net)}, zaplatené je iná suma ({_money(paid)})."}
     if paid is not None and paid < total - CENT_TOLERANCE:
         return {"total": paid, "reason": f"Zaplatená suma ({_money(paid)}) je nižšia než cena riadku paliva ({_money(total)})."}

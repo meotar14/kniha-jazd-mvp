@@ -16,7 +16,7 @@ def reason(d):
 # ---- 1. role evidence: the probes of the review, literally
 def test_probe_a_swapped_discount_and_paid_fields_are_never_calm():
     d = run(page("Zľava 5,00", "Cena celkom 75,00 EUR"), discount_text="75,00", paid_text="5,00")
-    assert total(d) == (5.0, "check") and codes(d) == ["discount_check"]            # round 7: roles fail, T - D = P exactly: P, amber
+    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"]            # round 7b: roles fail, P < D is not plausible: T, amber
     assert all(x in reason(d) for x in ("80,00", "75,00", "5,00"))
 
 
