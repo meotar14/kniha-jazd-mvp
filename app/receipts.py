@@ -9,6 +9,7 @@ numbers are resolved by arithmetic, never by a silent pick; only litres fill lit
 never reaches a code, a warning, a reason or a log line (every text a user sees comes from the tables below).
 """
 import functools
+import gc
 import hashlib
 import itertools
 import re
@@ -1451,6 +1452,15 @@ async def _scan_watched(request: Request, cfg, body: bytes, mime: str, stats: di
             await asyncio.gather(task, return_exceptions=True)
 
 
+def _forget_the_scan() -> None:
+    """PRIVACY, once per scan after the answer is built. (1) httpx leaves a reference cycle behind every call (response <->
+    its bound stream, request, timer) that holds the outgoing request, i.e. the base64 receipt image, until the next full
+    garbage collection: collect it now. (2) `re` caches compiled patterns that were built from model-returned values
+    (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules)."""
+    re.purge()
+    gc.collect()
+
+
 async def handle_scan(request: Request) -> Response:
     """POST /refuels/scan. Nothing is stored; the answer holds drafts only. Counts and milliseconds are logged, never values."""
     cfg = config.settings
@@ -1507,3 +1517,4 @@ async def handle_scan(request: Request) -> Response:
         log.info("scan: status=%d result=%s pages=%d drafts=%d non_fuel=%d check=%d missing=%d page_errors=%d ms=%d",
                  status, outcome, stats["pages"], stats["drafts"], stats["non_fuel"], stats["check"], stats["missing"],
                  stats["page_errors"], int((monotonic() - started) * 1000))
+        _forget_the_scan()
