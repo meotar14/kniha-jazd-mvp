@@ -223,17 +223,24 @@
         width: min(760px, 100%); max-height: 90vh; overflow: auto; background: var(--card); border: 1px solid var(--line);
         border-radius: var(--radius); padding: var(--pad-card); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
       }
-      .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
       .modal-head h2 { margin: 0; font-size: var(--fs-h3); }
       .modal-head button { width: auto; margin: 0; }
-      .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+      .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+      /* 0.9.1 compact form dialogs, shared by every dialog (only sizes and spacing; colours, fonts and wording stay). The :where() keeps these rules weaker than every class rule of a single control. */
+      @media (min-width: 640px) { .modal-card { width: min(600px, 100%); } }   /* a single-column form is no wider than it needs (the scan layout and the confirm card set their own width) */
+      @media (pointer: fine) { .modal-card { max-height: 100%; } }   /* the card may use the whole free height of the window (the modal's own padding is already left out), not 90% of it */
+      :where(.modal-card) label { margin-bottom: 4px; }
+      :where(.modal-card) label:has(> input[type="checkbox"]) { margin-bottom: 10px; }
+      :where(.modal-card) :is(input, select, button) { margin-bottom: 10px; min-height: 44px; padding-top: 9px; padding-bottom: 9px; }   /* touch: 44 px */
+      @media (pointer: fine) { :where(.modal-card) :is(input, select, button) { min-height: 40px; padding-top: 7px; padding-bottom: 7px; } }   /* mouse: 40 px */
       .modal-actions button { width: auto; margin: 0; }
       .modal-actions #edit_modal_delete { margin-right: auto; }
       .modal-actions [hidden] { display: none; }
       /* receipt scan in the new-refuel dialog (0.9.0): only the page tokens, no new colour */
-      .scan-box { margin: 0 0 14px; }
+      .scan-box { margin: 0 0 10px; }
       .scan-btn { width: auto; }
-      .scan-note { margin: 8px 0 0; font-size: var(--fs-small); }
+      .scan-note { margin: 6px 0 0; font-size: var(--fs-small); }
       .scan-msg { margin: 8px 0 0; font-weight: 700; }
       .scan-msg.error { color: var(--danger); }
       .scan-wait { margin-left: 10px; font-weight: 800; color: var(--warn); }
@@ -291,7 +298,7 @@
       .scan-compare.scan-calm { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 700; }
       .scan-save-hint { margin: 6px 0 8px; font-weight: 700; color: var(--ink); }
       #r_save[hidden] { display: none; }
-      .modal-card.scan-built { scroll-padding-bottom: 80px; }   /* a focused field never lands under the sticky save button */
+      .modal-card.scan-built { scroll-padding-bottom: 120px; }   /* a focused field (and the note under it) never lands under the sticky save button and the strip that masks the content above it */
       .modal-card.scan-settling > * { pointer-events: none; }   /* header, columns and the sticky save button: the card itself still scrolls by touch */
       .scan-fields[inert] { opacity: .5; cursor: default; }   /* only the list is shown: the form is visibly resting (no layout change) */
       #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 6px var(--card), 0 24px 0 6px var(--card); }
@@ -371,15 +378,17 @@
       /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
       /* Date field with calendar (0.9.0). The real <input type="date"> stays as value holder (hidden like .file-native); everything else is .u431-prefixed. */
       .u431-real { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
-      .u431-field { position: relative; display: block; }
-      .u431-field .u431-text { padding-right: 54px; }
-      .u431-field .u431-open { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+      /* 0.9.1: the text field and its button are one compact unit (a date such as 03.12.2026 plus the button), left aligned like the label; the hint line is part of the unit */
+      .u431-field { position: relative; display: block; width: calc(14ch + 62px); max-width: 100%; }
+      .u431-field .u431-text { padding-right: 48px; margin: 0; }
+      .u431-field .u431-open { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+      @media (pointer: fine) { .u431-field .u431-text { padding-right: 44px; } .u431-field .u431-open { top: 1px; right: 1px; bottom: 1px; width: 40px; border-radius: 0 calc(var(--radius-ctl) - 1px) calc(var(--radius-ctl) - 1px) 0; } }
       .u431-field .u431-open:hover:not(:disabled) { background: var(--group); color: var(--ink); }
       .u431-field .u431-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
       .u431-field .u431-open:disabled { opacity: 0.4; cursor: default; }
       .u431-field .u431-open svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      .u431-field .u431-hint { margin: -8px 0 12px; min-height: 1.4em; }
-      .u431-field .u431-hint[hidden] { display: block; visibility: hidden; }   /* the space is kept: the hint appearing on blur must not move the button that is being clicked */
+      .u431-field .u431-hint { display: block; height: 15px; margin: 1px 0 0; font-size: 12px; line-height: 14px; white-space: nowrap; overflow: visible; }   /* one small line, it stands where the gap to the next label is anyway */
+      .u431-field .u431-hint[hidden] { display: block; visibility: hidden; }   /* the line is kept: the hint appearing on blur must not move the button that is being clicked */
       .u431 {
         --ux-surface: var(--card); --ux-surface-2: var(--panel); --ux-surface-3: var(--group);
         --ux-ink: var(--ink); --ux-ink-2: var(--muted); --ux-ink-3: var(--muted);
@@ -1814,12 +1823,17 @@
       }
 
       // The red or green line of a dialog is sticky at the top of the card: its height is kept free at the top of the scrolling area, so a focused field never lands under it.
+      // The height is read NOW (a layout is forced): a focus() right after the line was written scrolls at once, the observer below runs a frame later (0.9.1, the first refusal covered the field).
+      function syncDialogLinePadding(line) {
+        const card = line && line.closest ? line.closest(".modal-card") : null;
+        if (!card) return;
+        card.style.scrollPaddingTop = line.offsetHeight ? `${line.offsetHeight + (parseFloat(getComputedStyle(card).paddingTop) || 0) + 12}px` : "";   // the line sticks below the card's own padding
+      }
       function watchDialogLines() {
         if (typeof ResizeObserver !== "function") return;
         document.querySelectorAll(".modal-msg").forEach(line => {
-          const card = line.closest(".modal-card");
-          if (!card) return;
-          new ResizeObserver(() => { card.style.scrollPaddingTop = line.offsetHeight ? `${line.offsetHeight + (parseFloat(getComputedStyle(card).paddingTop) || 0) + 12}px` : ""; }).observe(line);   // the line sticks below the card's own padding
+          if (!line.closest(".modal-card")) return;
+          new ResizeObserver(() => syncDialogLinePadding(line)).observe(line);
         });
       }
       watchDialogLines();
@@ -1833,6 +1847,7 @@
         target.textContent = text;
         if (target === action_status && typeof trackStatus === "function") trackStatus(isError, setTimeout, clearTimeout, sticky);
         target.classList.toggle("error", Boolean(isError));
+        if (typeof syncDialogLinePadding === "function") syncDialogLinePadding(target);   // before any focus() that follows scrolls (only the line of a dialog has a card)
       }
 
       // The status line is a short-lived answer: a plain result clears itself after a few seconds, an error stays until it is dismissed or replaced.
@@ -1971,6 +1986,10 @@
 
       // Typing in (or changing) a marked input removes its mark.
       function onFieldEdited(event) {
+        if (event && event.target && (event.target.id === "r_vehicle" || event.target.id === "r_date")) {   // a refusal of the server (400 capacity, 404 no plan) was about the vehicle or the date (0.9.1)
+          const refusal = document.getElementById("modal_refuel_msg");
+          if (refusal && refusal.getAttribute("data-origin") === "server" && typeof scanClearDialogError === "function") scanClearDialogError(true);
+        }
         const marks = fieldState.marks.filter(m => m.input === (event && event.target));
         marks.forEach(clearFieldMark);
         if (marks.some(m => !m.scan) && typeof activeModalId !== "undefined" && activeModalId) {   // the red line of the dialog was about this field
@@ -2945,6 +2964,12 @@
           if (/^(\d{1,2}[.\/]\d{1,2}[.\/]\d{4}|\d{4}-\d{2}-\d{2})$/.test(raw)) { const iso = u431ParseTyped(raw); if (iso && u431InRange(iso, el.getAttribute("min") || "", el.getAttribute("max") || "")) f.setIso(iso, true); }
           if (typeof onFieldEdited === "function") onFieldEdited({ target: el }); });   // the first key removes the page's mark of this field (the real input gets no event before the entry is committed)
         text.addEventListener("change", event => { event.stopPropagation(); f.commit(); });
+        // 0.9.1: the text of the field is selected when it gets the focus, so a new date replaces the old one instead of being appended to it.
+        // By pointer the selection is made when the button is released (the release would drop an earlier one); a second click inside the focused field places the caret as usual.
+        text.addEventListener("pointerdown", () => { f.selectOnUp = document.activeElement !== text; });
+        text.addEventListener("mouseup", () => { if (!f.selectOnUp) return; f.selectOnUp = false; setTimeout(() => { if (document.activeElement === text && text.selectionStart === text.selectionEnd) text.select(); }, 0); });   // after the browser has placed its caret (a drag that selected a part is left alone)
+        text.addEventListener("blur", () => { f.selectOnUp = false; });
+        text.addEventListener("focus", () => { if (!f.selectOnUp) text.select(); });   // Tab (or the script) into the field
         text.addEventListener("keydown", event => {
           if (event.key === "Enter") f.commit();
           else if (event.key === "Escape" && u431.field === f) { event.stopPropagation(); event.preventDefault(); u431Close(true); }
@@ -4361,6 +4386,7 @@
           if (picked) scanReceipt(picked);
         });
         scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, hint, cols, card };
+        card.addEventListener("mousedown", event => { if (card.classList.contains("scan-settling")) event.preventDefault(); }, true);   // the second press of a double click moves no focus out of the opened row (0.9.1)
         if (!scan.wired) {   // the static dialog keeps these two listeners; they do nothing while the scan is off
           const dialog = document.getElementById("modal_refuel");
           dialog.addEventListener("change", scanOnFormChanged);
@@ -4690,6 +4716,7 @@
         if (!scan.ui || scanSaving()) return;
         if (typeof u431Close === "function") u431Close(false);   // an open calendar would show the day of the old value
         if (scan.running) scanCancel();   // a new scan replaces the one that still runs (its answer is dropped)
+        scanClearDialogError(true);   // the old refusal belongs to the old list
         scan.runId += 1;
         return runGuarded(`refuelScan#${scan.runId}`, null, null, "", () => scanRun(file));   // one key per scan: a replaced scan can never release the key of the next one
       }
@@ -4939,7 +4966,7 @@
         clearFieldMarks();
         const rowWasLoaded = scan.loaded;   // the odometer is cleared only when a row that was loaded is left (typed before the first row, or with no row loaded, it stays)
         scan.loaded = true;
-        scanClearDialogError();
+        scanClearDialogError(true);
         if (typeof u431Close === "function") u431Close(false);
         scan.current = index;
         scan.last = index;
@@ -4968,7 +4995,11 @@
         scanRenderDraft(row);
         ui.card.classList.add("scan-settling");   // for 400 ms nothing in the card takes a pointer click (the second click of a double click lands on what appeared under the finger)
         clearTimeout(scan.settleTimer);
-        scan.settleTimer = setTimeout(() => ui.card.classList.remove("scan-settling"), 400);
+        scan.settleTimer = setTimeout(() => {
+          ui.card.classList.remove("scan-settling");
+          const now = document.activeElement;   // the second click of a double click landed on the card: the focus is back in the opened row (0.9.1)
+          if (scan.ui === ui && scan.current >= 0 && (!now || now === document.body || !ui.card.contains(now)) && !(typeof auth !== "undefined" && auth.prompting) && document.getElementById("modal_refuel").classList.contains("open")) r_date.focus({ preventScroll: true });
+        }, 400);
         scanSyncSave();
         scanRevealDraft();
       }
@@ -4984,9 +5015,10 @@
       }
 
       // The red lines (the dialog's and the scan's) are about something that is gone once another receipt is shown, a question comes or a new file is chosen.
-      function scanClearDialogError() {
+      // `withServer`: the line of a refusal of the server goes too (another row is opened, the list is shown, a new scan starts, or the vehicle or date it was about changed); other events leave it.
+      function scanClearDialogError(withServer) {
         const line = document.getElementById("modal_refuel_msg");
-        if (line && line.classList.contains("error") && line.getAttribute("data-origin") !== "server") { line.textContent = ""; line.classList.remove("error"); }   // a line of the server stays
+        if (line && line.classList.contains("error") && (withServer || line.getAttribute("data-origin") !== "server")) { line.textContent = ""; line.classList.remove("error"); line.removeAttribute("data-origin"); }   // a line of the server stays otherwise
         if (scan.ui && scan.ui.line.classList.contains("error")) scanClearMessage();
       }
 
@@ -5001,7 +5033,7 @@
         const ui = scan.ui;
         if (!ui) return;
         clearFieldMarks();
-        scanClearDialogError();
+        scanClearDialogError(true);
         if (typeof u431Close === "function") u431Close(false);
         if (clear) { scanClearFields(); scan.loaded = false; }   // date, litres, price, city and the odometer of the row that was open
         scanSettleForeign(clear);
