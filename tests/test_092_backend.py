@@ -75,3 +75,38 @@ def test_exact_cents_boundary_of_the_guard():
     assert R.settle_discount(90.0, 89.996, True, None) is None            # 8999.6 -> 9000 cents: not smaller
     out = R.settle_discount(90.0, 89.994, True, None)                     # 8999 cents: still a discount
     assert out is not None and out["total"] == pytest.approx(0.006)
+
+
+# ---- round 3: paid == fuel line means nothing reduced the line
+VAT_PLAIN = PLAIN.replace("Platba kartou 90.00 EUR", "VISA 90.00")
+
+
+@pytest.mark.parametrize("dtext", ["16.83", "73.17", "1.800", "50.000"])
+def test_plain_receipt_paid_equals_total_a_smaller_named_amount_is_no_discount(dtext):
+    d = run(VAT_PLAIN, discount_text=dtext, paid_text="90.00")
+    assert total(d) == (90.0, "ok") and codes(d) == [] and "total" not in d["reasons"]
+
+
+def test_paid_equal_in_exact_cents_only():
+    assert R.settle_discount(90.0, 16.83, True, 89.996) is None                       # same cents
+    out = R.settle_discount(90.0, 16.83, True, 89.994)
+    assert out is not None and out["total"] == pytest.approx(73.17)                    # 8999 cents != 9000: unchanged
+
+
+def test_without_a_paid_amount_a_smaller_named_amount_stays_amber_documented_limit():
+    d = run(VAT_PLAIN, discount_text="16.83")
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]
+
+
+def test_owner_shaped_discount_receipt_stays_amber_71():
+    page = "Dátum: 03.12.2026\nDiesel 40,00 l 2,000 80,00 EUR\nZľava -9,00\nCena celkom 71,00 EUR\nIČ DPH SK2020123456\n"
+    d = R.interpret_receipt(dict(BASE, discount_text="9,00", paid_text="71,00"), page, TODAY)
+    assert total(d) == (71.0, "check") and codes(d) == ["discount_check"]
+
+
+def test_a_minus_signed_line_with_paid_equal_total_is_never_calm():
+    page = "Dátum: 03.12.2026\nDiesel 40,00 l 2,000 80,00 EUR\nZľava -9,00\nCena celkom 80,00 EUR\nIČ DPH SK2020123456\n"
+    d = R.interpret_receipt(dict(BASE, discount_text="9,00", paid_text="80,00"), page, TODAY)
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]
+    d = R.interpret_receipt(dict(BASE, discount_text=None, paid_text="80,00"), page, TODAY)       # backstop alone
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]
