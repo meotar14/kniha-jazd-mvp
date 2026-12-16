@@ -34,9 +34,9 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     const key = theme + '-' + width;
     const out = (results[key] = {});
     const errors = [];
-    async function open(scanOn = true) {
+    async function open(scanOn = true, opts = {}) {
       await ctl('refuse=0&scan=' + (scanOn ? 'on' : 'off') + '&scenario=one');
-      const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 800 : 900 } });
+      const ctx = await browser.newContext({ viewport: { width, height: opts.height || (width < 600 ? 800 : 900) }, hasTouch: !!opts.touch });
       const page = await ctx.newPage();
       page.on('pageerror', e => errors.push(String(e)));
       await page.goto(URL_ + '/ui');
@@ -61,7 +61,7 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     const vis = id => `document.getElementById('${id}').previousElementSibling.querySelector('.u431-text')`;
     const visText = (page, id) => page.evaluate(`${vis(id)}.value`);
     const real = (page, id) => page.evaluate(i => document.getElementById(i).value, id);
-    const rowButton = async (page, n) => { await page.evaluate(i => document.querySelectorAll('#scan_table tbody button')[i].click(), n); await sleep(120); };
+    const rowButton = async (page, n) => { await page.evaluate(i => document.querySelectorAll('#scan_table tbody button')[i].click(), n); await sleep(450); };   // page round 5 (PG9-1): for 400 ms after a row opens the card ignores the pointer, so the next real click waits
     const backToList = async page => { await page.evaluate(() => document.getElementById('scan_back').click()); await sleep(100); };
     const popOpen = page => page.evaluate(() => { const p = document.querySelector('.u431-pop'); return !!p && !p.hidden; });
     const dialogOpen = page => page.evaluate(() => document.getElementById('modal_refuel').classList.contains('open'));
@@ -760,6 +760,90 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     out.pg810d = [await popOpen(p), await confirmShown(p)];
     await p._ctx.close();
     } catch (e) { out.err_PG8 = String(e).slice(0, 500); try { await p._ctx.close(); } catch (_) {} }
+
+    try {
+    // ---- page round 5 (PG9) ----
+    const visTop = id => `document.getElementById('${id}').previousElementSibling.querySelector('.u431-text')`;
+    if (width < 600) {
+      // PG9-1: a double click / double tap on the button that opened a row never reaches what appeared under it
+      const trials = [];
+      for (const height of [800, 844]) {
+        p = await open(true, { height, touch: true });
+        await openDialog(p);
+        for (const mode of ['mouse', 'touch']) {
+          for (const target of [1, 2, 'next']) {
+            for (const gap of [0, 150]) {
+              await scanOf(p, 'seven');
+              const sel = target === 'next' ? '#scan_next' : `#scan_table tbody tr:nth-child(${target + 1}) button`;
+              const before = (await savedBodies()).length;
+              // the button is scrolled to the place where the sticky save button appears once the row has opened (bottom of the card)
+              const at = await p.evaluate(s => { const e = document.querySelector(s), card = document.querySelector('#modal_refuel .modal-card'); e.scrollIntoView({ block: 'end' }); const c = card.getBoundingClientRect(); let r = e.getBoundingClientRect(); card.scrollTop -= (c.bottom - 41) - (r.y + r.height / 2); r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, fromBottom: Math.round(c.bottom - (r.y + r.height / 2)) }; }, sel);
+              const hit = () => mode === 'mouse' ? p.mouse.click(at.x, at.y) : p.touchscreen.tap(at.x, at.y);
+              await hit(); await sleep(gap); await hit(); await sleep(700);
+              trials.push({ height, mode, target, gap, fromBottom: at.fromBottom, saved: (await savedBodies()).length - before, skipped: await p.evaluate(() => scan.rows.filter(r => r.state === 'skipped').length), question: await p.evaluate(() => { const q = document.getElementById('scan_confirm_leave'); return !!q && !document.getElementById('scan_confirm').hidden; }), open: await p.evaluate(() => scan.current) });
+            }
+          }
+        }
+        // one deliberate tap on the save button 500 ms after a row opened saves it
+        await scanOf(p, 'seven');
+        const b0 = (await savedBodies()).length;
+        const row = await p.evaluate(() => { const e = document.querySelector('#scan_table tbody tr:nth-child(1) button'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        await p.touchscreen.tap(row.x, row.y); await sleep(550);
+        const sv = await p.evaluate(() => { const e = document.getElementById('r_save'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        await p.touchscreen.tap(sv.x, sv.y); await sleep(600);
+        trials.push({ height, deliberate: (await savedBodies()).length - b0 });
+        await p._ctx.close();
+      }
+      out.pg91 = trials;
+      // PG9-2: after a multi scan, a save, Preskočiť and Späť the top of the list is in view
+      out.pg92 = [];
+      for (const height of [800, 844]) {
+        p = await open(true, { height });
+        await openDialog(p);
+        const snap = label => p.evaluate(l => { const c = document.querySelector('#modal_refuel .modal-card'); const inV = id => { const e = typeof id === 'string' ? document.getElementById(id) : id; if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.height > 0; }; return { label: l, scrollTop: c.scrollTop, hint: inV('scan_save_hint'), summary: inV('scan_summary'), row1: inV(document.querySelector('#scan_table tbody tr:nth-child(1)')), focus: document.activeElement.id || document.activeElement.tagName }; }, label);
+        await scanOf(p, 'seven');
+        out.pg92.push({ height, ...(await snap('scan')) });
+        await rowButton(p, 0);
+        await sleep(500);
+        const sv = await p.evaluate(() => { const e = document.getElementById('r_save'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        await p.mouse.click(sv.x, sv.y);
+        await p.waitForFunction(() => scan.current < 0 && /Zostáv/.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
+        await sleep(200);
+        out.pg92.push({ height, ...(await snap('save')) });
+        await rowButton(p, 1);
+        await p.evaluate(() => document.getElementById('scan_skip').click()); await sleep(200);
+        out.pg92.push({ height, ...(await snap('skip')) });
+        await rowButton(p, 2);
+        await p.evaluate(() => document.getElementById('scan_back').click()); await sleep(200);
+        out.pg92.push({ height, ...(await snap('back')) });
+        await p._ctx.close();
+      }
+    }
+    // PG9-3: the sticky red line never covers a field reached by Shift+Tab or the refused field itself
+    out.pg93 = [];
+    for (const height of (width < 600 ? [800, 844] : [900])) {
+      p = await open(true, { height });
+      await p.evaluate(() => openAddTrip()); await sleep(150);
+      await p.evaluate(`${visTop('t_date')}.focus()`);
+      await p.evaluate(() => document.getElementById('t_save').click()); await sleep(300);         // "Vyber dátum jazdy." and the field is marked and focused
+      const cov = () => p.evaluate(() => { const line = document.getElementById('modal_trip_msg').getBoundingClientRect(); const a = document.activeElement; const r = a.getBoundingClientRect(); return { id: a.id || a.className, covered: Math.max(0, Math.min(r.bottom, line.bottom) - Math.max(r.top, line.top)), lineH: line.height }; });
+      const refused = await p.evaluate(() => { const line = document.getElementById('modal_trip_msg').getBoundingClientRect(); const t = document.getElementById('t_date').previousElementSibling.querySelector('.u431-text').getBoundingClientRect(); return { lineH: line.height, covered: Math.max(0, Math.min(t.bottom, line.bottom) - Math.max(t.top, line.top)), fieldH: t.height }; });
+      await p.evaluate(() => { const c = document.querySelector('#modal_trip .modal-card'); c.scrollTop = c.scrollHeight; document.getElementById('t_save').focus({ preventScroll: true }); });
+      const trail = [];
+      for (let i = 0; i < 14; i++) { await p.keyboard.press('Shift+Tab'); trail.push(await cov()); }
+      out.pg93.push({ height, refused, worst: Math.max(...trail.map(t => t.covered)), steps: trail.length, lineShown: trail.some(t => t.lineH > 0), worstAt: trail.filter(t => t.covered > 0).map(t => t.id + ':' + Math.round(t.covered)) });
+      await p._ctx.close();
+    }
+    // PG9-4: the disabled sticky save is opaque
+    p = await open(true, { height: width < 600 ? 800 : 900 });
+    await openDialog(p);
+    await scanOf(p, 'one');
+    out.pg94 = await p.evaluate(() => { scan.running = true; scanSyncSave(); const cs = getComputedStyle(document.getElementById('r_save')); const r = { opacity: cs.opacity, bg: cs.backgroundColor, disabled: document.getElementById('r_save').disabled }; scan.running = false; scanSyncSave(); return r; });
+    await shot(p, 'pg94-sticky');
+    await p.evaluate(() => { const c = document.querySelector('#modal_refuel .modal-card'); c.scrollTop = c.scrollHeight; }); await sleep(100);
+    await shot(p, 'pg94-sticky-end');
+    await p._ctx.close();
+    } catch (e) { out.err_PG9 = String(e).slice(0, 500); try { await p._ctx.close(); } catch (_) {} }
     out.errors = errors;
   }
   await browser.close();
@@ -775,7 +859,7 @@ def run_combos(combos, shots: str = "") -> dict:
         runner = Path(tmp) / "run.cjs"
         runner.write_text(RUNNER, encoding="utf-8")
         env = {**os.environ, "PW": PLAYWRIGHT, "CHROMIUM": CHROMIUM, "URL_": server.url, "RECEIPT": str(receipt), "COMBOS": json.dumps(combos), "SHOTS": shots, "HOME": tmp}
-        result = subprocess.run([NODE, str(runner)], capture_output=True, text=True, timeout=300, env=env, cwd=tmp)
+        result = subprocess.run([NODE, str(runner)], capture_output=True, text=True, timeout=600, env=env, cwd=tmp)
     line = next((l for l in result.stdout.splitlines() if l.startswith("RESULT")), None)
     assert line, result.stdout[-2000:] + result.stderr[-2000:]
     data = json.loads(line[6:])
@@ -1155,3 +1239,43 @@ def test_pg8_10_one_click_lands_and_the_calendar_leaves_with_focus_esc_and_the_q
 def test_pg8_11_a_double_click_on_check_skips_nothing(r):
     for states in r["pg811"]:
         assert "skipped" not in states, r["pg811"]
+
+
+# ---- page round 5 (PG9) ----
+@needs_browser
+def test_pg9_no_runner_error(r):
+    assert "err_PG9" not in r, r.get("err_PG9")
+
+
+@needs_browser
+def test_pg9_1_a_double_click_or_tap_on_the_button_that_opened_a_row_saves_and_skips_nothing(r):
+    if "pg91" not in r:
+        pytest.skip("phone layout only")
+    trials = [t for t in r["pg91"] if "gap" in t]
+    assert len(trials) == 24
+    for t in trials:
+        assert t["saved"] == 0 and t["skipped"] == 0 and t["question"] is False and t["open"] >= 0, t
+    assert [t["deliberate"] for t in r["pg91"] if "deliberate" in t] == [1, 1]
+
+
+@needs_browser
+def test_pg9_2_the_top_of_the_list_is_in_view_after_a_scan_a_save_a_skip_and_back(r):
+    if "pg92" not in r:
+        pytest.skip("phone layout only")
+    assert len(r["pg92"]) == 8
+    for t in r["pg92"]:
+        assert t["scrollTop"] <= 5 and t["hint"] and t["summary"] and t["row1"], t
+        assert t["focus"] not in ("BODY", "TEXTAREA"), t
+
+
+@needs_browser
+def test_pg9_3_the_sticky_red_line_covers_no_field(r):
+    for g in r["pg93"]:
+        assert g["refused"]["lineH"] > 0 and g["refused"]["covered"] == 0, g
+        assert g["lineShown"] is True and g["worst"] == 0, g
+
+
+@needs_browser
+def test_pg9_4_the_disabled_sticky_save_button_is_opaque(r):
+    d = r["pg94"]
+    assert d["disabled"] is True and d["opacity"] == "1" and not d["bg"].startswith("rgba(") and d["bg"] != "transparent", d

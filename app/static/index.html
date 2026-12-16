@@ -292,9 +292,11 @@
       .scan-save-hint { margin: 6px 0 8px; font-weight: 700; color: var(--ink); }
       #r_save[hidden] { display: none; }
       .modal-card.scan-built { scroll-padding-bottom: 80px; }   /* a focused field never lands under the sticky save button */
-      .scan-draft.scan-settling { pointer-events: none; }   /* the second click of a double click on "Skontrolovať" must not hit a button of the row that has just opened */
+      .modal-card.scan-settling > * { pointer-events: none; }   /* header, columns and the sticky save button: the card itself still scrolls by touch */
       .scan-fields[inert] { opacity: .5; cursor: default; }   /* only the list is shown: the form is visibly resting (no layout change) */
-      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 0 var(--card), 0 24px 0 0 var(--card); }   /* the save button stays in reach while the card scrolls; the card colour masks the strip above it and the padding below it (content slides under the button) */
+      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 6px var(--card), 0 24px 0 6px var(--card); }
+      #scan_cols ~ #r_save:disabled { opacity: 1; background: var(--group); color: var(--muted); border-color: var(--line); }   /* opaque: the mask must not fade with the button */
+      .scan-cols { padding-bottom: 16px; }   /* the last row clears the mask of the save button */   /* the save button stays in reach while the card scrolls; the card colour masks the strip above it and the padding below it (content slides under the button) */
       input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
       input.scan-missing, select.scan-missing { border-style: dashed; border-color: var(--warn); }
       .notice {
@@ -1811,10 +1813,22 @@
         openModalById("modal_refuel", "r_date");
       }
 
+      // The red or green line of a dialog is sticky at the top of the card: its height is kept free at the top of the scrolling area, so a focused field never lands under it.
+      function watchDialogLines() {
+        if (typeof ResizeObserver !== "function") return;
+        document.querySelectorAll(".modal-msg").forEach(line => {
+          const card = line.closest(".modal-card");
+          if (!card) return;
+          new ResizeObserver(() => { card.style.scrollPaddingTop = line.offsetHeight ? `${line.offsetHeight + (parseFloat(getComputedStyle(card).paddingTop) || 0) + 12}px` : ""; }).observe(line);   // the line sticks below the card's own padding
+        });
+      }
+      watchDialogLines();
+
       // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
       function announce(text, isError = false, sticky = false) {
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
+        if (target.removeAttribute) target.removeAttribute("data-origin");   // showError says where a red line came from
         target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
         target.textContent = text;
         if (target === action_status && typeof trackStatus === "function") trackStatus(isError, setTimeout, clearTimeout, sticky);
@@ -1850,6 +1864,8 @@
         else if (/^Internal Server Error$/i.test(text.trim())) text = "Server vrátil chybu, skús to znova.";
         out.textContent = text;
         announce(text, true);
+        const redLine = typeof activeModalId !== "undefined" && activeModalId ? document.getElementById(`${activeModalId}_msg`) : null;
+        if (redLine && redLine.setAttribute) redLine.setAttribute("data-origin", where && typeof where === "object" && where.field ? "field" : "server");   // a refusal of the server stays when unrelated things happen
         if (typeof where === "string") showFieldErrors(where, problem);
         else if (where && where.field) {
           clearFieldMarks(true);
@@ -2592,7 +2608,7 @@
       function u431Move(iso, key, shift) {
         const p = u431Parts(iso);
         if (!p) return null;
-        const byDays = n => { const t = new Date(p.y, p.m - 1, p.d + n); return u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+        const byDays = n => { const t = new Date(p.y, p.m - 1, p.d + n); const r = u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); return u431Parts(r) ? r : null; };   // nothing before year 1000 or after 9999
         if (key === "ArrowRight") return byDays(1);
         if (key === "ArrowLeft") return byDays(-1);
         if (key === "ArrowDown") return byDays(7);
@@ -2602,7 +2618,8 @@
         if (key === "PageDown" || key === "PageUp") {
           const n = (key === "PageDown" ? 1 : -1) * (shift ? 12 : 1);
           const t = u431MonthShift(p.y, p.m, n);
-          return u431Iso(t.y, t.m, Math.min(p.d, new Date(t.y, t.m, 0).getDate()));
+          const r = u431Iso(t.y, t.m, Math.min(p.d, new Date(t.y, t.m, 0).getDate()));
+          return u431Parts(r) ? r : null;
         }
         return null;
       }
@@ -2773,7 +2790,9 @@
       }
 
       function u431Shift(n) {
-        const v = u431.view, t = u431MonthShift(v.y, v.m, n), key = t.y * 12 + t.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
+        const v = u431.view, t = u431MonthShift(v.y, v.m, n);
+        if (t.y < 1000 || t.y > 9999) return;
+        const key = t.y * 12 + t.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
         if ((lo && key < lo.y * 12 + lo.m) || (hi && key > hi.y * 12 + hi.m)) return;
         u431.view = t;
         u431Render(n);
@@ -3566,7 +3585,7 @@
         const active = typeof document !== "undefined" ? document.activeElement : null;
         const lost = !active || active === button || active === document.body || active === document.documentElement;
         if (!lost) return;
-        try { button.focus(); } catch (_) { /* hidden or gone: nothing to do */ }
+        try { button.focus({ preventScroll: true }); } catch (_) { /* hidden or gone: nothing to do */ }
       }
 
       async function runGuarded(key, button, labelEl, busyText, work) {
@@ -4204,6 +4223,8 @@
         await runGuarded("refuelSave", r_save, r_save, "Ukladám…", async () => {
           try {
             if ((typeof commitDateFields === "function" && !commitDateFields(["r_date"]))) return;
+            const oldLine = document.getElementById("modal_refuel_msg");
+            if (oldLine && oldLine.getAttribute && oldLine.getAttribute("data-origin") === "server") { oldLine.textContent = ""; oldLine.classList.remove("error"); oldLine.removeAttribute("data-origin"); }   // a new attempt starts without the old refusal
             const odometer = r_odo.value ? Number(r_odo.value) : null;
             const vehicleId = Number(r_vehicle.value || 0);
             const refuelDate = r_date.value;
@@ -4446,7 +4467,7 @@
             scanStopCountdown();
             if (scan.ui && scan.msgKind === "wait") scanShowMessage("Môžeš skúsiť znova.", false);   // the red "try in N s" is over
             const now = document.activeElement;
-            if (scan.ui && (!now || now === document.body || now === scan.ui.line) && !(typeof auth !== "undefined" && auth.prompting)) scan.ui.button.focus();
+            if (scan.ui && (!now || now === document.body || now === scan.ui.line) && !(typeof auth !== "undefined" && auth.prompting)) scan.ui.button.focus({ preventScroll: true });
           } else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
         }, 1000);
       }
@@ -4471,13 +4492,13 @@
           ui.busy.replaceChildren(scanEl("span", { id: "scan_busy_text", text: "Čítam bloček… " }), seconds, cancel);
           ui.busy.hidden = false;
           scan.tick = setInterval(() => { seconds.textContent = `${Math.floor((Date.now() - scan.startedAt) / 1000)} s`; }, 1000);
-          if (!(typeof auth !== "undefined" && auth.prompting)) cancel.focus();
+          if (!(typeof auth !== "undefined" && auth.prompting)) cancel.focus({ preventScroll: true });
         } else {
           ui.busy.replaceChildren();
           ui.busy.hidden = true;
           const active = document.activeElement;
           if ((hadFocus || !active || active === document.body) && !(typeof auth !== "undefined" && auth.prompting)) {
-            if (!ui.button.disabled) ui.button.focus();
+            if (!ui.button.disabled) ui.button.focus({ preventScroll: true });
             else { ui.line.tabIndex = -1; ui.line.focus({ preventScroll: true }); }   // a waiting button cannot take the focus: the message line does, and the button gets it when the wait ends
           }
         }
@@ -4506,6 +4527,8 @@
         }
         scan.formTouched = false;
         scan.loaded = false;
+        clearTimeout(scan.settleTimer);
+        if (scan.ui) scan.ui.card.classList.remove("scan-settling");
         scan.force = false;
         scan.pendingFile = null;
         scan.urls.forEach(url => URL.revokeObjectURL(url));
@@ -4648,7 +4671,7 @@
         yes.addEventListener("click", () => { const picked = scan.pendingFile; scanDismissQuestion(); if (picked) scanStart(picked); });
         ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Nový sken ich nahradí.` }), yes, keep);
         ui.confirmBox.hidden = false;
-        keep.focus();
+        keep.focus({ preventScroll: true });
       }
 
       async function scanReceipt(file) {
@@ -4943,9 +4966,9 @@
         ui.cols.classList.add("scan-open");
         ui.card.classList.add("scan-active");
         scanRenderDraft(row);
-        ui.draft.classList.add("scan-settling");
+        ui.card.classList.add("scan-settling");   // for 400 ms nothing in the card takes a pointer click (the second click of a double click lands on what appeared under the finger)
         clearTimeout(scan.settleTimer);
-        scan.settleTimer = setTimeout(() => ui.draft.classList.remove("scan-settling"), 400);
+        scan.settleTimer = setTimeout(() => ui.card.classList.remove("scan-settling"), 400);
         scanSyncSave();
         scanRevealDraft();
       }
@@ -4963,7 +4986,7 @@
       // The red lines (the dialog's and the scan's) are about something that is gone once another receipt is shown, a question comes or a new file is chosen.
       function scanClearDialogError() {
         const line = document.getElementById("modal_refuel_msg");
-        if (line && line.classList.contains("error")) { line.textContent = ""; line.classList.remove("error"); }
+        if (line && line.classList.contains("error") && line.getAttribute("data-origin") !== "server") { line.textContent = ""; line.classList.remove("error"); }   // a line of the server stays
         if (scan.ui && scan.ui.line.classList.contains("error")) scanClearMessage();
       }
 
@@ -4990,19 +5013,23 @@
         ui.list.hidden = false;
         scanRenderList();
         scanSyncSave();
+        ui.card.scrollTop = 0;   // the hint, the summary and the first row are what the person sees (on a phone a focus would scroll them away)
       }
 
       function scanFocusAfterScan() {
         if (!scan.ui) return;
         if (scan.current >= 0) { r_date.focus({ preventScroll: true }); return; }
-        (scan.focusTarget && scan.focusTarget.isConnected ? scan.focusTarget : scan.ui.button).focus();
+        (scan.focusTarget && scan.focusTarget.isConnected ? scan.focusTarget : scan.ui.button).focus({ preventScroll: true });
       }
 
       function scanNoteTexts(row) {
         const d = row.draft;
         const texts = [];
         SCAN.markKeys.forEach(k => { if (d.reasons[k]) texts.push(d.reasons[k]); });
-        d.warnings.forEach(w => texts.push(w.text));
+        const norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+        const reasons = texts.map(norm);
+        // a warning that only repeats the reason of the same field (the same sentence or the same sentence with an addition) is not said twice
+        d.warnings.forEach(w => { const n = norm(w.text); if (!reasons.some(r => r && (n === r || n.startsWith(r) || r.startsWith(n)))) texts.push(w.text); });
         if (scanDuplicateValid(row)) texts.push("Tankovanie s týmto dátumom a litrami už existuje.");
         return texts.filter((t, i) => texts.indexOf(t) === i);
       }
@@ -5098,18 +5125,18 @@
         if (scan.force) return false;   // "Zavrieť aj tak" was pressed
         if (!ui.confirmBox.hidden) {    // the question is up: Esc and the header close button only dismiss it, the rows are never discarded by a second press
           scanDismissQuestion();
-          (scan.current >= 0 ? r_date : ui.button).focus();
+          (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true });
           return true;
         }
         const unsaved = scan.rows.filter(scanIsOpen).length;
         if (!unsaved) return false;
         const stay = scanEl("button", { type: "button", id: "scan_confirm_back", class: "btn-small", text: "Späť" });
         const leave = scanEl("button", { type: "button", id: "scan_confirm_leave", class: "btn-small", text: "Zavrieť aj tak" });
-        stay.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus(); });
+        stay.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true }); });
         leave.addEventListener("click", () => { scan.force = true; try { closeModalById("modal_refuel"); } finally { scan.force = false; } });   // the only way out with unsaved rows
         ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Ak okno zavrieš, stratia sa.` }), stay, leave);
         ui.confirmBox.hidden = false;
-        stay.focus();
+        stay.focus({ preventScroll: true });
         return true;
       }
 

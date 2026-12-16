@@ -1209,3 +1209,65 @@ def test_pg8_8_the_red_lines_go_when_their_cause_is_gone_and_a_save_says_it_once
     assert out["open"] == "" and out["skip"] == "" and out["back"] == "" and out["newFileLine"] == ["", ""]
     assert out["question"] == ["", ""] and out["answered"] == "" and out["edited"][0] == "" and out["keptWhenNotAboutTheField"] == "x"
     assert out["afterSave"] == ["", "Zostáva 1 bloček."]
+
+
+# ------------------------------------------------------------------ page round 5 (PG9)
+
+@needs_node
+def test_pg9_5_a_server_refusal_line_stays_when_unrelated_things_happen_and_goes_with_its_field_the_next_save_or_the_close():
+    out = runc("""
+      const line = () => document.getElementById("modal_refuel_msg");
+      const red = origin => { line().textContent = "Mesačný plán sa nenašiel."; line().classList.add("error"); if (origin) line().setAttribute("data-origin", origin); else line().removeAttribute("data-origin"); };
+      const txt = () => line().textContent;
+      const res = {};
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const open = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click();
+      for (const origin of ["server", "field", ""]) {
+        const r = {};
+        red(origin); await scanReceipt(file("text/plain", 5, "notes.txt")); r.refusedFile = txt();
+        red(origin); scanAskReplace(file()); r.question = txt();
+        red(origin); scanDismissQuestion(); r.answered = txt();
+        red(origin); open(0); r.open = txt();
+        red(origin); document.getElementById("scan_skip").click(); r.skip = txt();
+        res[origin || "plain"] = r;
+      }
+      red("server"); markFieldError("r_liters", "Litre musia byť väčšie ako 0."); onFieldEdited({ target: r_liters }); res.fieldEdited = txt();
+      red("server"); open(1); res.edit_other = txt();
+      console.log(JSON.stringify(res));
+    """, names=["markFieldError"])
+    kept = {"refusedFile": "Mesačný plán sa nenašiel.", "question": "Mesačný plán sa nenašiel.", "answered": "Mesačný plán sa nenašiel.", "open": "Mesačný plán sa nenašiel.", "skip": "Mesačný plán sa nenašiel."}
+    gone = {k: "" for k in kept}
+    assert out["server"] == kept and out["field"] == gone and out["plain"] == gone
+    assert out["fieldEdited"] == "" and out["edit_other"] == "Mesačný plán sa nenašiel."
+
+
+@needs_node
+def test_pg9_5_the_next_save_attempt_clears_the_old_server_refusal():
+    out = runc("""
+      handler = async () => OK([DRAFT()]); await scanReceipt(file());
+      const line = document.getElementById("modal_refuel_msg");
+      line.textContent = "Mesačný plán sa nenašiel."; line.classList.add("error"); line.setAttribute("data-origin", "server");
+      await createRefuel();
+      console.log(JSON.stringify({ text: line.textContent, saves: saves.length }));
+    """)
+    assert out == {"text": "", "saves": 1}
+
+
+@needs_node
+def test_pg9_6_a_warning_that_only_repeats_its_reason_is_not_said_twice():
+    out = runc("""
+      const d = DRAFT({ marks: { ...DRAFT().marks, liters: "check" }, reasons: { liters: "Na bločku nie je vidieť jednotku litre." },
+        warnings: [{ code: "unit_not_printed", text: "Na bločku nie je vidieť jednotku litre, skontroluj množstvo." }, { code: "other", text: "Iné upozornenie." }] });
+      handler = async () => OK([d]); await scanReceipt(file());
+      console.log(JSON.stringify([...document.getElementById("scan_notes").children].map(li => li.textContent).filter(Boolean)));
+    """)
+    assert out == ["Na bločku nie je vidieť jednotku litre.", "Iné upozornenie."]
+
+
+def test_pg9_1_2_3_source_checks_the_guard_covers_the_whole_card_every_scan_focus_keeps_the_scroll_and_the_top_padding_follows_the_line():
+    start = SCRIPT.index("// ===== Receipt scan (0.9.0) =====")
+    end = SCRIPT.index("\n      }\n", SCRIPT.index("function scanCloseGuard"))
+    region = SCRIPT[start:end]
+    assert len(region.splitlines()) > 500 and region.count(".focus()") == 0
+    assert ".modal-card.scan-settling > * { pointer-events: none; }" in HTML and "ui.card.classList.add(\"scan-settling\")" in SCRIPT
+    assert "scrollPaddingTop" in SCRIPT and "ResizeObserver" in SCRIPT

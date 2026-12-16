@@ -133,6 +133,16 @@ MOVES = [
     ("2026-12-06", "End", False, "2026-12-06"),
     ("2026-12-03", "a", False, None),
     ("2026-12-03", "Enter", False, None),
+    # page round 5 (PG9-7): the year limits 1000 and 9999 are walls, never a null date
+    ("9999-12-31", "ArrowRight", False, None),
+    ("9999-12-25", "ArrowDown", False, None),
+    ("1000-01-01", "ArrowLeft", False, None),
+    ("1000-01-03", "ArrowUp", False, None),
+    ("9999-12-03", "PageDown", False, None),
+    ("9999-06-03", "PageDown", True, None),
+    ("1000-01-03", "PageUp", False, None),
+    ("1000-06-03", "PageUp", True, None),
+    ("9999-11-03", "PageDown", False, "9999-12-03"),
 ]
 
 
@@ -193,3 +203,16 @@ def test_format_uses_the_page_style():
     # the visible text is formatted by the page's own formatDateSk: same look as the tables
     assert call(["formatDateSk", "u431Format"], 'u431Format("2026-12-03")') == "03.12.2026"
     assert call(["formatDateSk", "u431Format"], 'u431Format("")') == ""
+
+
+@needs_node
+def test_the_month_arrows_stop_at_the_year_limits_without_a_throw():
+    out = run_node("""
+const u431 = { view: { y: 9999, m: 12 }, min: "", max: "" }; let rendered = 0; function u431Render() { rendered += 1; }
+""", ["u431Valid", "u431Parts", "u431MonthShift", "u431Shift"], """
+      u431Shift(1); const hi = { view: { ...u431.view }, rendered };
+      u431.view = { y: 1000, m: 1 }; u431Shift(-1); const lo = { view: { ...u431.view }, rendered };
+      u431.view = { y: 9999, m: 11 }; u431Shift(1);
+      console.log(JSON.stringify({ hi, lo, last: { ...u431.view }, rendered }));
+    """)
+    assert out == {"hi": {"view": {"y": 9999, "m": 12}, "rendered": 0}, "lo": {"view": {"y": 1000, "m": 1}, "rendered": 0}, "last": {"y": 9999, "m": 12}, "rendered": 1}

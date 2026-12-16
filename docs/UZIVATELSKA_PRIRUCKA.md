@@ -145,7 +145,7 @@ Na čo sa nespoliehať:
 - Ten istý súbor prečítaný dvakrát môže dať iné hodnoty.
 - Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
 - Každý bloček na strane s viacerými krajinami je označený oranžovo pri krajine; tak je to určené.
-- Popis tlače alebo splatnosti s ďalšími slovami samotný na riadku nad dátumom (`Printed on`, `Due on`, `Dátum a čas tlače`, `Fälligkeitsdatum`, `Splatné do`) sa nerozpozná: takýto dátum môže vyzerať v poriadku; porovnaj ho vždy s bločkom.
+- Popis tlače alebo splatnosti s ďalšími slovami samotný na riadku nad dátumom (`Printed on`, `Due on`, `Dátum a čas tlače`, `Fälligkeitsdatum`, `Splatné do`; to isté platí pre `Datum tisku`, `Vytištěno` a `Faelligkeit`) sa nerozpozná: takýto dátum môže vyzerať v poriadku; porovnaj ho vždy s bločkom.
 - Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), tesne pred dátumom na tom istom riadku označí dátum oranžovo.
 - Hlavička v dvoch stĺpcoch (napríklad `Dátum | Splatnosť`) nad dvoma dátumami označí oranžovo oba dátumy.
 - `Zmena <suma> <dátum>` na jednom riadku označí dátum oranžovo.
