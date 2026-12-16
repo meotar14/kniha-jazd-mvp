@@ -107,6 +107,56 @@ Tlačidlom `Tankovanie` zapíšeš tankovanie. Povinné sú `Vozidlo`, `Dátum` 
 
 Tankovanie nemôže mať viac litrov, než je objem nádrže auta.
 
+### Čítanie bločku (ak je zapnuté)
+
+Ak správca zapol čítanie bločkov, okno `Tankovanie` má hore tlačidlo `Odfotiť alebo nahrať bloček`. Ak ho nevidíš, čítanie nie je zapnuté a tankovanie zapisuješ ručne ako doteraz. Pod tlačidlom je veta o tom, kam sa bloček pošle (na prečítanie do služby Mistral AI; v aplikácii sa neukladá) a upozornenie, že môže obsahovať číslo karty alebo meno. Bloček s citlivými údajmi radšej nenahrávaj.
+
+Postup:
+1. Najprv vyber `Vozidlo` (podľa neho sa hľadá možný duplikát).
+2. Stlač `Odfotiť alebo nahrať bloček` a vyber fotku alebo PDF (JPEG, PNG, WebP, PDF). Na telefóne ti výber súboru podľa prehliadača ponúkne aj fotoaparát. Veľkú fotku (nad 8 MB) stránka sama zmenší; PDF sa nezmenšuje. Na jednom nahratí môže byť viac bločkov (viac na jednej strane alebo viac strán v PDF; najviac 8 strán a 40 bločkov). Kým sa číta, vidíš `Čítam bloček…` s počtom sekúnd a tlačidlo `Zrušiť`.
+3. Ak je na nahratí jediný bloček, formulár sa predvyplní hneď. Ak je ich viac, uvidíš zoznam: strana, dátum, litre, spolu a stav (`nové`, `označené na kontrolu`, `možný duplikát`, `uložené`, `preskočené`). Pri každom je `Skontrolovať`. Pod zoznamom je `Ďalší` (ďalší neuložený bloček). Kým je otvorený len zoznam, tlačidlo uloženia je vypnuté: ukladá sa vždy jeden bloček, ktorý máš otvorený.
+4. Pri otvorenom bločku vidíš vľavo `Z bločku`: hodnoty tak, ako sú vytlačené (dátum, litre, cena za liter, spolu, mesto, mena, palivo, krajina) a pod nimi zmenšenú fotku bločku, ktorú môžeš kliknutím zväčšiť. Vpravo je formulár predvyplnený. Porovnaj ho s bločkom, oprav, čo treba, a ulož bežným tlačidlom. Nič sa neuloží bez teba. Odometer (`Tachometer`) sa nikdy nepredvypĺňa, zadávaš ho ty.
+5. Po uložení sa vrátiš na zoznam a stav bločku je `uložené`. Bloček, ktorý nechceš, dáš `Preskočiť`; `Späť na zoznam` ho nechá neuložený. Pri návrate na zoznam, pri preskočení aj po uložení sa formulár vyprázdni, aby sa hodnoty jedného bločku nedostali k inému.
+
+Značky pri poliach:
+- `z bločku` (bežná, neutrálna značka): hodnota je z bločku a čítanie ju nepovažuje za sporú. Aj tak ju porovnaj.
+- `z bločku – skontroluj: …` (oranžová, výrazný rámik): čítanie si nie je isté; za dvojbodkou je dôvod. Takéto hodnoty VŽDY skontroluj podľa bločku.
+- `chýba` (prerušovaný rámik): hodnota sa na bločku nenašla alebo sa vynechala; pole je prázdne, vyplň ho sám.
+Značka zmizne, keď pole začneš upravovať. Pod `Z bločku` môžu byť aj upozornenia a stránka môže ukázať, že pre mesiac dátumu nemáš plán (`Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.`).
+
+Čo znamenajú upozornenia a čo robiť:
+- Dátum sa nedá prečítať, je starý alebo v budúcnosti, alebo je na bločku viac rôznych dátumov (aj dátum tlače či splatnosti): dátum je prázdny alebo označený, vyber správny podľa bločku. Dátumy sa čítajú v poradí deň, mesiac, rok.
+- `Litre × cena za liter sa nerovnajú sume`, `Čísla na bločku sa dajú prečítať viacerými spôsobmi`, `Počet litrov vyzerá nepravdepodobne`: porovnaj čísla a oprav. Nikdy sa nepočíta za teba.
+- `Na bločku nie je vidieť jednotku litre`: množstvo ostane vyplnené, ale over, že sú to litre.
+- Bloček za elektrinu (kWh), v kilogramoch alebo s inou jednotkou: litre sa nevyplnia.
+- Suma sa vypĺňa len v eurách. Bloček v inej mene (napríklad CZK) sa nevyplní a stránka to napíše; ak je na strane viac mien, je to označené; ak sa mena nedá rozpoznať, suma sa tiež nevyplní.
+- Storno, vrátenie alebo záporná suma: hodnoty sa nevyplnia, dátum aj mesto sú prázdne a bloček je označený. Vrátenie nezapisuj ako tankovanie.
+- Bloček zo zahraničia: ak je vytlačená iná krajina než Slovensko, políčko `Tankovanie v zahraničí` sa zaškrtne a je označené. Ak je na strane viac bločkov z rôznych krajín, krajina sa nenastaví a musíš ju určiť sám.
+- `Tankovanie s týmto dátumom a litrami už existuje.`: pre to isté vozidlo už je zapísané tankovanie s rovnakým dátumom a litrami (v rámci 0,01 l). Je to len upozornenie, ukladanie nič nebráni.
+- Strana sa nepodarila prečítať: stránka napíše `Strana N sa nepodarilo prečítať, skús ju nahrať znova.`; ostatné strany sú v zozname.
+- Ak sa nenašlo žiadne tankovanie, uvidíš `Nenašiel som žiadne tankovanie.`
+
+Nahradenie čítania a zatvorenie okna:
+- Ak vyberieš nový súbor, kým máš neuložené bločky, stránka sa spýta, či ich `Nahradiť`, alebo `Ponechať`.
+- Ak zatváraš okno s neuloženými bločkami (tlačidlo `Zavrieť` alebo Esc), stránka sa spýta, či sa vrátiš (`Späť`), alebo zatvoríš (`Zavrieť aj tak`); stratia sa aj hodnoty vo formulári. Esc alebo `Zavrieť` pri otvorenej otázke len otázku zruší. Zatvorením okna sa nič z bločku nikde neuloží.
+
+Na čo sa nespoliehať:
+- Čítanie nie je dokonalé. Vždy skontroluj oranžové hodnoty a najlepšie aj ostatné.
+- Ten istý súbor prečítaný dvakrát môže dať iné hodnoty.
+- Nesprávny dátum zo susedného bločku na strane s viacerými bločkami sa nezistí; pri takých stranách skontroluj dátum každého bločku.
+- Vrátenie vytlačené len s kladnými sumami a bez slova o vrátení sa nerozpozná. Pomlčka s medzerami po obyčajnom slove (`Suma - 69,39`) sa číta ako oddeľovač, nie ako mínus.
+- Zápis jednotky ako `ℓ` alebo iný nezvyčajný zápis dá označené litre (hodnota ostane). Veľké `SI` v texte (napríklad `NECHAJTE SI`) môže dať označenú krajinu.
+- Správanie fotiek zo Safari a iPhonu (formát HEIC, otočenie) správcovia neoverili; ak sa fotka neprečíta, skús inú alebo PDF.
+- Chybové texty (napríklad `Súbor je príliš veľký (najviac N MB).`, `Čítanie je práve zaneprázdnené`) píše server po slovensky; pri zaneprázdnení stránka odpočítava a nič nezopakuje sama.
+
+### Dátum s kalendárom
+
+Všetky polia s dátumom (jazdy, tankovania, dni voľna, úpravy) majú textové pole a vedľa neho tlačidlo kalendára; prehliadačový výber sa nepoužíva.
+- Môžeš dátum napísať: `3.12.2026`, `03.12.26`, `3/12/2026` alebo `2026-12-03` (najprv deň). Zápis bez oddeľovačov sa číta ako osem alebo šesť číslic (`03122026`, `031226`); sedemmiestny zápis sa číta len vtedy, keď sa dá rozumieť jediným spôsobom, inak píš s bodkami. Čo sa nedá prečítať, pole označí hláškou `Zadaj dátum ako 3.12.2026`.
+- Kalendár otvoríš tlačidlom pri poli alebo šípkou dole v poli. Týždeň začína pondelkom, názvy sú po slovensky, dnešný deň má bodku. Vybrať sa dá aj minulý deň.
+- Klávesnica: šípky pohybujú výberom, `Enter` alebo medzerník vyberie deň, `PageUp`/`PageDown` mení mesiac (s `Shift` rok), `Home`/`End` skočí na pondelok a nedeľu týždňa, `Esc` zatvorí len kalendár (okno pod ním ostáva). `Tab` z posledného dňa kalendár zatvorí.
+- Pri predvyplnení z bločku je v poli hneď vidieť dátum z bločku; ak ho čítanie nenašlo, pole je prázdne.
+
 ## 6. Jazdy
 
 ### Ručná jazda

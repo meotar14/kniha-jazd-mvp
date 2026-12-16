@@ -173,3 +173,63 @@ Každý zápis (okrem `GET`, `HEAD` a `OPTIONS`) aplikácia kontroluje vždy, aj
 - Import zákazníkov z CSV: názov najviac 128 a adresa najviac 256 znakov, duplicita riadku v súbore je chyba riadku. Odpoveď má okrem doterajších kľúčov `errors_total` (počet záznamov o problémoch) a `problem_rows` (počet riadkov s problémom); `errors` ukazuje prvých 100 záznamov.
 - Excel: každý mesačný hárok knihy jázd (aj bez plánu) má oblasť tlače, A4 na šírku, jednu stranu na šírku, opakované riadky 5 až 6; hárok `Tankovania` má šírky stĺpcov, A4 na šírku a opakovaný prvý riadok. Opravené sú texty šablóny (`ŠPZ:`, `Mesiac:`, `Súhrn:`, `Prejdené km:`), vzorec `G40` a dlhé texty sa v bunkách zmenšujú (`shrink_to_fit`). Prázdny názov firmy nechá bunku `J2` prázdnu. Výsledok na konkrétnej tlačiarni ani v Exceli nezaručujeme.
 - Stiahnutie exportov ide v stránke cez prihlásenú reláciu a uloží sa ako súbor, nie do novej karty.
+
+## Čítanie bločkov (OCR)
+
+Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF bločku. Funkcia je v predvolenom stave VYPNUTÁ: kým ju prevádzkovateľ nezapne, aplikácia sa správa ako 0.8.0 (okrem kalendára dátumu, pozri nižšie) a tlačidlo na čítanie sa vôbec neukáže.
+
+### Ako to funguje
+- Používateľ vyberie alebo odfotí bloček. Súbor a text z neho prečíta Mistral (OCR a malý jazykový model). Náš kód potom každú hodnotu skontroluje (musí sa nájsť v prečítanom texte, dátum sa číta deň-mesiac-rok, litre × cena za liter sa musí zhodovať so sumou v rámci zaokrúhlenia, znamienko sa berie zo strany, slová ako storno a vrátenie, jednotka, mena a krajina) a všetko pochybné označí. Presnosť čítania nezaručujeme: používateľ vždy kontroluje označené hodnoty.
+- Formulár sa len PREDVYPLNÍ. Používateľ hodnoty skontroluje a tankovanie uloží bežným tlačidlom; bez jeho potvrdenia sa nič neuloží.
+- Server z bločku nič neukladá (ani obrázok, ani text, ani hodnoty). Zoznam návrhov drží len stránka v prehliadači, kým je okno otvorené.
+- Na jedno nahratie môže byť viac bločkov (viac na strane, viac strán v PDF); stránka ich ukáže ako zoznam a každý sa ukladá zvlášť.
+
+### Ako to zapnúť
+Čítanie sa zapne, len keď platí OBOJE: je nastavený kľúč Mistral API A `SCAN_ZDR_CONFIRMED=1`. `SCAN_ZDR_CONFIRMED=1` je tvoje vlastné vyhlásenie, že v organizácii Mistral je vypnuté uchovávanie dát (zero data retention); aplikácia to nevie overiť. Bez tohto vyhlásenia ostane čítanie vypnuté, aj keď kľúč je.
+
+| Kľúč | Význam | Predvolene |
+| --- | --- | --- |
+| `MISTRAL_API_KEY` | kľúč Mistral API priamo v prostredí | prázdne (vypnuté) |
+| `MISTRAL_API_KEY_FILE` | cesta k súboru s kľúčom v kontajneri (odporúčané) | prázdne |
+| `SCAN_ZDR_CONFIRMED` | `1` = potvrdzuješ vypnuté uchovávanie dát u Mistralu; iná hodnota čítanie nezapne | prázdne (vypnuté) |
+| `MISTRAL_REGION` | `global` (`api.mistral.ai`) alebo `eu` (`api.eu.mistral.ai`); iná hodnota zastaví spustenie | `global` |
+| `SCAN_OCR_MODEL` | model na prečítanie textu | `mistral-ocr-4-1` |
+| `SCAN_EXTRACT_MODEL` | model na vytiahnutie hodnôt z textu | `mistral-small-2603` |
+| `SCAN_MAX_BYTES` | najväčšia veľkosť nahraného súboru v bajtoch; od 1 do 16777216 (16 MB), neplatná hodnota zastaví spustenie | `8388608` (8 MB) |
+
+- Nastav buď `MISTRAL_API_KEY`, alebo `MISTRAL_API_KEY_FILE`; keď sú nastavené obe, aplikácia sa nespustí.
+- Odporúčaný je súbor (`MISTRAL_API_KEY_FILE`), pripojený do kontajnera len v službe `api`. Kľúč napísaný priamo v `.env` sa dostane aj do prostredia kontajnera `db`, lebo aj ten číta rovnaký `.env`. Je to známe a prijaté obmedzenie.
+- Skutočný kľúč nikdy nedávaj do repozitára. `docker-compose.yml` odovzdáva nové premenné ako `${PREMENNÁ:-}`; ak máš vlastný súbor Compose, pridaj ich do prostredia služby `api`.
+- Zapnutie zistíš v odpovedi `GET /auth/session` (`features.scan`), pozri nižšie.
+
+### Čo opúšťa server
+- Nahratý súbor a text z neho idú na nastavený hosť Mistral (`api.mistral.ai` alebo `api.eu.mistral.ai`), nikam inam. Spojenie je cez TLS s overovaním certifikátu, aplikácia neriadi premennými proxy (`HTTPS_PROXY` a podobné sa nečítajú) a nenásleduje presmerovania. Kľúč sa posiela len na tento hosť.
+- Do logu kontajnera sa píše riadok o každom čítaní: stav, výsledok, počet strán, návrhov, bločkov, ktoré nie sú palivo, počet označených a chýbajúcich hodnôt, počet zlyhaných strán a trvanie v milisekundách. Nikdy sa nezapíše text bločku, hodnoty z neho ani kľúč.
+- Čo Mistral s dátami robí, určuje nastavenie tvojej organizácie u Mistralu, nie táto aplikácia. Čítanie nie je určené na dôverné bločky nad rámec toho, čo prevádzkovateľ akceptuje poslať Mistralu. Stránka to používateľovi píše pri tlačidle.
+
+### Prevádzka
+- Reverzný proxy alebo HTTPS vstup musí pustiť telo požiadavky aspoň v nastavenej veľkosti `SCAN_MAX_BYTES`, napríklad `client_max_body_size 16m;` v nginxe (predvolený nginx pustí len 1 MB a fotka by sa odmietla ešte pred aplikáciou).
+- Jedno bežiace čítanie potrebuje v pamäti približne štvornásobok veľkosti tela požiadavky. Naraz bežia najviac 2 čítania a najviac 2 ďalšie čakajú; ďalšie dostanú odpoveď 429 (`busy`, `Retry-After: 3`).
+- Celé čítanie (čakanie vo fronte, načítanie súboru, volania na Mistral) má časový limit 90 s, potom odpoveď 504 (alebo 429, ak ešte čakalo vo fronte).
+- Na jedno nahratie najviac 8 strán PDF a najviac 40 bločkov. Väčšia fotka než 8 MB sa v prehliadači zmenší na JPEG; PDF sa nezmenšuje a o jeho veľkosti rozhoduje server.
+- Mistral účtuje čítané strany. Nastav si v konzole Mistral limit výdavkov; táto dokumentácia neuvádza ceny.
+- Keď je čítanie vypnuté: `POST /refuels/scan` odpovie 404, stránka tlačidlo čítania nezobrazí a celé okno `Tankovanie` je ako v 0.8.0 (okrem kalendára).
+
+### Známe obmedzenia
+- Na strane s bločkami z viacerých krajín stránka nevie povedať, ktorý bloček je zahraničný: krajina je označená na kontrolu a políčko `Tankovanie v zahraničí` sa nenastaví samo.
+- Zlý dátum zo susedného bločku na strane s viacerými bločkami sa nezistí.
+- Doklad o vrátení (storno), na ktorom sú sumy vytlačené bez znamienka a bez slova o vrátení, sa nerozpozná.
+- Pomlčka s medzerami po obyčajnom slove (`Suma - 69,39`) sa číta ako oddeľovač, nie ako mínus.
+- Veľké `SI` (napríklad v texte `NECHAJTE SI`) sa môže prečítať ako označenie krajiny; následok je len označená krajina.
+- Zápis jednotky ako `ℓ` alebo iný nezvyčajný zápis dá označené litre (hodnota ostane vyplnená).
+- Správanie fotiek zo Safari a iPhonu (HEIC, otočenie) a skutočné správanie opravy bunky v Exceli a pri tlači správcovia NEOVERILI.
+- Ten istý súbor prečítaný dvakrát môže dať odlišné hodnoty.
+
+## Ďalšie zmeny 0.9.0 viditeľné pre prevádzku a API
+
+- Nová cesta `POST /refuels/scan` (obaja roly, relácia a ochrana zápisu ako inde). Telo je samotný súbor (nie multipart), hlavička `Content-Type` je `image/jpeg`, `image/png`, `image/webp` alebo `application/pdf`; voliteľný parameter `vehicle_id` slúži len na upozornenie na možný duplikát. Odpoveď 200 má `drafts` (po stranách a poradí; pri každom `fields`, `seen`, `marks`, `reasons`, `warnings`, `possible_duplicate`), `non_fuel_skipped`, `pages` a `page_errors`. Server nič neukladá.
+- Stavy: 400 prázdny súbor; 401 neprihlásený; 403 treba najprv zmeniť heslo; 404 čítanie nie je zapnuté; 413 súbor je väčší než `SCAN_MAX_BYTES` (text uvádza nastavený limit); 415 iný typ súboru alebo obsah nezodpovedá typu; 422 viac než 8 strán PDF alebo viac než 40 bločkov; 429 čítanie je zaneprázdnené (`busy`, `Retry-After: 3`); 502 nesprávne nastavený kľúč, chýbajúci kredit alebo odpoveď, ktorú sa nepodarilo spracovať; 503 Mistral je preťažený (`Retry-After`); 504 prekročený limit 90 s. Strana, ktorá sa nepodarila, nie je chyba celého čítania: je v `page_errors`.
+- `GET /auth/session` a odpoveď `POST /auth/login` majú nový kľúč `features`: `{"scan": false}` alebo `{"scan": true, "scan_host": "api.mistral.ai"}` (alebo `api.eu.mistral.ai`). Stránka podľa neho ukáže alebo schová tlačidlo čítania. Kľúč Mistral sa nikde neukáže.
+- Excel, hárok `Tankovania`: mesto, ktoré začína znakom `=`, sa zapíše ako text, nie ako vzorec. Správanie v skutočnom Exceli a pri tlači správcovia neoverili.
+- Nový kalendár dátumu: polia s dátumom majú textové pole a tlačidlo kalendára (deň-mesiac-rok, týždeň od pondelka); pod ním ostáva skutočné pole `type="date"` s hodnotou v ISO tvare. Nové premenné nie sú.
+- `docker-compose.yml` a `.env.example` majú nové voliteľné premenné čítania bločkov (tabuľka vyššie).
