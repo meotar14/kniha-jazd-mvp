@@ -179,7 +179,8 @@ const allPlansCache = %s;
 let message = "", appended = [];
 function announce(t) { message = t; }
 const action_status = { appendChild(n) { appended.push(n); } };
-const document = { createElement() { return { set className(v) {}, set textContent(v) {}, set type(v) {} }; }, createTextNode() { return {}; } };
+let activeModalId = null;   // page round 2 (PG6g): the button goes to the line of the open dialog; with none open it is the status line
+const document = { getElementById() { return null; }, createElement() { return { set className(v) {}, set textContent(v) {}, set type(v) {} }; }, createTextNode() { return {}; } };
 function openPlanInMonth(id) { calls.push(id); }
 """ % json.dumps(PLANS_H4), ["refuelPlanNotice", "announceRefuelElsewhere"], """
       announceRefuelElsewhere({ month_plan_id: 5 });

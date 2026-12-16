@@ -224,10 +224,12 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Zápis jednotky ako `ℓ` alebo iný nezvyčajný zápis dá označené litre (hodnota ostane vyplnená).
 - Správanie fotiek zo Safari a iPhonu (HEIC, otočenie) a skutočné správanie opravy bunky v Exceli a pri tlači správcovia NEOVERILI.
 - Ten istý súbor prečítaný dvakrát môže dať odlišné hodnoty.
+- Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
+- Každý bloček na strane s viacerými krajinami je označený na kontrolu pri krajine; tak je to určené.
 
 ## Ďalšie zmeny 0.9.0 viditeľné pre prevádzku a API
 
-- Nová cesta `POST /refuels/scan` (obaja roly, relácia a ochrana zápisu ako inde). Telo je samotný súbor (nie multipart), hlavička `Content-Type` je `image/jpeg`, `image/png`, `image/webp` alebo `application/pdf`; voliteľný parameter `vehicle_id` slúži len na upozornenie na možný duplikát. Odpoveď 200 má `drafts` (po stranách a poradí; pri každom `fields`, `seen`, `marks`, `reasons`, `warnings`, `possible_duplicate`), `non_fuel_skipped`, `pages` a `page_errors`. Server nič neukladá.
+- Nová cesta `POST /refuels/scan` (obe roly, relácia a ochrana zápisu ako inde). Telo je samotný súbor (nie multipart), hlavička `Content-Type` je `image/jpeg`, `image/png`, `image/webp` alebo `application/pdf`; voliteľný parameter `vehicle_id` slúži len na upozornenie na možný duplikát. Odpoveď 200 má `drafts` (po stranách a poradí; pri každom `fields`, `seen`, `marks`, `reasons`, `warnings`, `possible_duplicate`), `non_fuel_skipped`, `pages` a `page_errors`. Server nič neukladá.
 - Stavy: 400 prázdny súbor; 401 neprihlásený; 403 treba najprv zmeniť heslo; 404 čítanie nie je zapnuté; 413 súbor je väčší než `SCAN_MAX_BYTES` (text uvádza nastavený limit); 415 iný typ súboru alebo obsah nezodpovedá typu; 422 viac než 8 strán PDF alebo viac než 40 bločkov; 429 čítanie je zaneprázdnené (`busy`, `Retry-After: 3`); 502 nesprávne nastavený kľúč, chýbajúci kredit alebo odpoveď, ktorú sa nepodarilo spracovať; 503 Mistral je preťažený (`Retry-After`); 504 prekročený limit 90 s. Strana, ktorá sa nepodarila, nie je chyba celého čítania: je v `page_errors`.
 - `GET /auth/session` a odpoveď `POST /auth/login` majú nový kľúč `features`: `{"scan": false}` alebo `{"scan": true, "scan_host": "api.mistral.ai"}` (alebo `api.eu.mistral.ai`). Stránka podľa neho ukáže alebo schová tlačidlo čítania. Kľúč Mistral sa nikde neukáže.
 - Excel, hárok `Tankovania`: mesto, ktoré začína znakom `=`, sa zapíše ako text, nie ako vzorec. Správanie v skutočnom Exceli a pri tlači správcovia neoverili.

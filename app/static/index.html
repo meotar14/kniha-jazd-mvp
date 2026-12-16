@@ -286,7 +286,11 @@
       .scan-mark { margin: 4px 0 10px; padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--warn); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-small); font-weight: 600; }
       .scan-mark.scan-check { border: 2px solid var(--warn); font-weight: 800; }
       .scan-mark.scan-missing { font-style: italic; font-weight: 800; }
-      input.scan-ok, select.scan-ok { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
+      /* a value read without doubt is calm: a small neutral note and nothing on the field itself (amber is kept for "check" and "missing") */
+      .scan-mark.scan-ok { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+      .scan-compare.scan-calm { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 700; }
+      .scan-save-hint { margin: 6px 0 0; }
+      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 12px 0 0 var(--card); }   /* the save button stays in reach while the card scrolls */
       input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
       input.scan-missing, select.scan-missing { border-style: dashed; border-color: var(--warn); }
       .notice {
@@ -401,7 +405,7 @@
       .u431-d:hover:not(:disabled):not([aria-selected="true"]) { background: color-mix(in srgb, var(--ux-ink) 9%, transparent); }
       .u431-d:disabled { color: var(--ux-ink-3); opacity: .5; cursor: default; }
       .u431-d[aria-selected="true"] { color: var(--ux-accent-ink); font-weight: 700; transition: color .2s var(--ux-ease) .12s; }
-      .u431-d[aria-current="date"] { font-weight: 700; color: var(--ux-ring); }   /* the accent colour (light theme: yellow) is too faint as text; today is marked by the ring colour and the dot */
+      .u431-d[aria-current="date"] { font-weight: 700; color: var(--ux-ink); }   /* plain text colour in both themes (in the dark theme the ring colour is amber); today is marked by bold and the dot */
       .u431-d[aria-current="date"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
       .u431-d[aria-current="date"][aria-selected="true"] { color: var(--ux-accent-ink); }
       .u431 .u431-d:focus-visible, .u431 .u431-nav:focus-visible { outline: 3px solid var(--ux-ring); outline-offset: 1px; }
@@ -1739,6 +1743,7 @@
 
       function closeModalById(id) {
         if (id === "modal_refuel" && typeof scanCloseGuard === "function" && scanCloseGuard()) return;   // unsaved scanned rows: the page asks once first
+        if (typeof u431Close === "function") u431Close(false);   // the calendar belongs to its dialog
         clearFieldMarks();
         document.getElementById(id).classList.remove("open");
         const msg = document.getElementById(`${id}_msg`);
@@ -1752,6 +1757,7 @@
         if (!activeModalId) return;
         if (event.key === "Escape") {
           event.preventDefault();
+          if (typeof u431 !== "undefined" && u431.field) { u431Close(true); return; }   // an open calendar closes first, also when the focus fell to the page inside it (a click on the month title)
           if (activeModalId === "edit_modal") closeFormModal(); else closeModalById(activeModalId);
           return;
         }
@@ -1841,7 +1847,7 @@
         announce(text, true);
         if (typeof where === "string") showFieldErrors(where, problem);
         else if (where && where.field) {
-          clearFieldMarks();
+          clearFieldMarks(true);
           const input = markFieldError(where.field, text);
           if (input) input.focus();
         }
@@ -1864,26 +1870,29 @@
         refuel: { vehicle_id: "r_vehicle", refuel_date: "r_date", liters: "r_liters", total_price_eur: "r_price", location_city: "r_city", odometer_km: "r_odo" },
         editRefuel: { month_plan_id: "edit_refuel_plan", refuel_date: "edit_refuel_date", liters: "edit_refuel_liters", total_price_eur: "edit_refuel_price", location_city: "edit_refuel_city", odometer_km: "edit_refuel_odo" },
       };
-      const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy }; it clears only these
+      const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy, scan }; it clears only these (scan: true = a mark of a scanned receipt, 0.9.0)
 
       function clearFieldMark(mark) {
-        mark.input.classList.remove("field-invalid", "scan-ok", "scan-check", "scan-missing");   // the last three: the marks of a scanned receipt (0.9.0)
-        mark.input.removeAttribute("aria-invalid");
-        if (mark.describedBy) mark.input.setAttribute("aria-describedby", mark.describedBy); else mark.input.removeAttribute("aria-describedby");
+        const input = mark.input;
+        if (mark.scan) input.classList.remove("scan-ok", "scan-check", "scan-missing");
+        else { input.classList.remove("field-invalid"); input.removeAttribute("aria-invalid"); }
+        const rest = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== mark.note.id);   // only this note's id goes; another mark of the same input keeps its own
+        if (rest.length) input.setAttribute("aria-describedby", rest.join(" ")); else input.removeAttribute("aria-describedby");
         mark.note.remove();
         fieldState.marks = fieldState.marks.filter(m => m !== mark);
       }
 
-      function clearFieldMarks() {
-        fieldState.marks.slice().forEach(clearFieldMark);
+      // keepScan: a refused save leaves the marks of the scanned receipt as they are (they go when the person edits that field, or the row is saved or replaced)
+      function clearFieldMarks(keepScan) {
+        fieldState.marks.slice().forEach(m => { if (!(keepScan && m.scan)) clearFieldMark(m); });
       }
 
       // Marks one input (class, aria-invalid, a message right after it, linked by aria-describedby); returns the input or null.
       function markFieldError(inputId, text) {
         const input = document.getElementById(inputId);
-        if (!input || fieldState.marks.some(m => m.input === input)) return null;
+        if (!input || fieldState.marks.some(m => m.input === input && !m.scan)) return null;
         const note = document.createElement("div");
-        note.id = `fe_${inputId}`;
+        note.id = fieldState.marks.some(m => m.input === input) ? `fe_err_${inputId}` : `fe_${inputId}`;   // the note of a scanned receipt on the same field keeps its own id
         note.className = "field-error";
         note.textContent = text;
         input.insertAdjacentElement("afterend", note);
@@ -1901,7 +1910,7 @@
         const detail = error && typeof error === "object" ? error.detail : null;
         // a client-side check names its own input
         if (error && typeof error === "object" && typeof error.field === "string" && !Array.isArray(detail)) {
-          clearFieldMarks();
+          clearFieldMarks(true);
           const input = markFieldError(error.field, String(error.message));
           if (input) input.focus();
           return;
@@ -1919,7 +1928,7 @@
           for (const [pattern, field] of rules) {
             if (!pattern.test(error.message) || !Object.prototype.hasOwnProperty.call(fields, field)) continue;
             if (!document.getElementById(fields[field])) continue;
-            clearFieldMarks();
+            clearFieldMarks(true);
             const input = markFieldError(fields[field], error.message);
             if (input) input.focus();
             return;
@@ -1927,7 +1936,7 @@
           return;
         }
         if (!fields || !Array.isArray(detail)) return;
-        clearFieldMarks();
+        clearFieldMarks(true);
         let first = null;
         for (const item of detail) {
           const loc = item && Array.isArray(item.loc) ? item.loc : [];
@@ -1941,8 +1950,7 @@
 
       // Typing in (or changing) a marked input removes its mark.
       function onFieldEdited(event) {
-        const mark = fieldState.marks.find(m => m.input === (event && event.target));
-        if (mark) clearFieldMark(mark);
+        fieldState.marks.filter(m => m.input === (event && event.target)).forEach(clearFieldMark);
       }
 
       // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
@@ -2370,7 +2378,7 @@
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
-        if (method !== "GET") clearFieldMarks();   // a new submit: the marks of the last one go away
+        if (method !== "GET") clearFieldMarks(true);   // a new submit: the marks of the last one go away
         const res = await apiFetch(path, cfg);
         const payload = await readApiPayload(res);
         if (!res.ok) {
@@ -2778,6 +2786,7 @@
         if (!f) return;
         const before = u431.selIso;
         f.setIso(iso);
+        if (typeof onFieldEdited === "function") onFieldEdited({ target: f.el });   // picking even the day that is already selected is the person's own edit of this field
         u431.selIso = iso;
         pop.grid.querySelectorAll(".u431-d").forEach(b => { const on = b.dataset.iso === iso; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
         u431Sel(!before || before.slice(0, 7) !== iso.slice(0, 7));
@@ -2808,6 +2817,16 @@
         u431Place();
         f.btn.setAttribute("aria-expanded", "true");
         if (focusDay !== false) { const b = pop.grid.querySelector('.u431-d[tabindex="0"]'); if (b) b.focus({ preventScroll: true }); }
+      }
+
+      // The value was set by a script (a scan) while the calendar is open: the selected day and the month follow.
+      function u431Resync() {
+        const f = u431.field;
+        if (!f) return;
+        u431.selIso = u431Parts(f.el.value) ? f.el.value : "";
+        const p = u431Parts(u431.selIso || u431Clamp(u431.today, u431.min, u431.max));
+        u431.view = { y: p.y, m: p.m };
+        u431Render(0);
       }
 
       function u431Close(focusBack) {
@@ -2887,7 +2906,7 @@
           if (was) { el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
         };
 
-        Object.defineProperty(el, "value", { configurable: true, get() { return native.get.call(el); }, set(v) { native.set.call(el, v); f.setBad(""); f.refresh(); } });
+        Object.defineProperty(el, "value", { configurable: true, get() { return native.get.call(el); }, set(v) { native.set.call(el, v); f.setBad(""); f.refresh(); if (u431.field === f) u431Resync(); } });
         el.focus = options => text.focus(options);
         el.showPicker = () => u431Open(f, true);
         el.addEventListener("focus", () => text.focus());       // a click on the label
@@ -3210,6 +3229,7 @@
       }
 
       function closeFormModal() {
+        if (typeof u431Close === "function") u431Close(false);
         clearFieldMarks();
         if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
@@ -4185,8 +4205,9 @@
         button.className = "btn-small";
         button.textContent = "Otvoriť plán";
         button.onclick = () => openPlanInMonth(Number(result.month_plan_id));
-        action_status.appendChild(document.createTextNode(" "));
-        action_status.appendChild(button);
+        const target = (activeModalId && document.getElementById(`${activeModalId}_msg`)) || action_status;   // the line the notice is shown on (the dialog's own while it is open)
+        target.appendChild(document.createTextNode(" "));
+        target.appendChild(button);
       }
 
       // ===== Receipt scan (0.9.0) =====
@@ -4201,7 +4222,7 @@
       const scan = {
         ui: null, wired: false, moved: [],
         token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
-        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", foreignBase: null, foreignLeft: null, formTouched: false, force: false, pendingFile: null, runId: 0,
+        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", foreignBase: null, formTouched: false, force: false, pendingFile: null, runId: 0, msgKind: "",
       };
 
       function scanEnabled() {
@@ -4258,19 +4279,24 @@
         const draft = scanEl("div", { id: "scan_draft", class: "scan-draft" });
         draft.hidden = true;
         const fields = scanEl("div", { id: "scan_fields", class: "scan-fields" });
+        const hint = scanEl("p", { id: "scan_save_hint", class: "scan-save-hint muted", text: "Najprv vyber bloček zo zoznamu." });
+        hint.hidden = true;
         const cols = scanEl("div", { id: "scan_cols", class: "scan-cols" }, draft, fields);
         // the old form (everything after the message line) moves into the left column, with the same ids and the same order
         scan.moved = card.children.slice ? card.children.slice(card.children.indexOf(msg) + 1) : Array.from(card.children).slice(Array.from(card.children).indexOf(msg) + 1);
         msg.insertAdjacentElement("afterend", box);
         box.insertAdjacentElement("afterend", cols);
         scan.moved.forEach(el => fields.appendChild(el));
+        const saveButton = document.getElementById("r_save");   // the save button leaves the column: it sits at the end of the card and stays in reach while the card scrolls
+        cols.insertAdjacentElement("afterend", hint);
+        if (saveButton) hint.insertAdjacentElement("afterend", saveButton);
         button.addEventListener("click", () => { if (!button.disabled && !scanSaving()) file.click(); });
         file.addEventListener("change", () => {
           const picked = file.files && file.files[0] ? file.files[0] : null;
           file.value = "";   // the same file can be picked again
           if (picked) scanReceipt(picked);
         });
-        scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, cols, card };
+        scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, hint, cols, card };
         if (!scan.wired) {   // the static dialog keeps these two listeners; they do nothing while the scan is off
           const dialog = document.getElementById("modal_refuel");
           dialog.addEventListener("change", scanOnFormChanged);
@@ -4284,6 +4310,8 @@
         if (typeof scanReset === "function") scanReset();
         const ui = scan.ui;
         scan.ui = null;
+        ui.fields.inert = false;
+        ui.hint.remove();
         scan.moved.forEach(el => ui.card.appendChild(el));   // the form goes back where it was
         scan.moved = [];
         ui.box.remove();
@@ -4310,8 +4338,9 @@
       }
 
       // The message line next to the button (role=alert for a problem, role=status for information); never raw server JSON.
-      function scanShowMessage(text, isError) {
+      function scanShowMessage(text, isError, kind) {
         if (!scan.ui) return;
+        scan.msgKind = text ? kind || "" : "";
         scan.ui.line.setAttribute("role", isError ? "alert" : "status");
         scan.ui.line.classList.toggle("error", Boolean(isError));
         scan.ui.line.textContent = text;
@@ -4319,6 +4348,11 @@
 
       function scanClearMessage() {
         scanShowMessage("", false);
+      }
+
+      // The "login expired" line is stale once the person has logged in again; any other line stays.
+      function scanClearLoginMessage() {
+        if (scan.ui && scan.msgKind === "login") scanClearMessage();
       }
 
       // Plain Slovak text per status; the server's `detail` is a fixed sentence and is shown only when it is a short plain string.
@@ -4341,7 +4375,7 @@
             ? { text: `Čítanie je práve zaneprázdnené, skús to o ${retry} s.`, retry }
             : { text: `${detail || "Čítanie je dočasne zaneprázdnené."} Skús to o ${retry} s.`, retry };
         }
-        if (status === 503) return { text: (detail || "Služba čítania bločkov je preťažená, skús to neskôr.") + (wait ? ` Skús to o ${wait} s.` : ""), retry: wait };
+        if (status === 503) return { text: detail || "Služba čítania bločkov je preťažená, skús to neskôr.", retry: wait };   // the seconds are shown once, by the countdown next to the button
         if (status === 502 || status === 504) return { text: detail || (status === 504 ? "Čítanie bločku trvalo príliš dlho, skús to znova." : generic), retry: 0 };
         return { text: generic, retry: 0 };
       }
@@ -4362,8 +4396,10 @@
         if (scan.ui.wait.parentElement !== scan.ui.box) scan.ui.button.insertAdjacentElement("afterend", scan.ui.wait);
         scan.countdown = setInterval(() => {
           scan.retryLeft -= 1;
-          if (scan.retryLeft <= 0) scanStopCountdown();
-          else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
+          if (scan.retryLeft <= 0) {
+            scanStopCountdown();
+            if (scan.ui && scan.msgKind === "wait") scanShowMessage("Môžeš skúsiť znova.", false);   // the red "try in N s" is over
+          } else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
         }, 1000);
       }
 
@@ -4373,7 +4409,7 @@
         if (!ui) return;
         ["r_vehicle", "r_date", "r_liters", "r_price", "r_city", "r_foreign", "r_odo", "r_save"].forEach(id => {
           const el = document.getElementById(id);
-          if (el) el.disabled = on;
+          if (el) { el.disabled = on; if (el.u431Field) el.u431Field.sync(); }   // the visible date field follows at once (a focus() right after needs it enabled)
         });
         ui.button.disabled = on || scan.retryLeft > 0;
         scanSyncSave();
@@ -4427,7 +4463,6 @@
         scan.rows = [];
         scan.current = -1;
         scan.foreignBase = null;
-        scan.foreignLeft = null;
         const save = document.getElementById("r_save");
         if (save) save.disabled = false;
         const ui = scan.ui;
@@ -4523,14 +4558,16 @@
       function scanSyncSave() {
         const save = document.getElementById("r_save");
         if (!save || !scan.ui) return;
-        save.disabled = scan.running || (scan.current < 0 && scan.rows.some(scanIsOpen));
+        const listOnly = scan.current < 0 && scan.rows.some(scanIsOpen);
+        save.disabled = scan.running || listOnly;
+        scan.ui.fields.inert = listOnly;   // only the list is shown: no mouse, key or Tab reaches the form (a click meant for the row that just closed lands on nothing)
+        if (scan.ui.hint) scan.ui.hint.hidden = !listOnly;
       }
 
-      // The foreign tick between rows: a tick the user changed himself since the last row is his own and stays; otherwise it goes back to its pre-scan value.
+      // The foreign tick between rows: every row sets it from its own draft only; what it was before the scan comes back when the rows are left.
       function scanSettleForeign(restore) {
-        if (!(scan.foreignLeft !== null && r_foreign.checked !== scan.foreignLeft) && restore && scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;
+        if (restore && scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;
         scan.foreignBase = null;
-        scan.foreignLeft = null;
       }
 
       // The question in the page (never a native dialog): closing with unsaved rows, or replacing them by a new scan.
@@ -4557,12 +4594,18 @@
 
       async function scanReceipt(file) {
         if (!scan.ui || !file || scanSaving()) return;
-        if (scan.rows.some(scanIsOpen)) { scanAskReplace(file); return; }   // rows that were neither saved nor skipped are not replaced silently
+        if (scan.rows.some(scanIsOpen)) {   // a file that cannot be read is refused before the question: nothing would be replaced by it
+          const problem = scanPrecheck(file, scanContentType(file));
+          if (problem) { scanStopCountdown(); scanShowMessage(problem, true); return; }
+          scanAskReplace(file);
+          return;
+        }   // rows that were neither saved nor skipped are not replaced silently
         return scanStart(file);
       }
 
       async function scanStart(file) {
         if (!scan.ui || scanSaving()) return;
+        if (typeof u431Close === "function") u431Close(false);   // an open calendar would show the day of the old value
         if (scan.running) scanCancel();   // a new scan replaces the one that still runs (its answer is dropped)
         scan.runId += 1;
         return runGuarded(`refuelScan#${scan.runId}`, null, null, "", () => scanRun(file));   // one key per scan: a replaced scan can never release the key of the next one
@@ -4611,7 +4654,7 @@
           const path = vehicleId ? `/refuels/scan?vehicle_id=${vehicleId}` : "/refuels/scan";
           const res = await apiFetch(path, { method: "POST", headers: { "Content-Type": sendType }, body, signal: controller.signal });
           if (stale()) return;
-          if (res.status === 401) { scanShowMessage("Prihlásenie vypršalo. Po prihlásení stlač tlačidlo znova.", true); return; }
+          if (res.status === 401) { scanShowMessage("Prihlásenie vypršalo. Po prihlásení stlač tlačidlo znova.", true, "login"); return; }
           const payload = await readApiPayload(res);
           if (stale()) return;
           if (!res.ok) {
@@ -4621,7 +4664,7 @@
               if (scan.ui === ui) scanShowMessage(info.text, true); else announce(info.text, true);
               return;
             }
-            scanShowMessage(info.text, true);
+            scanShowMessage(info.text, true, info.retry > 0 ? "wait" : "");
             if (info.retry > 0) scanStartCountdown(info.retry);
             return;
           }
@@ -4796,14 +4839,14 @@
       // typing in the input (onFieldEdited) or the next submit removes it like every other mark.
       function scanMarkField(inputId, level, reason) {
         const input = document.getElementById(inputId);
-        if (!input || fieldState.marks.some(m => m.input === input)) return;
+        if (!input || fieldState.marks.some(m => m.input === input && m.scan)) return;
         const text = level === "missing" ? "chýba" : level === "check" ? `z bločku – skontroluj${reason ? `: ${reason}` : ""}` : "z bločku";
         const note = scanEl("div", { id: `fe_${inputId}`, class: `scan-mark scan-${level}`, text });
         (input.type === "checkbox" && input.parentElement ? input.parentElement : input).insertAdjacentElement("afterend", note);
         const describedBy = input.getAttribute("aria-describedby");
         input.classList.add(`scan-${level}`);
         input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
-        fieldState.marks.push({ input, note, describedBy });
+        fieldState.marks.push({ input, note, describedBy, scan: true });
       }
 
       function scanLoadRow(index) {
@@ -4811,6 +4854,7 @@
         const row = scan.rows[index];
         if (!ui || !row) return;
         clearFieldMarks();
+        const firstRow = !scan.formTouched;   // what was typed before the first row of a scan is opened stays; later rows start clean
         scan.current = index;
         scan.last = index;
         scan.formTouched = true;
@@ -4823,16 +4867,14 @@
           document.getElementById(id).value = level === "missing" || value === null ? "" : String(value);   // a value the scan did not find is emptied, never the one of the last row
           scanMarkField(id, level, d.reasons[mark]);
         });
-        r_odo.value = "";   // the odometer is the user's own and never travels from another row
+        if (!firstRow) r_odo.value = "";   // the odometer is the user's own: typed before the first row it stays, but it never travels from one row to another
         r_city.value = d.fields.location_city || "";
         scanMarkField("r_city", d.fields.location_city ? "ok" : "missing", "");
-        // is_foreign is only ever set to true by a scan; null leaves the user's own tick alone (and a row's tick does not travel to the next row)
-        // a tick the user changed since the last row is his own: it becomes the new base
-        if (scan.foreignBase === null || (scan.foreignLeft !== null && r_foreign.checked !== scan.foreignLeft)) scan.foreignBase = r_foreign.checked;
-        r_foreign.checked = scan.foreignBase;
-        if (d.fields.is_foreign === true) { r_foreign.checked = true; scanMarkField("r_foreign", d.marks.country === "check" ? "check" : "ok", d.reasons.country); }
+        // the tick belongs to THIS row: ticked only when its draft says foreign, whatever stood there before (a click that landed on it stays with the old row)
+        if (scan.foreignBase === null) scan.foreignBase = r_foreign.checked;
+        r_foreign.checked = d.fields.is_foreign === true;
+        if (d.fields.is_foreign === true) { scanMarkField("r_foreign", d.marks.country === "check" ? "check" : "ok", d.reasons.country); }
         else if (d.marks.country === "check") scanMarkField("r_foreign", "check", d.reasons.country);
-        scan.foreignLeft = r_foreign.checked;
         scanRenderList();
         ui.draft.hidden = false;
         ui.cols.classList.add("scan-open");
@@ -4931,8 +4973,9 @@
           kv(SCAN.labels.date, d.seen.date_text, d.marks.date), kv(SCAN.labels.liters, d.seen.quantity_text, d.marks.liters),
           kv(SCAN.labels.unit_price, d.seen.unit_price_text, d.marks.unit_price), kv(SCAN.labels.total, d.seen.total_text, d.marks.total),
           kv(SCAN.labels.city, d.fields.location_city, ""), kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
+        const amber = Object.values(d.marks).some(m => m === "check" || m === "missing") || fieldState.marks.some(m => m.scan && /scan-(check|missing)/.test(m.input.className));   // the banner is amber only when something on the form is
         const skip = scanEl("button", { type: "button", id: "scan_skip", class: "btn-small", text: "Preskočiť" });
-        skip.addEventListener("click", () => { if (scanSaving()) return; row.state = "skipped"; scanShowList(true); scanFocusAfterScan(); });
+        skip.addEventListener("click", () => { if (scanSaving()) return; row.state = "skipped"; scanClearMessage(); scanShowList(true); scanFocusAfterScan(); });
         const actions = scanEl("div", { class: "scan-actions" });
         if (scan.rows.length > 1) {
           const back = scanEl("button", { type: "button", id: "scan_back", class: "btn-small", text: "Späť na zoznam" });
@@ -4942,7 +4985,7 @@
         actions.appendChild(skip);
         ui.draft.replaceChildren(
           scanEl("h3", { class: "scan-title", text: "Z bločku" }), scanEl("p", { class: "scan-pos muted", text: position }),
-          scanEl("p", { class: "scan-compare", text: "Porovnaj hodnoty s bločkom." }), readout,
+          scanEl("p", { class: `scan-compare${amber ? "" : " scan-calm"}`, text: "Porovnaj hodnoty s bločkom." }), readout,
           scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), scanRenderReceipt(row), actions);
         scanUpdatePlanWarning();
       }
@@ -4954,7 +4997,7 @@
         const left = scan.rows.filter(scanIsOpen).length;
         scanShowList(true);
         if (!left) return false;
-        scanShowMessage(`Tankovanie bolo uložené. Zostáva ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);
+        scanShowMessage(`Tankovanie bolo uložené. ${scanCountWord(left, "Zostáva", "Zostávajú", "Zostáva")} ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);
         scanFocusAfterScan();
         return true;
       }
@@ -5653,6 +5696,7 @@
         if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
         renderAccount(session);
         hideLoginCard();
+        if (typeof scanClearLoginMessage === "function") scanClearLoginMessage();
         auth.appShown = true;
         if (auth.lostWhileOpen) {   // sticky: stays until the next action replaces or clears the status line
           auth.lostWhileOpen = false;

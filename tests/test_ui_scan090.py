@@ -507,10 +507,10 @@ def test_is_foreign_is_only_ever_set_to_true_by_a_scan_and_null_or_false_leave_i
       const res = [];
       btn(0).click(); res.push([r_foreign.checked, noteOf("r_foreign") && noteOf("r_foreign").text]);
       scanShowList(true); btn(1).click(); res.push([r_foreign.checked, noteOf("r_foreign")]);       // back to what the user had (unchecked)
-      scanShowList(true); r_foreign.checked = true; btn(2).click(); res.push([r_foreign.checked]);   // the user's own tick is left alone
+      scanShowList(true); r_foreign.checked = true; btn(2).click(); res.push([r_foreign.checked]);   // page round 2 (PG1): a tick set by hand on the list never reaches a row that is not foreign
       console.log(JSON.stringify({ res }));
     """)
-    assert out["res"] == [[True, "z bločku"], [False, None], [True]]
+    assert out["res"] == [[True, "z bločku"], [False, None], [False]]
 
 
 @needs_node
@@ -607,7 +607,7 @@ def test_save_marks_the_row_saved_returns_to_the_list_and_next_opens_the_next_un
     """)
     a = out["afterSave"]
     assert a["chips"] == ["uložené", "nové", "nové"] and a["saves"] == 1 and a["listShown"] is True and a["draftHidden"] is True
-    assert a["body"]["refuel_date"] == "2026-12-03" and a["body"]["liters"] == 41.23 and a["body"]["is_foreign"] is False and "Zostáva 2" in a["msg"]
+    assert a["body"]["refuel_date"] == "2026-12-03" and a["body"]["liters"] == 41.23 and a["body"]["is_foreign"] is False and "Zostávajú 2" in a["msg"]
     assert out["next"]["page"] == 1 and out["afterSkip"] == ["uložené", "preskočené", "nové"]
     assert out["end"] == {"chips": [], "closed": True, "rows": 0}
 
@@ -744,13 +744,13 @@ def test_nothing_else_can_be_opened_or_scanned_while_a_save_is_in_flight():
 
 
 @needs_node
-def test_the_readout_also_shows_the_city_and_the_users_own_foreign_tick_wins_over_the_scan_base():
+def test_the_readout_also_shows_the_city_and_a_row_decides_the_foreign_tick_never_a_click_made_on_a_row_before():
     out = runc("""
       handler = async () => OK([DRAFT()]);
       await scanReceipt(file());
       const city = draftEl().textContent.includes("Bratislava");
-      r_foreign.checked = true;                         // the user ticks it while the row is loaded
-      handler = async () => OK([DRAFT()]); await rescan(file());   // a re-scan with null leaves it alone
+      r_foreign.checked = true;                         // a tick left on the row that is being replaced
+      handler = async () => OK([DRAFT()]); await rescan(file());   // the new row says nothing about foreign: not ticked (page round 2, PG1)
       const afterRescan = r_foreign.checked;
       const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } });
       handler = async () => OK([fr, DRAFT({ page: 2 })]); await rescan(file("application/pdf", 10));
@@ -758,7 +758,7 @@ def test_the_readout_also_shows_the_city_and_the_users_own_foreign_tick_wins_ove
       scanShowList(false); document.getElementById("scan_list").byTag("button")[1].click();
       console.log(JSON.stringify({ city, afterRescan, afterUntick: r_foreign.checked }));
     """)
-    assert out == {"city": True, "afterRescan": True, "afterUntick": False}
+    assert out == {"city": True, "afterRescan": False, "afterUntick": False}
 
 
 # ------------------------------------------------------------------ round 1 corrections after the reviews (U1 to U13)
@@ -946,9 +946,165 @@ def test_u13_the_single_row_path_settles_the_foreign_tick_like_the_list_path():
     out = runc("""
       const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true } });
       handler = async () => OK([fr]); await scanReceipt(file());
-      const first = { tick: r_foreign.checked, base: scan.foreignBase, left: scan.foreignLeft };
+      const first = { tick: r_foreign.checked, base: scan.foreignBase };
       handler = async () => OK([DRAFT()]); await rescan(file());      // the scan's own tick does not travel to the next single row
-      console.log(JSON.stringify({ first, second: { tick: r_foreign.checked, base: scan.foreignBase, left: scan.foreignLeft } }));
+      console.log(JSON.stringify({ first, second: { tick: r_foreign.checked, base: scan.foreignBase } }));
     """)
-    assert out["first"] == {"tick": True, "base": False, "left": True}
-    assert out["second"] == {"tick": False, "base": False, "left": False}
+    assert out["first"] == {"tick": True, "base": False}
+    assert out["second"] == {"tick": False, "base": False}
+
+
+# ------------------------------------------------------------------ page round 2 (PG1 to PG6, after the real-browser run)
+
+@needs_node
+def test_pg1_the_foreign_tick_of_a_row_comes_from_that_row_only_never_from_a_click_on_the_previous_one():
+    out = runc("""
+      const fr = DRAFT({ fields: { ...DRAFT().fields, is_foreign: true }, marks: { ...DRAFT().marks, country: "check" }, reasons: { country: "Vytlačená krajina nie je SK." } });
+      handler = async () => OK([DRAFT({ page: 1 }), fr, DRAFT({ page: 3 }), DRAFT({ page: 4 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const open = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i].click();
+      const back = () => scanShowList(false);
+      const res = {};
+      open(0); res.a = r_foreign.checked;
+      r_foreign.checked = true;                               // a stray click on the tick of row A
+      back(); r_foreign.checked = true;                       // and one while only the list is shown
+      open(1); res.b = [r_foreign.checked, !!noteOf("r_foreign")];
+      back(); open(2); res.c = [r_foreign.checked, !!noteOf("r_foreign")];
+      r_foreign.checked = true; back(); open(3); res.d = r_foreign.checked;
+      console.log(JSON.stringify(res));
+    """)
+    assert out == {"a": False, "b": [True, True], "c": [False, False], "d": False}
+
+
+@needs_node
+def test_pg1_with_only_the_list_shown_the_form_is_inert_and_after_a_save_it_is_inert_at_once():
+    out = runc("""
+      handler = async () => OK([DRAFT({ page: 1 }), DRAFT({ page: 2 })]);
+      await scanReceipt(file("application/pdf", 10));
+      const fields = () => document.getElementById("scan_fields");
+      const res = { list: fields().inert === true };
+      document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[0].click();
+      res.open = fields().inert === true;
+      await createRefuel();
+      res.afterSave = fields().inert === true;
+      scan.rows.forEach(r => { r.state = "skipped"; }); scanShowList(true);
+      res.nothingOpen = fields().inert === true;
+      console.log(JSON.stringify(res));
+    """)
+    assert out == {"list": True, "open": False, "afterSave": True, "nothingOpen": False}
+
+
+@needs_node
+def test_pg4_what_the_user_typed_in_the_odometer_before_the_first_row_stays_and_a_later_row_never_inherits_it():
+    out = runc("""
+      r_odo.value = "55000";
+      handler = async () => OK([DRAFT()]); await scanReceipt(file());                 // one receipt: opens at once
+      const single = r_odo.value;
+      r_odo.value = "55100"; handler = async () => OK([DRAFT({ page: 2 })]); await rescan(file());   // a replaced row: the odometer belonged to the old one
+      const replaced = r_odo.value;
+      scanReset(); r_odo.value = "60000";
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const btn = i => document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[i];
+      const list = r_odo.value; btn(0).click(); const first = r_odo.value;
+      scanShowList(true); btn(1).click();
+      console.log(JSON.stringify({ single, replaced, list, first, second: r_odo.value }));
+    """)
+    assert out == {"single": "55000", "replaced": "", "list": "60000", "first": "60000", "second": ""}
+
+
+@needs_node
+def test_pg6a_slovak_counts_and_no_stale_remaining_message_after_the_last_skip():
+    out = runc("""
+      const drafts = n => Array.from({ length: n }, (_, i) => DRAFT({ page: i + 1 }));
+      const res = [];
+      for (const n of [2, 3, 6]) {
+        scan.rows.forEach(r => { r.state = "skipped"; });
+        handler = async () => OK(drafts(n)); await rescan(file("application/pdf", 10));
+        document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[0].click();
+        await createRefuel(); res.push(document.getElementById("scan_msg").textContent);
+      }
+      scan.rows.forEach(r => { r.state = "skipped"; });                              // one row is left: skip it
+      scan.rows[2].state = ""; scanShowList(true); scanOpenRow(2);
+      scanShowMessage("Tankovanie bolo uložené. Zostáva 1 bloček.", false);
+      document.getElementById("scan_skip").click();
+      res.push(document.getElementById("scan_msg").textContent);
+      console.log(JSON.stringify(res));
+    """)
+    assert out[0] == "Tankovanie bolo uložené. Zostáva 1 bloček."
+    assert out[1] == "Tankovanie bolo uložené. Zostávajú 2 bločky." and out[2] == "Tankovanie bolo uložené. Zostáva 5 bločkov."
+    assert out[3] == ""
+
+
+@needs_node
+def test_pg6b_the_expired_login_message_goes_after_a_successful_login():
+    out = runc("""
+      handler = async () => resp(401, { detail: "x" });
+      await scanReceipt(file());
+      const before = document.getElementById("scan_msg").textContent;
+      scanClearLoginMessage();
+      const after = document.getElementById("scan_msg").textContent;
+      scanShowMessage("Iná správa", true); scanClearLoginMessage();
+      console.log(JSON.stringify({ before, after, other: document.getElementById("scan_msg").textContent }));
+    """)
+    assert out["before"].startswith("Prihlásenie vypršalo") and out["after"] == "" and out["other"] == "Iná správa"
+    assert "scanClearLoginMessage" in extract_function(SCRIPT, "enterApp")
+
+
+@needs_node
+def test_pg6c_the_busy_message_turns_neutral_when_the_countdown_ends_and_a_503_shows_the_server_text_once():
+    out = runq("""
+      handler = async () => resp(429, { detail: "x", busy: true, retry_after: 2 }, { "Retry-After": "2" });
+      await scanReceipt(file());
+      const during = { text: document.getElementById("scan_msg").textContent, error: document.getElementById("scan_msg").classList.contains("error") };
+      tick(); tick();
+      const after = { text: document.getElementById("scan_msg").textContent, error: document.getElementById("scan_msg").classList.contains("error"), disabled: document.getElementById("scan_btn").disabled };
+      handler = async () => resp(503, { detail: "Služba čítania bločkov je preťažená, skús to neskôr." }, { "Retry-After": "5" });
+      await scanReceipt(file());
+      console.log(JSON.stringify({ during, after, s503: document.getElementById("scan_msg").textContent, wait: document.getElementById("scan_wait").textContent }));
+    """)
+    assert out["during"]["error"] is True and out["after"] == {"text": "Môžeš skúsiť znova.", "error": False, "disabled": False}
+    assert out["s503"] == "Služba čítania bločkov je preťažená, skús to neskôr." and out["wait"] == "5 s"
+
+
+@needs_node
+def test_pg6d_an_unsupported_file_is_refused_before_the_replace_question():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      calls.length = 0;
+      await scanReceipt(file("image/heic", 100, "a.heic"));
+      console.log(JSON.stringify({ asked: !document.getElementById("scan_confirm").hidden, msg: document.getElementById("scan_msg").textContent, calls: calls.length, rows: scan.rows.length }));
+    """)
+    assert out == {"asked": False, "msg": "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.", "calls": 0, "rows": 2}
+
+
+@needs_node
+def test_pg6f_the_disabled_save_has_a_visible_hint_while_only_the_list_is_shown():
+    out = runc("""
+      handler = async () => OK([DRAFT(), DRAFT({ page: 2 })]); await scanReceipt(file("application/pdf", 10));
+      const hint = () => document.getElementById("scan_save_hint");
+      const res = { list: [hint().hidden, hint().textContent] };
+      document.getElementById("scan_list").byTag("button").filter(b => b.textContent === "Skontrolovať")[0].click();
+      res.open = hint().hidden;
+      console.log(JSON.stringify(res));
+    """)
+    assert out == {"list": [False, "Najprv vyber bloček zo zoznamu."], "open": True}
+
+
+@needs_node
+def test_pg6g_the_open_plan_button_sits_in_the_visible_message_line_of_the_dialog():
+    out = run_node("""
+const guideCtx = { planId: 5 };
+const allPlansCache = [{ id: 5, vehicle_id: 1, year: 2026, month: 12 }, { id: 6, vehicle_id: 1, year: 2026, month: 11 }];
+let activeModalId = "modal_refuel";
+const mk = () => ({ kids: [], appendChild(n) { this.kids.push(n); } });
+const lines = { modal_refuel_msg: mk() }; const action_status = mk();
+const document = { getElementById: id => lines[id] || null, createElement() { return { set className(v) {}, set textContent(v) {}, set type(v) {} }; }, createTextNode() { return {}; } };
+function announce() {} function openPlanInMonth() {}
+""", ["refuelPlanNotice", "announceRefuelElsewhere"], """
+      announceRefuelElsewhere({ month_plan_id: 6 });
+      const open = { dialog: lines.modal_refuel_msg.kids.length, hidden: action_status.kids.length };
+      activeModalId = null;
+      announceRefuelElsewhere({ month_plan_id: 6 });
+      console.log(JSON.stringify({ open, closed: { dialog: lines.modal_refuel_msg.kids.length, status: action_status.kids.length } }));
+    """)
+    assert out == {"open": {"dialog": 2, "hidden": 0}, "closed": {"dialog": 2, "status": 2}}

@@ -83,6 +83,7 @@ class State:
         self.saved = []
         self.scan_calls = 0
         self.delay = 0.0
+        self.refuse = 0
 
 
 def make_handler(state: State):
@@ -128,6 +129,8 @@ def make_handler(state: State):
                     state.scenario = query["scenario"][0]
                 if "scan" in query:
                     state.scan_on = query["scan"][0] != "off"
+                if "refuse" in query:
+                    state.refuse = int(query["refuse"][0])
                 if "delay" in query:
                     state.delay = float(query["delay"][0])
                 self.send_json({"ok": True, "scenario": state.scenario, "scan_on": state.scan_on, "scan_calls": state.scan_calls, "saved": len(state.saved), "saved_bodies": state.saved})
@@ -149,6 +152,8 @@ def make_handler(state: State):
                     self.send_json({"detail": "Čítanie bločkov nie je zapnuté."}, 404)
                 else:
                     self.send_json(scenario(state.scenario))
+            elif url.path == "/refuels" and state.refuse:
+                self.send_json({"detail": "Mesačný plán sa nenašiel."}, state.refuse)
             elif url.path == "/refuels":
                 data = json.loads(body or b"{}")
                 data["id"] = 100 + len(state.saved)

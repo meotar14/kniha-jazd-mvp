@@ -119,10 +119,10 @@ Postup:
 5. Po uložení sa vrátiš na zoznam a stav bločku je `uložené`. Bloček, ktorý nechceš, dáš `Preskočiť`; `Späť na zoznam` ho nechá neuložený. Pri návrate na zoznam, pri preskočení aj po uložení sa formulár vyprázdni, aby sa hodnoty jedného bločku nedostali k inému.
 
 Značky pri poliach:
-- `z bločku` (bežná, neutrálna značka): hodnota je z bločku a čítanie ju nepovažuje za sporú. Aj tak ju porovnaj.
+- `z bločku` (malá, pokojná značka v tlmených farbách, bez oranžovej): hodnota je z bločku a čítanie ju nepovažuje za sporú. Aj tak ju porovnaj. Veta `Porovnaj hodnoty s bločkom.` je v tom prípade tiež pokojná; oranžová je len vtedy, keď je niečo označené `skontroluj` alebo `chýba`.
 - `z bločku – skontroluj: …` (oranžová, výrazný rámik): čítanie si nie je isté; za dvojbodkou je dôvod. Takéto hodnoty VŽDY skontroluj podľa bločku.
 - `chýba` (prerušovaný rámik): hodnota sa na bločku nenašla alebo sa vynechala; pole je prázdne, vyplň ho sám.
-Značka zmizne, keď pole začneš upravovať. Pod `Z bločku` môžu byť aj upozornenia a stránka môže ukázať, že pre mesiac dátumu nemáš plán (`Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.`).
+Značka zmizne, keď pole začneš upravovať (alebo vyberieš deň v kalendári); odmietnuté uloženie ostatné značky nechá. Pod `Z bločku` môžu byť aj upozornenia a stránka môže ukázať, že pre mesiac dátumu nemáš plán (`Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.`).
 
 Čo znamenajú upozornenia a čo robiť:
 - Dátum sa nedá prečítať, je starý alebo v budúcnosti, alebo je na bločku viac rôznych dátumov (aj dátum tlače či splatnosti): dátum je prázdny alebo označený, vyber správny podľa bločku. Dátumy sa čítajú v poradí deň, mesiac, rok.
@@ -143,6 +143,8 @@ Nahradenie čítania a zatvorenie okna:
 Na čo sa nespoliehať:
 - Čítanie nie je dokonalé. Vždy skontroluj oranžové hodnoty a najlepšie aj ostatné.
 - Ten istý súbor prečítaný dvakrát môže dať iné hodnoty.
+- Slovo `Dátum tlače` samo na riadku nad dátumom sa rozpozná len vtedy, keď je riadok nad dátumom len tento popis.
+- Každý bloček na strane s viacerými krajinami je označený oranžovo pri krajine; tak je to určené.
 - Nesprávny dátum zo susedného bločku na strane s viacerými bločkami sa nezistí; pri takých stranách skontroluj dátum každého bločku.
 - Vrátenie vytlačené len s kladnými sumami a bez slova o vrátení sa nerozpozná. Pomlčka s medzerami po obyčajnom slove (`Suma - 69,39`) sa číta ako oddeľovač, nie ako mínus.
 - Zápis jednotky ako `ℓ` alebo iný nezvyčajný zápis dá označené litre (hodnota ostane). Veľké `SI` v texte (napríklad `NECHAJTE SI`) môže dať označenú krajinu.

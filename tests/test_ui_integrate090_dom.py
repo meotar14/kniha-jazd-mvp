@@ -35,7 +35,7 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     const out = (results[key] = {});
     const errors = [];
     async function open(scanOn = true) {
-      await ctl('scan=' + (scanOn ? 'on' : 'off') + '&scenario=one');
+      await ctl('refuse=0&scan=' + (scanOn ? 'on' : 'off') + '&scenario=one');
       const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 800 : 900 } });
       const page = await ctx.newPage();
       page.on('pageerror', e => errors.push(String(e)));
@@ -397,6 +397,142 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
     await shot(p, 'u11-invalid-date-from-scan');
     await p._ctx.close();
     } catch (e) { out.err_U11 = String(e).slice(0, 300); try { await p._ctx.close(); } catch (_) {} }
+
+    try {
+    // ---- page round 2 ----
+    const noteCount = page => page.evaluate(() => document.querySelectorAll('.scan-mark').length);
+    const centre = async (page, sel) => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel);
+    // PG1 (c): a double click on "Uložiť", a stray click on the tick and Tab while only the list is shown
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    const bodiesBefore = (await savedBodies()).length;
+    const sv = await p.evaluate(() => { const e = document.getElementById('r_save'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await p.mouse.click(sv.x, sv.y);
+    await p.waitForFunction(() => scan.current < 0 && /uložen/i.test(document.getElementById('scan_msg').textContent), null, { timeout: 8000 });
+    await p.mouse.click(sv.x, sv.y);                       // the second click of the double click, after the layout changed
+    const tickAt = await centre(p, '#r_foreign');
+    await p.mouse.click(tickAt.x, tickAt.y);               // and a stray one on the tick
+    await sleep(150);
+    out.pg1_list = await p.evaluate(() => ({ tick: r_foreign.checked, inert: document.getElementById('scan_fields').inert, active: document.activeElement && document.activeElement.id }));
+    await rowButton(p, 1);                                 // Trnava: not foreign
+    out.pg1_next = { tick: await p.evaluate(() => r_foreign.checked), note: await p.evaluate(() => !!document.getElementById('fe_r_foreign')), saved: (await savedBodies()).length - bodiesBefore };
+    await backToList(p);
+    await p.evaluate(() => document.getElementById('scan_btn').focus());
+    const tabbed = [];
+    for (let i = 0; i < 30; i++) { await p.keyboard.press('Tab'); tabbed.push(await p.evaluate(() => { const a = document.activeElement; return !!(a && a.closest && a.closest('#scan_fields')); })); }
+    out.pg1_tab_into_form = tabbed.some(Boolean);
+    await shot(p, 'pg1-list-inert');
+    await p._ctx.close();
+
+    // PG2: a refused save keeps every scan mark; editing one field clears only that mark
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'nodate');
+    await rowButton(p, 0);                                 // the date is missing: empty
+    const marksBefore = await noteCount(p);
+    await p.evaluate(() => document.getElementById('r_save').click());
+    await sleep(250);
+    out.pg2_empty_date = { before: marksBefore, after: await noteCount(p), error: await p.evaluate(() => (document.getElementById('fe_err_r_date') || {}).textContent || null), liters: !!(await p.evaluate(() => document.getElementById('fe_r_liters'))) };
+    await p.evaluate(`${vis('r_date')}.focus()`);
+    await p.keyboard.type('5.12.2026'); await p.keyboard.press('Tab'); await sleep(150);
+    await ctl('refuse=404');
+    await p.evaluate(() => document.getElementById('r_save').click());
+    await sleep(400);
+    out.pg2_server = { count: await noteCount(p), liters: await p.evaluate(() => !!document.getElementById('fe_r_liters')), price: await p.evaluate(() => !!document.getElementById('fe_r_price')), sticky: await p.evaluate(() => scan.rows[0].state), real: await real(p, 'r_date') };
+    await ctl('refuse=0');
+    const n0 = await noteCount(p);
+    await p.fill('#r_liters', '12');
+    out.pg2_edit_one = { dropped: n0 - await noteCount(p), liters: await p.evaluate(() => !!document.getElementById('fe_r_liters')), price: await p.evaluate(() => !!document.getElementById('fe_r_price')) };
+    // picking the day that is already selected is an edit of that field too
+    await scanOf(p, 'marks');
+    await rowButton(p, 0);
+    out.pg2_pick_before = await p.evaluate(() => !!document.getElementById('fe_r_date'));
+    await p.evaluate(() => document.querySelector('#r_date').previousElementSibling.querySelector('.u431-open').click()); await sleep(150);
+    await p.evaluate(() => document.querySelector('.u431-d[aria-selected="true"]').click()); await sleep(450);
+    out.pg2_pick_after = await p.evaluate(() => !!document.getElementById('fe_r_date'));
+    await p._ctx.close();
+
+    // PG3: a value read without doubt is calm (neutral note, nothing on the field, neutral banner); check and missing stay amber
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'marks');
+    const probe = (page, sel, prop, v) => page.evaluate(([sel, prop, v]) => { const d = document.createElement('div'); d.style[prop] = 'var(' + v + ')'; document.body.appendChild(d); const want = getComputedStyle(d)[prop]; d.remove(); return getComputedStyle(document.querySelector(sel))[prop] === want; }, [sel, prop, v]);
+    const calmInfo = async () => ({
+      banner_bg_warn: await probe(p, '.scan-compare', 'backgroundColor', '--warn-bg'), banner_color_warn: await probe(p, '.scan-compare', 'color', '--warn'),
+      note_color_warn: await probe(p, '#fe_r_date', 'color', '--warn'), note_bg_warn: await probe(p, '#fe_r_date', 'backgroundColor', '--warn-bg'),
+      note_color_muted: await probe(p, '#fe_r_date', 'color', '--muted'), note: await p.evaluate(() => document.getElementById('fe_r_date').textContent),
+      shadow: await p.evaluate(`getComputedStyle(${vis('r_date')}).boxShadow`), calmClass: await p.evaluate(() => document.querySelector('.scan-compare').classList.contains('scan-calm')),
+      text: await p.evaluate(() => document.querySelector('.scan-compare').textContent) });
+    await rowButton(p, 2);                                 // every mark ok
+    out.pg3_ok = await calmInfo();
+    await shot(p, 'pg3-calm');
+    await backToList(p);
+    await rowButton(p, 0);                                 // check marks
+    out.pg3_check = await calmInfo();
+    await shot(p, 'pg3-amber');
+    await p._ctx.close();
+
+    // PG4: what was typed in the odometer before the first row stays; later rows start clean
+    p = await open();
+    await openDialog(p);
+    await p.fill('#r_odo', '4321');
+    await scanOf(p, 'seven');
+    await rowButton(p, 0);
+    out.pg4_first = await p.evaluate(() => r_odo.value);
+    await backToList(p);
+    out.pg4_list = await p.evaluate(() => r_odo.value);
+    await rowButton(p, 1);
+    out.pg4_second = await p.evaluate(() => r_odo.value);
+    await p._ctx.close();
+    p = await open();
+    await openDialog(p);
+    await p.fill('#r_odo', '4321');
+    await scanOf(p, 'one');
+    out.pg4_single = await p.evaluate(() => r_odo.value);
+    await p._ctx.close();
+
+    // PG5: the calendar leaves with its dialog, with a scan and follows a value set by a script
+    p = await open();
+    await openDialog(p);
+    const opener = () => p.evaluate(() => document.querySelector('#r_date').previousElementSibling.querySelector('.u431-open').click());
+    await opener(); await sleep(150);
+    const title = await centre(p, '.u431-hd b');
+    await p.mouse.click(title.x, title.y);                 // the focus falls to the page inside the calendar
+    await p.keyboard.press('Escape'); await sleep(150);
+    out.pg5_esc = { pop: await popOpen(p), days: await p.evaluate(() => [...document.querySelectorAll('.u431-d')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && b.offsetParent !== null && !b.closest('[hidden]'); }).length), dialog: await dialogOpen(p) };
+    await opener(); await sleep(150);
+    await p.evaluate(() => { document.getElementById('r_date').value = '2026-11-05'; }); await sleep(100);
+    out.pg5_script = await p.evaluate(() => { const b = document.querySelector('.u431-d[aria-selected="true"]'); return { sel: b && b.dataset.iso, title: document.querySelector('.u431-hd b').textContent }; });
+    await closeBtn(p); await sleep(150);
+    out.pg5_close = await popOpen(p);
+    await openDialog(p);
+    await opener(); await sleep(150);
+    await ctl('scenario=one');
+    await p.setInputFiles('#scan_file', { name: 'r.png', mimeType: 'image/png', buffer: PNG });
+    await sleep(100);
+    out.pg5_scan = await popOpen(p);
+    await p.waitForFunction(() => !!document.getElementById('scan_readout'), null, { timeout: 8000 });
+    await sleep(300);
+    // PG6e: with one draft the form opens and the focus is in the date field
+    out.pg6e = await p.evaluate(() => { const a = document.activeElement; return { cls: a && a.className, id: a && a.id, inDate: !!(a && a.closest && a.closest('#r_date') === null && a === document.getElementById('r_date').previousElementSibling.querySelector('.u431-text')) }; });
+    // PG6i: the save button is in reach without scrolling the card
+    out.pg6i = await p.evaluate(() => { const b = document.getElementById('r_save').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: window.innerHeight, disabled: document.getElementById('r_save').disabled }; });
+    await shot(p, 'pg6i-save-reach');
+    // PG6h: today's day number is in the text colour
+    await opener(); await sleep(150);
+    out.pg6h = await p.evaluate(() => { const t = document.querySelector('.u431-d[aria-current="date"]'); const h = document.querySelector('.u431-hd b'); return t ? { day: getComputedStyle(t).color, text: getComputedStyle(h).color } : null; });
+    await p._ctx.close();
+
+    // PG6f and the form of the edit dialog: the hint beside the disabled save; the edit dialog has no sticky save
+    p = await open();
+    await openDialog(p);
+    await scanOf(p, 'seven');
+    out.pg6f = await p.evaluate(() => { const h = document.getElementById('scan_save_hint'); const r = h.getBoundingClientRect(); return { text: h.textContent, shown: !h.hidden && r.height > 0, disabled: document.getElementById('r_save').disabled }; });
+    await p.evaluate(async () => { closeModalById('modal_refuel'); });
+    await p._ctx.close();
+    } catch (e) { out.err_PG = String(e).slice(0, 400); try { await p._ctx.close(); } catch (_) {} }
     out.errors = errors;
   }
   await browser.close();
@@ -473,7 +609,7 @@ def test_b_check_mark_shows_on_the_visible_field(r):
 @needs_browser
 def test_b_missing_and_ok_marks_show_on_the_visible_field(r):
     assert "scan-missing" in r["b_missing"]["cls"] and r["b_missing"]["note"] == "chýba" and r["b_missing"]["borderStyle"] == "dashed"
-    assert "scan-ok" in r["b_ok"]["cls"] and r["b_ok"]["note"] == "z bločku" and r["b_ok"]["shadow"] != "none"
+    assert "scan-ok" in r["b_ok"]["cls"] and r["b_ok"]["note"] == "z bločku" and r["b_ok"]["shadow"] == "none"   # page round 2 (PG3): an ok mark is calm, no ring on the field
 
 
 @needs_browser
@@ -514,13 +650,10 @@ def _order(seq, wanted):
 @needs_browser
 def test_c_tab_order_with_the_list_shown(r):
     seq = r["c_tabs_list"]
-    # button, list buttons ... "Ďalší", then the form with the calendar button after the date field
-    assert _order(seq, ["#scan_next", "text:r_date", "cal:r_date"])
-    # round 1 (U2): with only the list shown the save button is off, so Tab skips it
-    for need in ("text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo"):
-        assert need in seq, (need, seq)
-    assert "#r_save" not in seq
-    assert _order(seq, ["text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo"])
+    # button, list buttons ... "Ďalší"; page round 2 (PG1): the form is inert while only the list is shown, so Tab never enters it
+    assert "#scan_next" in seq or "#scan_btn" in seq, seq
+    for banned in ("text:r_date", "cal:r_date", "#r_liters", "#r_price", "#r_city", "#r_foreign", "#r_odo", "#r_save", "#r_vehicle"):
+        assert banned not in seq, (banned, seq)
 
 
 @needs_browser
@@ -644,3 +777,56 @@ def test_u11_an_impossible_date_from_the_scan_empties_the_field_with_a_check_mar
     assert u11["text"] == "" and u11["real"] == ""
     assert "scan-check" in u11["mark"]["cls"] and u11["mark"]["note"] == "z bločku – skontroluj: Dátum z bločku nie je platný dátum."
     assert "Dátum z bločku nie je platný dátum." in u11["notes"]
+
+
+# ---- page round 2 (PG1 to PG6, after the real-browser run of the owner) ----
+@needs_browser
+def test_pg_no_runner_error(r):
+    assert "err_PG" not in r, r.get("err_PG")
+
+
+@needs_browser
+def test_pg1_a_double_click_on_save_and_a_stray_click_never_tick_the_next_row(r):
+    assert r["pg1_list"]["tick"] is False and r["pg1_list"]["inert"] is True
+    assert r["pg1_next"] == {"tick": False, "note": False, "saved": 1}
+    assert r["pg1_tab_into_form"] is False
+
+
+@needs_browser
+def test_pg2_a_refused_save_keeps_every_scan_mark_and_editing_one_field_clears_only_that_one(r):
+    e = r["pg2_empty_date"]
+    assert e["after"] == e["before"] and e["error"] == "Vyber dátum tankovania." and e["liters"] is True
+    s = r["pg2_server"]
+    assert s["liters"] is True and s["price"] is True and s["sticky"] == "" and s["real"] == "2026-12-05"
+    assert r["pg2_edit_one"] == {"dropped": 1, "liters": False, "price": True}
+    assert r["pg2_pick_before"] is True and r["pg2_pick_after"] is False
+
+
+@needs_browser
+def test_pg3_a_value_read_without_doubt_is_calm_and_check_stays_amber(r):
+    ok, check = r["pg3_ok"], r["pg3_check"]
+    assert ok["note"] == "z bločku" and ok["note_color_warn"] is False and ok["note_bg_warn"] is False and ok["note_color_muted"] is True
+    assert ok["shadow"] == "none" and ok["calmClass"] is True and ok["banner_bg_warn"] is False and ok["banner_color_warn"] is False
+    assert ok["text"] == "Porovnaj hodnoty s bločkom."
+    assert check["calmClass"] is False and check["banner_bg_warn"] is True and check["banner_color_warn"] is True
+    assert check["note_color_warn"] is True and check["shadow"] != "none"
+
+
+@needs_browser
+def test_pg4_the_odometer_typed_before_the_scan_stays_on_the_first_row_only(r):
+    assert (r["pg4_first"], r["pg4_list"], r["pg4_second"], r["pg4_single"]) == ("4321", "", "", "4321")
+
+
+@needs_browser
+def test_pg5_the_calendar_leaves_with_escape_dialog_and_scan_and_follows_a_script(r):
+    assert r["pg5_esc"] == {"pop": False, "days": 0, "dialog": True}
+    assert r["pg5_script"]["sel"] == "2026-11-05" and "11" in r["pg5_script"]["title"] or "novem" in r["pg5_script"]["title"].lower()
+    assert r["pg5_close"] is False and r["pg5_scan"] is False
+
+
+@needs_browser
+def test_pg6_focus_in_the_date_field_save_in_reach_hint_and_today_colour(r):
+    assert r["pg6e"]["inDate"] is True
+    assert r["pg6i"]["disabled"] is False and r["pg6i"]["bottom"] <= r["pg6i"]["h"] and r["pg6i"]["top"] >= 0
+    assert r["pg6h"] and r["pg6h"]["day"] == r["pg6h"]["text"]
+    assert r["pg6f"] == {"text": "Najprv vyber bloček zo zoznamu.", "shown": True, "disabled": True}
