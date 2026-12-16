@@ -77,7 +77,7 @@ def model_object(t, text):
     price_decimals = 3 if t["currency"] == "EUR" else 2
     return {"date_text": printed_date(t["date"], flat), "quantity_text": printed_number(t["quantity"], flat), "quantity_unit": t["unit"],
             "unit_price_text": printed_number(t["quantity_price"], flat, price_decimals), "total_text": printed_number(t["total"], flat),
-            "currency": t["currency"], "country_printed": printed_country(t["locale"], text), "city": None, "fuel_type": t["fuel_type"]}
+            "discount_text": None, "paid_text": None, "currency": t["currency"], "country_printed": printed_country(t["locale"], text), "city": None, "fuel_type": t["fuel_type"]}
 
 
 def expectation(t, receipts):
