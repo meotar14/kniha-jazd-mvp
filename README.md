@@ -233,10 +233,6 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), do 30 znakov pred dátumom na TOM ISTOM riadku označí dátum oranžovo.
 - Hlavička v dvoch stĺpcoch, napríklad `Dátum | Splatnosť` nad dvoma dátumami, označí oranžovo oba dátumy (stránka nerozlíši stĺpce).
 - `Zmena <suma> <dátum>` na JEDNOM riadku (vrátené drobné pred dátumom) označí dátum oranžovo.
-- Prvé odmietnuté uloženie na úzkom telefóne môže červený riadok hore prekryť odmietnuté pole dátumu; pri druhom odmietnutí je pole vo výreze správne. Text chyby je čitateľný a pole je o kúsok nižšie.
-- Červený riadok, ktorý prišiel zo servera pri odmietnutí uloženia (napríklad kapacita nádrže alebo chýbajúci mesačný plán), ostane zobrazený aj pri otvorení iného bločku alebo po novom čítaní, až kým sa nepokúsiš uložiť znova, neupravíš označené pole alebo nezavrieš okno. Netýka sa to uloženia: iný bloček sa uloží len tvojím stlačením.
-- Dvojklik alebo dvojité ťuknutie na `Skontrolovať` alebo `Ďalší` nič neuloží ani nepreskočí (druhé ťuknutie sa počas 400 ms ignoruje), ale kurzor potom nie je v otvorenom riadku: klikni do poľa alebo stlač Tab.
-- Kliknutie do textového poľa dátumu jeho obsah neoznačí: nový dátum píš po vymazaní starého (alebo označ všetko), inak sa uloženie odmietne s upozornením a nič chybné sa neuloží.
 - Pri konci dvojstĺpcového okna na počítači maska pod tlačidlom uloženia môže orezať dolný okraj rámika (zameranie klávesnicou) tlačidiel `Preskočiť` a `Späť na zoznam`.
 - Čistenie pamäte po čítaní: bloček sa nikam neukladá a po skončení požiadavky sa uvoľní; pamäť sa uvoľní, nie vynuluje, a systém môže stránky ponechať procesu (best effort). Odmietnuté nahratie (napríklad zlý typ súboru) môže zostať v pamäti webového servera najviac do zatvorenia spojenia (niekoľko sekúnd).
 
