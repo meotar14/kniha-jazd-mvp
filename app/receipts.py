@@ -12,6 +12,7 @@ import functools
 import gc
 import hashlib
 import itertools
+import math
 import re
 import unicodedata
 from datetime import date, timedelta
@@ -43,6 +44,8 @@ WARNING_TEXTS = {
     "not_in_text": "Hodnota sa v texte bločku nenašla, vynechala sa.",
     "country_not_in_text": "Krajina sa v texte bločku nenašla, zahraničie sa neoznačilo.",
     "foreign_receipt": "Na bločku je iná krajina než Slovensko, skontroluj označenie zahraničia.",
+    "discount_check": "Na bločku je zľava, skontroluj zaplatenú sumu.",
+    "slip_duplicate": "Možný duplikát potvrdenky z terminálu (rovnaká suma, bez litrov), skontroluj ho.",
     "negative_amount": "Bloček obsahuje zápornú sumu (vrátenie?), skontroluj ho.",
     "refund_wording": "Na bločku je storno alebo vrátenie, skontroluj ho.",
     "currency_conflict": "Na strane je viac mien, skontroluj sumu.",
@@ -63,6 +66,7 @@ REASON_TEXTS = {
     "arith": "Litre × cena sa nerovnajú sume.",
     "negative": "Bloček obsahuje zápornú sumu.",
     "refund": "Na bločku je storno alebo vrátenie.",
+    "slip_duplicate": "Možný duplikát potvrdenky z terminálu.",
     "currency_conflict": "Na strane je viac mien.",
     "country_uncertain": "Na strane je viac krajín.",
     "ambiguous": "Číslo sa dá prečítať viacerými spôsobmi.",
@@ -664,12 +668,19 @@ def country_in_text(iso: str, ocr_text) -> bool:
 
 
 PAGE_MEMO_SIZE = 64
+_MEMO_STORES: list = []          # every page memo store: cleared at the end of each scan (the real lifetime is ONE request)
+
+
+def clear_page_memos() -> None:
+    for store in _MEMO_STORES:
+        store.clear()
 
 
 def _page_memo(fn):
     """Memo of a page-level fact (`str` -> frozenset) for the 40 receipts of ONE page. PRIVACY: the key is a 16-byte one-way digest
     of the page, only the small result set is kept, not the OCR text; at most PAGE_MEMO_SIZE entries."""
     store: dict = {}
+    _MEMO_STORES.append(store)
 
     @functools.wraps(fn)
     def wrapper(text: str):
@@ -757,8 +768,9 @@ def _currency_families(ocr_text: str) -> frozenset:
 
 
 # ---------------------------------------------------------------- the model reply (strict)
-RECEIPT_KEYS = ("date_text", "quantity_text", "quantity_unit", "unit_price_text", "total_text", "currency",
-                "country_printed", "city", "fuel_type")
+RECEIPT_KEYS = ("date_text", "quantity_text", "quantity_unit", "unit_price_text", "total_text", "discount_text", "paid_text",
+                "currency", "country_printed", "city", "fuel_type")
+OPTIONAL_KEYS = ("discount_text", "paid_text")      # required in the model schema, but a reply without them is read as null
 MAX_NON_FUEL = 1000
 ALLOWED_UNITS = ("l", "kg", "kWh", "other", None)
 
@@ -803,15 +815,149 @@ def parse_extraction(text: str) -> tuple[list[dict], int]:
         if not isinstance(item, dict):
             raise SchemaError()
         clean = {}
-        if any(key not in item for key in RECEIPT_KEYS) or item["quantity_unit"] not in ALLOWED_UNITS:
+        if any(key not in item for key in RECEIPT_KEYS if key not in OPTIONAL_KEYS) or item.get("quantity_unit") not in ALLOWED_UNITS:
             raise SchemaError()
         for key in RECEIPT_KEYS:
-            value = item[key]
+            value = item.get(key)
             if value is not None and not isinstance(value, str):
                 raise SchemaError()
             clean[key] = value[:MAX_TEXT_CHARS] if isinstance(value, str) else None
         receipts.append(clean)
     return receipts, min(non_fuel, MAX_NON_FUEL)
+
+
+# ---------------------------------------------------------------- discount and paid amount
+MAX_AMOUNT = 1e9               # an amount above this is no amount
+CENT_TOLERANCE = 0.02          # rounding of printed cents; the line arithmetic keeps its own, wider tolerance
+
+
+def _money(value: float) -> str:
+    return f"{value:.2f}".replace(".", ",")
+
+
+def _cents(value):
+    """Integer cents of a finite, sane amount; None for anything else (a bad number is simply not an amount, never an OverflowError)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) > MAX_AMOUNT:
+        return None
+    return round(value * 100)
+
+
+def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False):
+    """PURE. `total` = the fuel line as printed (BEFORE a discount); `discount` = |amount| of the discount line the model named
+    (None when the number cannot be read); `discount_named` = the model named a discount line that really is on the page;
+    `paid` = the printed amount actually charged (None when not clearly printed); `roles` = the page structure confirms where
+    the discount and the paid amount stand. Returns None (no discount involved) or {"total", "reason"}: the price to prefill
+    and a fixed Slovak reason built from printed numbers only (never from model text). INVARIANT: a total the discount logic
+    touched is NEVER calm, the caller marks it amber; `roles` only chooses the wording, the number is the same."""
+    if _cents(paid) is None or paid <= 0:
+        paid = None                                            # `Vrátiť 0,00` is no paid amount
+    if discount_named and discount is not None and (_cents(discount) is None or discount <= 0.004):
+        discount_named, discount = (discount is not None and _cents(discount) is None), None      # `Zľava 0,00` is no discount; a huge one is unreadable
+    if discount_named:
+        if discount is None:
+            return {"total": total, "reason": "Na bločku je zľava, jej výšku sa nepodarilo prečítať."}
+        if discount >= total:
+            return {"total": total, "reason": f"Zľava na bločku ({_money(discount)}) nie je menšia než cena riadku paliva ({_money(total)})."}
+        net = total - discount
+        if paid is None:
+            return {"total": net, "reason": "Na bločku je zľava, zaplatená suma nie je jasne vytlačená."}
+        if _cents(net) == _cents(paid):                                    # EXACT cents
+            if roles:
+                return {"total": paid, "reason": f"Na bločku je zľava: cena riadku {_money(total)} − zľava {_money(discount)} = {_money(net)}; "
+                                                 f"zaplatená suma na bločku je {_money(paid)}. Skontroluj."}
+            return {"total": paid if paid >= discount else total,           # a paid amount below the discount is not plausible: keep the fuel price
+                    "reason": f"Na bločku je zľava, ale jej poloha sa nedala overiť: cena riadku {_money(total)} − zľava "
+                              f"{_money(discount)} = {_money(net)}, zaplatená suma {_money(paid)}. Skontroluj."}
+        return {"total": net, "reason": f"Zľava na bločku; cena po zľave je {_money(net)}, zaplatené je iná suma ({_money(paid)})."}
+    if paid is not None and paid < total - CENT_TOLERANCE:
+        return {"total": paid, "reason": f"Zaplatená suma ({_money(paid)}) je nižšia než cena riadku paliva ({_money(total)})."}
+    return None
+
+
+_PERCENT = re.compile(r"(?<![\d.,])\d{1,15}(?:[.,]\d{1,15})?\s*%")
+
+
+def _amount(text, ocr_text):
+    """A model amount string that must stand on the page: (value, state) with state 'none' (absent / not on the page / only a
+    percentage), 'unreadable' (on the page, no single reading) or 'ok'. Sign tolerant (a discount is printed with or without a minus)."""
+    if not isinstance(text, str) or not text.strip():
+        return None, "none"
+    text = _PERCENT.sub(" ", norm_page(text))
+    if not re.search(r"\d", text) or not evidence(text, ocr_text, "number"):
+        return None, "none"
+    if number_unreadable(text):
+        return None, "unreadable"
+    candidates = number_candidates(text)
+    return (abs(candidates[0]), "ok") if len(candidates) == 1 and _cents(candidates[0]) is not None else (None, "unreadable")
+
+
+_AMOUNT = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?(?![.,]?\d)")   # a date or a time is no amount
+
+
+MAX_LINE_CHARS = 200           # a longer line holds no amounts (OCR noise, a hostile page)
+MAX_AMOUNT_DIGITS = 15
+
+
+@_page_memo
+def _line_amounts(page: str) -> tuple:
+    """Per line of the normalised page: ((start, end, candidates), ...) of its AMOUNTS (numeric tokens with a decimal part, a
+    percentage such as `23%` is not an amount). Structure only, no word is read. Computed once per page (the memo keeps
+    numbers and offsets, never text)."""
+    out, pos = [], 0
+    for line in page.split("\n"):
+        items = ()
+        if len(line) <= MAX_LINE_CHARS:
+            masked = _PERCENT.sub(lambda m: " " * len(m.group(0)), line)
+            items = tuple((pos + m.start(), pos + m.end(), tuple(number_candidates(m.group(0)))) for m in _AMOUNT.finditer(masked)
+                          if re.search(r"[.,]\d", m.group(0)) and len(re.sub(r"\D", "", m.group(0))) <= MAX_AMOUNT_DIGITS)
+        out.append(items)
+        pos += len(line) + 1
+    return tuple(out)
+
+
+def _is(candidates, value) -> bool:
+    cents = _cents(value)
+    return cents is not None and any(_cents(c) == cents for c in candidates)
+
+
+def _fuel_line(lines, total):
+    return next((i for i, items in enumerate(lines) if any(_is(c, total) for _, _, c in items)), None)
+
+
+def roles_ok(page: str, total: float, discount: float, paid: float) -> bool:
+    """STRUCTURAL role evidence (language independent): the discount stands ALONE on a line (a label, a percentage and a
+    currency may share it) AFTER the fuel line, the paid amount stands alone on a line AFTER the discount line, and the fuel
+    price is not printed again alone after the fuel line (that would be the price paid). A VAT row with several amounts never
+    qualifies; the safe direction is amber."""
+    lines = _line_amounts(page)
+    fuel = _fuel_line(lines, total)
+    if fuel is None:
+        return False
+
+    def alone(i, value):
+        return len(lines[i]) == 1 and _is(lines[i][0][2], value)
+    d = next((i for i in range(fuel + 1, len(lines)) if alone(i, discount)), None)
+    if d is None:
+        return False
+    if next((i for i in range(d + 1, len(lines)) if alone(i, paid)), None) is None:
+        return False
+    return not any(alone(i, total) for i in range(fuel + 1, len(lines)))
+
+
+def negative_adjustments(page: str, total: float) -> list:
+    """Model-independent backstop: amounts printed with a MINUS sign (the sign rules of `_sign_at`), 0 < x < total, alone on a
+    line AFTER the fuel line (the whole page when the fuel line cannot be found). Zero amounts never count."""
+    lines = _line_amounts(page)
+    fuel = _fuel_line(lines, total)
+    found = []
+    for items in lines[0 if fuel is None else fuel + 1:]:            # no fuel line found (a merged long line): the whole page, never silence
+        if len(items) == 1 and items[0][2] and 0.004 < abs(items[0][2][0]) < total and _sign_at(page, items[0][0], items[0][1]):
+            found.append(abs(items[0][2][0]))
+    return found
+
+
+def _on_page(page: str, value: float) -> bool:
+    return any(_is(c, value) for items in _line_amounts(page) for _, _, c in items)
 
 
 # ---------------------------------------------------------------- the draft
@@ -827,6 +973,7 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     codes: list[str] = []                     # warning codes in order, deduplicated at the end
     marks: dict[str, str] = {}
     cause: dict[str, str] = {}
+    reason_extra: dict[str, str] = {}
     dropped: set[str] = set()
 
     def text_of(key):
@@ -963,6 +1110,34 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
             if marks.get(name) == "ok":
                 marks[name], cause[name] = "check", "currency_missing"
         codes.append("currency_missing")
+    # discount and paid amount: the price the owner PAID, never silently the price before a discount (after the currency
+    # rule: a non-EUR page has no total here and gets no discount code)
+    seen_total = texts["total_text"]
+    refund = r["status"] == "negative" or refund_wording(ocr_text)
+    if r["status"] == "fit" and t is not None and not refund and "total_text" not in too_many:
+        discount, d_state = _amount(raw.get("discount_text"), ocr_text)
+        paid, p_state = _amount(raw.get("paid_text"), ocr_text)
+        if p_state != "ok" or ocr_sign(raw.get("paid_text"), ocr_text) == "negative":
+            paid = None
+        settled = None
+        if discount is not None and paid is not None and _cents(t - discount) == _cents(paid):
+            settled = settle_discount(t, discount, True, paid, roles_ok(page, t, discount, paid))
+        else:
+            settled = settle_discount(t, discount, d_state != "none", paid)
+        if settled is None:
+            found = negative_adjustments(page, t)                 # the model named nothing usable: the page's own negative amount
+            if found:
+                net = round(t - found[0], 2)
+                settled = {"total": net if _on_page(page, net) else t,
+                           "reason": f"Na bločku je záporná suma ({_money(found[0])}); cena po tejto sume by bola {_money(net)}, riadok paliva je {_money(t)}."}
+        if settled is not None:                                   # a total the discount logic touched is NEVER calm
+            t = settled["total"]
+            if paid is not None and _cents(t) == _cents(paid):
+                seen_total = raw.get("paid_text")
+            if marks.get("total") == "ok":
+                marks["total"], cause["total"] = "check", "discount"
+                reason_extra["total"] = settled["reason"]
+            codes.append("discount_check")
     for name, key in (("liters", "quantity_text"), ("unit_price", "unit_price_text"), ("total", "total_text")):
         if key in dropped:
             marks[name], cause[name] = "check", "not_in_text"
@@ -1025,14 +1200,14 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
             warnings.append({"code": code, "text": CURRENCY_WARNING.format(code=code[len("currency_"):])})
         else:
             warnings.append({"code": code, "text": WARNING_TEXTS[code]})
-    reasons = {name: REASON_TEXTS[cause.get(name, "missing" if mark == "missing" else "not_in_text")]
+    reasons = {name: reason_extra[name] if cause.get(name) == "discount" else REASON_TEXTS[cause.get(name, "missing" if mark == "missing" else "not_in_text")]
                for name, mark in marks.items() if mark != "ok"}
     shown_currency = currency if currency_known else None
     return {
         "fields": {"refuel_date": refuel_date, "liters": _round(q, 3), "total_price_eur": _round(t, 2),
                    "location_city": city, "is_foreign": is_foreign},
         "seen": {"date_text": clean_text(texts["date_text"], SEEN_MAX_CHARS), "quantity_text": clean_text(texts["quantity_text"], SEEN_MAX_CHARS),
-                 "unit_price_text": clean_text(texts["unit_price_text"], SEEN_MAX_CHARS), "total_text": clean_text(texts["total_text"], SEEN_MAX_CHARS),
+                 "unit_price_text": clean_text(texts["unit_price_text"], SEEN_MAX_CHARS), "total_text": clean_text(seen_total, SEEN_MAX_CHARS),
                  "currency": shown_currency, "fuel_type": clean_text(raw.get("fuel_type"), 40), "country_printed": seen_country, "city": city},
         "marks": marks, "reasons": reasons, "warnings": warnings,
     }
@@ -1269,7 +1444,14 @@ SYSTEM_PROMPT = (
     "shift date or due date. quantity_text = the fuel quantity (labels: Množstvo, Množství, Litre, Liter, Menge, Erogato, "
     "Quantità, Qty); quantity_unit = l, kg, kWh or other. unit_price_text = price per litre / per unit (Cena/l, Preis/l, "
     "EUR/Liter, Prezzo/l). total_text = the amount of the FUEL line itself (Spolu, Celkem, Betrag, Importo, Totale), NOT the "
-    "total of a basket that also contains other goods. currency as printed (EUR, CZK, Kč, €). country_printed = ISO 3166 "
+    "total of a basket that also contains other goods, and BEFORE any discount (the price on the fuel line as printed there). "
+    "discount_text = the discount amount applied to the fuel purchase, exactly as printed, in any wording or language, with "
+    "or without a minus sign (a percentage next to it is not the amount); it is the adjustment line between the fuel line "
+    "and the total line, NOT a loyalty-points summary below the payment block; null when there is no discount; when several "
+    "discount lines concern the fuel give the printed sum of them if one is printed, otherwise the single largest line. "
+    "paid_text = the final amount actually charged for the receipt, exactly as printed (the amount to pay or paid by card, "
+    "for example Cena celkom, K úhrade, Na úhradu, Zu zahlen, Gesamtbetrag, Da pagare, Totale, Total due), null when it "
+    "is not clearly printed. currency as printed (EUR, CZK, Kč, €). country_printed = ISO 3166 "
     "two-letter code ONLY when a country name, an address with country, or a VAT id prefix is printed, otherwise null. "
     "city = city or town printed in the receipt header. fuel_type as printed.")
 _STRING = {"type": ["string", "null"]}
@@ -1281,7 +1463,8 @@ RESPONSE_FORMAT = {"type": "json_schema", "json_schema": {"name": "fuel_receipts
             "properties": {
                 "date_text": _STRING, "quantity_text": _STRING,
                 "quantity_unit": {"type": ["string", "null"], "enum": ["l", "kg", "kWh", "other", None]},
-                "unit_price_text": _STRING, "total_text": _STRING, "currency": _STRING, "country_printed": _STRING,
+                "unit_price_text": _STRING, "total_text": _STRING, "discount_text": _STRING, "paid_text": _STRING,
+                "currency": _STRING, "country_printed": _STRING,
                 "city": _STRING, "fuel_type": _STRING},
             "required": list(RECEIPT_KEYS)}},
         "non_fuel_count": {"type": "integer"}},
@@ -1406,8 +1589,9 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
         non_fuel_total += non_fuel
         if len(drafts) + len(receipts) > MAX_RECEIPTS_PER_UPLOAD:          # BEFORE any draft is built
             raise ScanError(422, MSG["too_many"])
-        for index, raw in enumerate(receipts, start=1):
-            drafts.append(build_draft(raw, text, today, number, index, len(receipts), cut))
+        page_drafts = [build_draft(raw, text, today, number, index, len(receipts), cut) for index, raw in enumerate(receipts, start=1)]
+        mark_slip_duplicates(page_drafts)
+        drafts.extend(page_drafts)
     if page_errors and len(page_errors) == len(results):
         if all(isinstance(r, UpstreamError) and r.kind == "timeout" for r in results):
             raise upstream_to_scan_error(results[0])
@@ -1429,6 +1613,21 @@ async def _scan(request: Request, cfg, body: bytes, mime: str, stats: dict) -> d
     stats["check"] = sum(1 for d in drafts for m in d["marks"].values() if m == "check")
     stats["missing"] = sum(1 for d in drafts for m in d["marks"].values() if m == "missing")
     return {"drafts": drafts, "non_fuel_skipped": non_fuel_total, "pages": len(texts), "page_errors": page_errors}
+
+
+def mark_slip_duplicates(page_drafts: list) -> None:
+    """A card-terminal slip photographed above the receipt can come back as a second receipt: same page, same total as another
+    draft of that page, no litres and no unit price (a slip has a date and an amount only). That draft becomes amber, an earlier
+    reason of the total is kept; nothing is dropped."""
+    for draft in page_drafts:
+        total = draft["fields"]["total_price_eur"]
+        if total is None or draft["fields"]["liters"] is not None or draft["seen"].get("unit_price_text") is not None:
+            continue
+        if any(o is not draft and o["fields"]["liters"] is not None and o["fields"]["total_price_eur"] == total for o in page_drafts):
+            draft["marks"]["total"] = "check"
+            draft["reasons"].setdefault("total", REASON_TEXTS["slip_duplicate"])
+            if not any(w["code"] == "slip_duplicate" for w in draft["warnings"]):
+                draft["warnings"].append({"code": "slip_duplicate", "text": WARNING_TEXTS["slip_duplicate"]})
 
 
 class ClientGone(Exception):
@@ -1458,8 +1657,10 @@ def _forget_the_scan() -> None:
     no slot never get here (a full collection stops the event loop). (1) httpx leaves a reference cycle behind every call (response <->
     its bound stream, request, timer) that holds the outgoing request, i.e. the base64 receipt image, until the next full
     garbage collection: collect it now. (2) `re` caches compiled patterns that were built from model-returned values
-    (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules)."""
+    (city, amounts, dates): drop that transient cache (module-level compiled patterns are held by the modules). (3) the page
+    memos hold the numbers of up to PAGE_MEMO_SIZE pages: clear them, their lifetime is one request."""
     re.purge()
+    clear_page_memos()
     gc.collect()
 
 
