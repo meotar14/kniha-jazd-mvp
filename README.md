@@ -219,6 +219,10 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 ### Známe obmedzenia
 - Zľava vytlačená BEZ znamienka mínus a bez toho, aby ju model našiel, sa nedá rozpoznať (kód nečíta slová): suma ostane cenou riadku paliva bez označenia.
 - Zľava: bloček s dvoma rôznymi zľavovými riadkami k palivu alebo so zľavou za body zaplatenou zvlášť sa môže ukázať ako označená suma (model dá jednu zľavu, zaplatená suma je iná); riadok paliva, ktorého suma je už po zľave a cena za liter pred zľavou, sa nerozpozná ako zľava a ostane označený pre nesúlad litre × cena. Potvrdenka z terminálu vrátená modelom ako druhý bloček (rovnaká suma, bez litrov) je označená ako možný duplikát, nie zahodená.
+- Ak model zamení zľavu a zaplatenú sumu (napríklad zľava 71,00 a zaplatené 9,00 pri riadku paliva 80,00), cena sa predvyplní ako rozdiel riadku a zľavy (tu 9,00), vždy označená na kontrolu (oranžová); text označenia vtedy neuvádza čísla ("zaplatená suma nie je jasne vytlačená"). Hodnotu treba porovnať s bločkom.
+- Dva bločky na jednej strane (alebo fotke) s rovnakou sumou riadku paliva na cent: bloček BEZ zľavy môže dostať cenu po zľave toho druhého (označenú na kontrolu, s textom o zápornej sume); ostatné polia sú v poriadku.
+- V zozname bločkov a v prehľade "Spolu" sa ukazuje cena riadku paliva tak, ako je vytlačená na bločku (napr. 80,00); pole ceny vo formulári má zaplatenú sumu (71,00). Vysvetlenie je v texte označenia pri cene.
+- Keď model vráti základ DPH namiesto sumy paliva (napr. 57,72), cena sa predvyplní tak, ako ju model vrátil, označená na kontrolu pre nesúlad litre × cena (rovnako ako v 0.9.0).
 - Na strane s bločkami z viacerých krajín stránka nevie povedať, ktorý bloček je zahraničný: krajina je označená na kontrolu a políčko `Tankovanie v zahraničí` sa nenastaví samo.
 - Zlý dátum zo susedného bločku na strane s viacerými bločkami sa nezistí.
 - Doklad o vrátení (storno), na ktorom sú sumy vytlačené bez znamienka a bez slova o vrátení, sa nerozpozná.
