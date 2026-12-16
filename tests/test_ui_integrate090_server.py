@@ -69,6 +69,8 @@ def scenario(name: str) -> dict:
                 draft(1, 2, None, 40.0, None, "Trnava", warnings=[{"code": "date_invalid", "text": "Dátum na bločku sa nepodarilo prečítať."}]),
                 draft(2, 1, "2026-12-09", 33.3, 55.9, "Nitra", duplicate={"refuel_id": 12, "month_plan_id": 7})]
         return {"drafts": rows, "non_fuel_skipped": 0, "pages": 2, "page_errors": []}
+    if name == "cut":   # 0.9.2 round 2: every field fine, only the server warning of a page with a cut text
+        return {"drafts": [draft(1, 1, warnings=[{"code": "page_text_cut", "text": "Text strany bol príliš dlhý, časť sa nečítala."}])], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "baddate":
         return {"drafts": [draft(1, 1, "2026-02-31", 41.23, 69.4, "Bratislava")], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "nodate":
