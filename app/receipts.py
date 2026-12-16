@@ -855,8 +855,10 @@ def settle_discount(total: float, discount, discount_named: bool, paid, roles: b
         paid = None                                            # `Vrátiť 0,00` is no paid amount
     if discount_named and discount is not None and (_cents(discount) is None or discount <= 0.004):
         discount_named, discount = (discount is not None and _cents(discount) is None), None      # `Zľava 0,00` is no discount; a huge one is unreadable
-    if discount_named and discount is not None and not signed and _cents(total) is not None and _cents(discount) >= _cents(total):
-        discount_named, discount = False, None                 # a discount that is not smaller than the fuel line (exact cents) is no discount of it (the model took the total line): as if none was named
+    if discount_named and not signed and _cents(total) is not None:
+        paid_in_full = paid is not None and _cents(paid) == _cents(total)      # nothing reduced the line, whatever the model named (even an unreadable number)
+        if paid_in_full or (discount is not None and _cents(discount) >= _cents(total)):
+            discount_named, discount = False, None             # not a discount of this line (D >= T, exact cents, or paid in full): as if none was named
     if discount_named:
         if discount is None:
             return {"total": total, "reason": "Na bločku je zľava, jej výšku sa nepodarilo prečítať."}
