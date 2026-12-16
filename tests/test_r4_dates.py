@@ -115,11 +115,11 @@ def test_the_split_year_in_the_page_with_a_short_model_string_is_amber():
     ("Dátum predaja: 03.12.2026 10:12\nZmena: 02.12.2026", "02.12.2026"),
     ("Datum 03.12.2026 Fällig 17.12.2026", "17.12.2026"),
     ("Verkauf 03.12.2026\nDruck: 05.12.2026", "05.12.2026"),
-    ("Sale 03.12.2026\nPrinted 05.12.2026", "05.12.2026"),
+    ("Sale 03.12.2026\nPrint date 05.12.2026", "05.12.2026"),   # round 4c V5: `Printed` is no longer a label word (known limit)
     ("Sale 03.12.2026\nDue 17.12.2026", "17.12.2026"),
     ("Sale 03.12.2026\nShift 05.12.2026", "05.12.2026"),
     ("Sale 03.12.2026\nVytlačené: 05.12.2026", "05.12.2026"),
-    ("Sale 03.12.2026\nFälligkeit:\n17.12.2026", "17.12.2026"),
+    ("Sale 03.12.2026\nFälligkeit: 17.12.2026", "17.12.2026"),   # round 4c V1: a label on the line ABOVE no longer counts
 ])
 def test_label_guard_on_the_page_makes_the_date_ambiguous(page_head, date_text):
     d = run(date_text, page_head + FUEL)

@@ -8,6 +8,7 @@ Rules that never bend: a printed string the model returns must occur in the OCR 
 numbers are resolved by arithmetic, never by a silent pick; only litres fill litres and only EUR fills money; model text
 never reaches a code, a warning, a reason or a log line (every text a user sees comes from the tables below).
 """
+import functools
 import itertools
 import re
 import unicodedata
@@ -88,6 +89,20 @@ _DASH_MAP = {ord(c): "-" for c in _DASH_CHARS}
 _LINE_BREAK = re.compile(r"\r\n|[\r\x0b\x0c\x85\u2028\u2029]")
 _DECOR = re.compile("</?[A-Za-z][^<>\\n]{0,20}>|[*_|{}$\"\u201c\u201d\u201e\u00ab\u00bb`]|(?<!\\d)['\u2019\u2018]|['\u2019\u2018](?!\\d)")
 _HSPACE = re.compile(r"[^\S\n]+")
+_INVISIBLE = re.compile(r"[\ud800-\udfff\ufffe\uffff\ufdd0-\ufdef\u202a-\u202e\u2066-\u2069\u200b-\u200d\u2060\ufeff\u00ad]")   # removed, never a space
+_DASH_CELL = re.compile(r"(?<=\|)[ \t]*[-\u2212]+[ \t]*(?=\||$)", re.M)
+_TABLE_RULE = re.compile(r"[|:\-\u2212 \t]*")
+
+
+def _neutral_cells(t: str) -> str:
+    """A table cell holding only dashes (`| - |`) is an EMPTY cell, not a sign: it becomes a neutral marker before `|` is stripped.
+    A markdown separator row (`|---|:--|`) is left alone."""
+    out = []
+    for line in t.split("\n"):
+        if "|" in line and not _TABLE_RULE.fullmatch(line):
+            line = _DASH_CELL.sub(" ~ ", line)
+        out.append(line)
+    return "\n".join(out)
 
 
 def norm_page(text) -> str:
@@ -97,7 +112,10 @@ def norm_page(text) -> str:
     if not isinstance(text, str):
         return ""
     t = unicodedata.normalize("NFKC", text).translate(_DASH_MAP)
+    t = _INVISIBLE.sub("", t)
     t = _LINE_BREAK.sub("\n", t)
+    if "|" in t:
+        t = _neutral_cells(t)
     t = _DECOR.sub(" ", t)
     t = _HSPACE.sub(" ", t)
     return re.sub(r" ?\n ?", "\n", t).strip()
@@ -123,6 +141,8 @@ def number_spans(printed, page_norm: str, limit: int = 51) -> list:
     if not m or not isinstance(page_norm, str):
         return []
     pattern = r"(?<!\d)(?<!\d[.,'\u2019])" + _number_pattern(m.group(0)) + r"(?!\d)(?![.,] ?\d)"
+    if not re.search(r"[.,]", m.group(0)):
+        pattern = r"(?<!\d[-/])" + pattern + r"(?![-/]\d)"        # an integer inside `03-12`, `123/456`, `+420-905` is part of a bigger token
     spans = []
     for hit in re.finditer(pattern, page_norm):
         spans.append(hit.span())
@@ -251,7 +271,8 @@ def parse_date(text):
     return None, "none"
 
 
-_DATE_LABEL = re.compile(r"(?<![^\W\d_])(?:tlac|vytlac|splatn|zmena|fallig|druck|schicht|print|shift|due(?![^\W\d_]))")   # FROZEN
+_LAB_END = r"(?![^\W\d_])"       # a label is a WHOLE word: nothing letter-like follows
+_DATE_LABEL = re.compile(r"(?<![^\W\d_])(?:(?:tlac|vytlac|splatn|fallig)\w{0,4}|zmena|druck|schicht|print|shift|due)" + _LAB_END)   # FROZEN
 LABEL_CONTEXT = 30
 
 
@@ -261,7 +282,7 @@ def date_label_guard(date_text: str, ocr_text) -> bool:
     with several receipts is not detected."""
     if _DATE_LABEL.search(_fold(norm_page(date_text))):
         return True
-    page, needle = norm_ws(norm_page(ocr_text)), norm_ws(norm_page(date_text))
+    page, needle = norm_page(ocr_text), norm_ws(norm_page(date_text))      # line breaks KEPT: the label must stand on the SAME line
     if not needle:
         return False
     pattern = (r"(?<!\d)(?<!\d[./-])" if needle[0].isdigit() else "") + re.escape(needle) + (r"(?!\d)" if needle[-1].isdigit() else "")
@@ -269,9 +290,11 @@ def date_label_guard(date_text: str, ocr_text) -> bool:
     if not hits:
         return False
     for hit in hits:
-        context = page[max(0, hit.start() - LABEL_CONTEXT):hit.start()]
-        for token in list(_DATE_TOKEN.finditer(context)):
-            context = context[token.end():]                          # a label of an EARLIER date does not count
+        line_start = page.rfind("\n", 0, hit.start()) + 1
+        context = page[max(line_start, hit.start() - LABEL_CONTEXT):hit.start()]
+        tokens = list(_DATE_TOKEN.finditer(context))
+        if tokens:
+            context = context[max(t.end() for t in tokens):]         # a label of an EARLIER date does not count
         if not _DATE_LABEL.search(_fold(context)):
             return False
     return True
@@ -458,7 +481,8 @@ def tolerance_for(total: float, dp_q: int = 0, dp_p: int = 0, dp_t: int = 2, q: 
     base = _tolerance(total)
     if q is None or p is None:
         return base
-    return max(base, q * 0.5 * 10 ** -dp_p + p * 0.5 * 10 ** -dp_q + 0.5 * 10 ** -dp_t + 0.01)
+    widening = q * 0.5 * 10 ** -dp_p + p * 0.5 * 10 ** -dp_q + 0.5 * 10 ** -dp_t + 0.01
+    return max(base, min(widening, 0.5))      # the rounding allowance never exceeds half a euro: `41 l x 2` is not `70`
 
 
 def number_unreadable(text) -> bool:
@@ -556,9 +580,12 @@ def norm_currency(currency):
     found = {_CURRENCY_ALIASES[t] for t in tokens if t in _CURRENCY_ALIASES}
     if len(found) == 1:
         return found.pop(), True
-    if not found and len(tokens) == 1 and _CODE.fullmatch(tokens[0]):
+    if not found and len(tokens) == 1 and tokens[0] in _KNOWN_CODES:
         return tokens[0], True
     return None, False
+
+
+_KNOWN_CODES = frozenset(_CURRENCY_ALIASES.values())   # a lone code is taken only when it is one of the known families
 
 
 # A literal, FROZEN set of ISO 3166-1 alpha-2 codes. `ID` and `NO` are left out on purpose: they are valid codes but also
@@ -616,23 +643,31 @@ def country_in_text(iso: str, ocr_text) -> bool:
     return any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", folded) for name in _COUNTRY_NAMES.get(iso, ()))
 
 
-def strong_countries(ocr_text) -> set:
+def strong_countries(ocr_text) -> frozenset:
     """Countries (SK included) with STRONG evidence: a full country name or a VAT-style prefix + digits, never a bare
     two-letter token."""
-    if not isinstance(ocr_text, str):
-        return set()
+    return _strong_countries(ocr_text) if isinstance(ocr_text, str) else frozenset()
+
+
+@functools.lru_cache(maxsize=64)
+def _strong_countries(ocr_text: str) -> frozenset:
     folded = _fold(ocr_text)
     out = set()
     for iso, names in _COUNTRY_NAMES.items():
         if re.search(rf"(?<![^\W_]){iso}[ -]?[A-Z]?\d{{7,12}}(?!\d)", ocr_text) or \
                 any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", folded) for name in names):
             out.add(iso)
-    return out
+    return frozenset(out)
 
 
-def countries_in_text(ocr_text) -> set:
+def countries_in_text(ocr_text) -> frozenset:
     """Every country of the name table (and SK) that the page text shows evidence for."""
-    return {iso for iso in (*_COUNTRY_NAMES, "SK") if country_in_text(iso, ocr_text)}
+    return _countries_in_text(ocr_text) if isinstance(ocr_text, str) else frozenset()
+
+
+@functools.lru_cache(maxsize=64)
+def _countries_in_text(ocr_text: str) -> frozenset:
+    return frozenset(iso for iso in (*_COUNTRY_NAMES, "SK") if country_in_text(iso, ocr_text))
 
 
 def _word_alias_in(alias: str, text: str, decimal: bool) -> bool:
@@ -672,9 +707,14 @@ def currency_in_text(code: str, ocr_text, strict: bool = False) -> bool:
     return False
 
 
-def currency_families(ocr_text) -> set:
+def currency_families(ocr_text) -> frozenset:
     """Every currency (code) the page shows evidence for."""
-    return {code for code in set(_CURRENCY_ALIASES.values()) if currency_in_text(code, ocr_text, strict=True)}
+    return _currency_families(ocr_text) if isinstance(ocr_text, str) else frozenset()
+
+
+@functools.lru_cache(maxsize=64)
+def _currency_families(ocr_text: str) -> frozenset:
+    return frozenset(code for code in _KNOWN_CODES if currency_in_text(code, ocr_text, strict=True))
 
 
 # ---------------------------------------------------------------- the model reply (strict)
@@ -820,6 +860,8 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
             conflict = True                   # EUR and another currency on the page: values kept, money amber
     elif not currency_in_text(currency, ocr_text):
         currency = None                       # printed means: an alias of it really occurs in the OCR text of that page
+        if len(families) == 1:                # ... and then the PAGE decides, exactly as for a null currency
+            currency = next(iter(families))
     # numbers (the EUR-per-litre bands only apply to litres in EUR)
     printed_negative = "negative" in signs.values()
     r = resolve_numbers(*(None if key in unreadable else texts[key] for key in ("quantity_text", "unit_price_text", "total_text")),
@@ -901,7 +943,7 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     is_foreign = None
     seen_country = None
     country_cause = None
-    evidenced = country is not None and country_in_text(country, ocr_text)
+    evidenced = country is not None and (country in countries_in_text(ocr_text) or country_in_text(country, ocr_text))   # the page tables are scanned once per page
     if evidenced:
         seen_country = country
     if len(countries_in_text(ocr_text) | ({country} if evidenced else set())) > 1:

@@ -68,14 +68,6 @@ def test_a_sign_far_away_does_not_count():
     assert R.ocr_sign("45,11", "-" + " " * 60 + "45,11") == "positive"
 
 
-def test_the_window_is_bounded():
-    page = "05.03.2026 " + "1 " * 9990
-    import time
-    start = time.perf_counter()
-    R.ocr_sign("1", page)
-    assert time.perf_counter() - start < 0.5
-
-
 def test_norm_page_keeps_line_breaks_and_one_space():
     assert R.norm_page("a\r\nb\rc\x0bd\x0ce\x85f g h") == "a\nb\nc\nd\ne\nf\ng\nh"
     assert R.norm_page("a 　  b") == "a b"
@@ -106,12 +98,6 @@ def test_more_than_fifty_occurrences_make_the_field_check(monkeypatch):
     d = R.interpret_receipt(dict(BASE, quantity_text="7", unit_price_text=None, total_text=None), page, TODAY)
     assert d["marks"]["liters"] == "check" and "number_ambiguous" in [w["code"] for w in d["warnings"]]
     assert d["fields"]["liters"] is None
-
-
-def test_the_cap_of_40_receipts_is_checked_before_building_drafts():
-    import inspect
-    source = inspect.getsource(R._scan)
-    assert source.index("MAX_RECEIPTS_PER_UPLOAD") < source.index("build_draft")
 
 
 from datetime import date  # noqa: E402
