@@ -39,6 +39,15 @@ services:
       APP_PASSWORD_FILE: ${APP_PASSWORD_FILE:-}
       APP_PUBLIC_ORIGIN: ${APP_PUBLIC_ORIGIN:-}
       APP_HASH_CONCURRENCY: ${APP_HASH_CONCURRENCY:-}
+      # Čítanie bločkov (voliteľné, predvolene vypnuté). Zapne sa len s kľúčom A SCAN_ZDR_CONFIRMED=1. Kľúč radšej cez súbor
+      # (MISTRAL_API_KEY_FILE pripojený len do služby api); nastav buď MISTRAL_API_KEY, alebo MISTRAL_API_KEY_FILE, nie obe.
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      MISTRAL_API_KEY_FILE: ${MISTRAL_API_KEY_FILE:-}
+      SCAN_ZDR_CONFIRMED: ${SCAN_ZDR_CONFIRMED:-}
+      MISTRAL_REGION: ${MISTRAL_REGION:-}
+      SCAN_OCR_MODEL: ${SCAN_OCR_MODEL:-}
+      SCAN_EXTRACT_MODEL: ${SCAN_EXTRACT_MODEL:-}
+      SCAN_MAX_BYTES: ${SCAN_MAX_BYTES:-}
     ports:
       - "${APP_PORT}:8000"
     healthcheck:

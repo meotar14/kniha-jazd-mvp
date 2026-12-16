@@ -198,7 +198,13 @@ REFUEL_SHEET_COLUMN_WIDTHS = {"A": 12, "B": 13, "C": 9, "D": 11, "E": 24, "F": 1
 
 
 def format_refuels_sheet(sheet) -> None:
-    """Column widths for the 'Tankovania' sheet (a date such as 08.01.2027 was clipped) and A4 landscape, one page wide."""
+    """Column widths for the 'Tankovania' sheet (a date such as 08.01.2027 was clipped) and A4 landscape, one page wide.
+    Also keeps every text cell that starts with '=' a TEXT cell (the refuel city is free text and openpyxl would turn a
+    leading '=' into a formula): the sheet only holds values, never formulas."""
+    for row in sheet.iter_rows():
+        for cell in row:
+            if isinstance(cell.value, str) and cell.value.startswith("="):
+                cell.data_type = "s"
     for letter, width in REFUEL_SHEET_COLUMN_WIDTHS.items():
         sheet.column_dimensions[letter].width = width
     sheet.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)

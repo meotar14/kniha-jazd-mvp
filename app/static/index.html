@@ -230,6 +230,75 @@
       .modal-actions button { width: auto; margin: 0; }
       .modal-actions #edit_modal_delete { margin-right: auto; }
       .modal-actions [hidden] { display: none; }
+      /* receipt scan in the new-refuel dialog (0.9.0): only the page tokens, no new colour */
+      .scan-box { margin: 0 0 14px; }
+      .scan-btn { width: auto; }
+      .scan-note { margin: 8px 0 0; font-size: var(--fs-small); }
+      .scan-msg { margin: 8px 0 0; font-weight: 700; }
+      .scan-msg.error { color: var(--danger); }
+      .scan-wait { margin-left: 10px; font-weight: 800; color: var(--warn); }
+      .scan-busy { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .scan-busy[hidden], .scan-confirm[hidden], .scan-draft[hidden], .scan-list[hidden], .scan-note-item[hidden] { display: none; }
+      .scan-confirm { margin-top: 10px; padding: 12px 14px; border: 2px solid var(--warn); border-radius: 10px; background: var(--warn-bg); color: var(--warn); }
+      .scan-confirm p { margin: 0 0 8px; font-weight: 800; }
+      .scan-confirm button, .scan-actions button, .scan-list-actions button, .scan-busy button { width: auto; margin: 0 8px 0 0; }
+      .scan-summary { margin: 12px 0 6px; font-weight: 800; font-size: var(--fs-body); }
+      .scan-page-error { margin: 4px 0; color: var(--danger); font-weight: 700; }
+      .scan-table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
+      .scan-table th, .scan-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      .scan-table th { color: var(--muted); font-weight: 700; }
+      .scan-list-actions { margin-top: 10px; }
+      @media (max-width: 700px) {   /* the list becomes one card per receipt, nothing scrolls sideways */
+        .scan-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+        .scan-table, .scan-table tbody, .scan-table tr, .scan-table td { display: block; width: 100%; }
+        .scan-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+        .scan-table td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 4px; border: 0; }
+        .scan-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--fs-small); }
+        .scan-table td:last-child { justify-content: flex-end; padding-top: 6px; }
+      }
+      .scan-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-small); font-weight: 700; white-space: nowrap; }
+      .scan-chip.check { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+      .scan-chip.duplicate { background: var(--warn-bg); color: var(--warn); border: 2px dashed var(--warn); }
+      .scan-chip.saved { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+      .scan-chip.skipped { color: var(--muted); }
+      .modal-card.scan-active { width: min(1080px, 100%); }
+      .scan-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+      .scan-fields { flex: 1 1 340px; min-width: 0; }
+      .scan-draft { flex: 1 1 340px; min-width: 0; }
+      .scan-title { margin: 0; font-size: var(--fs-h3); }
+      .scan-pos { margin: 2px 0 8px; font-size: var(--fs-small); }
+      .scan-compare { margin: 6px 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 800; }
+      .scan-readout { margin: 0; }
+      .scan-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .scan-kv dt { margin: 0; color: var(--muted); font-size: var(--fs-label); }
+      .scan-kv dd { margin: 0; font-size: var(--fs-h3); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+      .scan-kv.check dd { padding: 0 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+      .scan-kv.missing dd { color: var(--danger); }
+      .scan-notes { margin: 10px 0; padding-left: 20px; }
+      .scan-note-item { margin: 4px 0; color: var(--warn); font-weight: 700; }
+      .scan-receipt { margin-top: 10px; }
+      .scan-thumb { display: block; width: 100%; max-height: 260px; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: zoom-in; }
+      .scan-thumb img { display: block; width: 100%; height: auto; }
+      .scan-thumb.zoomed { max-height: 70vh; cursor: zoom-out; }
+      .scan-thumb.zoomed img { width: 200%; max-width: none; }
+      .scan-pdf-link { display: inline-block; padding: 10px 0; font-weight: 800; color: var(--ink); }
+      .scan-actions { margin-top: 12px; }
+      .scan-mark { margin: 4px 0 10px; padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--warn); background: var(--warn-bg); color: var(--warn); font-size: var(--fs-small); font-weight: 600; }
+      .scan-mark.scan-check { border: 2px solid var(--warn); font-weight: 800; }
+      .scan-mark.scan-missing { font-style: italic; font-weight: 800; }
+      /* a value read without doubt is calm: a small neutral note and nothing on the field itself (amber is kept for "check" and "missing") */
+      .scan-mark.scan-ok { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+      .scan-compare.scan-calm { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 700; }
+      .scan-save-hint { margin: 6px 0 8px; font-weight: 700; color: var(--ink); }
+      #r_save[hidden] { display: none; }
+      .modal-card.scan-built { scroll-padding-bottom: 80px; }   /* a focused field never lands under the sticky save button */
+      .modal-card.scan-settling > * { pointer-events: none; }   /* header, columns and the sticky save button: the card itself still scrolls by touch */
+      .scan-fields[inert] { opacity: .5; cursor: default; }   /* only the list is shown: the form is visibly resting (no layout change) */
+      #scan_cols ~ #r_save { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -12px 0 6px var(--card), 0 24px 0 6px var(--card); }
+      #scan_cols ~ #r_save:disabled { opacity: 1; background: var(--group); color: var(--muted); border-color: var(--line); }   /* opaque: the mask must not fade with the button */
+      .scan-cols { padding-bottom: 16px; }   /* the last row clears the mask of the save button */   /* the save button stays in reach while the card scrolls; the card colour masks the strip above it and the padding below it (content slides under the button) */
+      input.scan-check, select.scan-check { border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn); }
+      input.scan-missing, select.scan-missing { border-style: dashed; border-color: var(--warn); }
       .notice {
         display: none; margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; font-weight: 700;
         border: 1px solid var(--ok); background: var(--ok-bg); color: var(--ok);
@@ -298,6 +367,60 @@
       .action-status { margin: 0; flex: 1; min-height: 0; font-weight: 600; }
       .action-status:empty, .modal-msg:empty { display: none; }
       .action-status.error, .modal-msg.error, .state-error { color: var(--danger); font-weight: 700; }
+      /* u431:css-begin */
+      /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
+      /* Date field with calendar (0.9.0). The real <input type="date"> stays as value holder (hidden like .file-native); everything else is .u431-prefixed. */
+      .u431-real { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+      .u431-field { position: relative; display: block; }
+      .u431-field .u431-text { padding-right: 54px; }
+      .u431-field .u431-open { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+      .u431-field .u431-open:hover:not(:disabled) { background: var(--group); color: var(--ink); }
+      .u431-field .u431-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+      .u431-field .u431-open:disabled { opacity: 0.4; cursor: default; }
+      .u431-field .u431-open svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .u431-field .u431-hint { margin: -8px 0 12px; min-height: 1.4em; }
+      .u431-field .u431-hint[hidden] { display: block; visibility: hidden; }   /* the space is kept: the hint appearing on blur must not move the button that is being clicked */
+      .u431 {
+        --ux-surface: var(--card); --ux-surface-2: var(--panel); --ux-surface-3: var(--group);
+        --ux-ink: var(--ink); --ux-ink-2: var(--muted); --ux-ink-3: var(--muted);
+        --ux-line-2: var(--field-line); --ux-accent: var(--accent); --ux-accent-ink: var(--accent-ink); --ux-ring: var(--ring);
+        --ux-ease: cubic-bezier(.2, .8, .2, 1);
+        color: var(--ux-ink); letter-spacing: -.01em; -webkit-tap-highlight-color: transparent;
+      }
+      .u431-pop { position: fixed; left: 0; top: 0; z-index: 2000; width: 292px; max-width: calc(100vw - 16px); }
+      .u431-pop[hidden] { display: none; }
+      .u431-c { width: 100%; padding: 12px 12px 10px; border-radius: 20px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line-2), 0 20px 44px -22px rgba(0, 0, 0, .45); }
+      .u431-hd { display: flex; align-items: center; height: 32px; padding: 0 2px 0 8px; }
+      .u431-hd b { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+      .u431-nav { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 9px; display: grid; place-items: center; background: none; color: var(--ux-ink-2); transform: scale(var(--k, 1)); transition: background-color .15s, color .15s, opacity .15s, transform .4s cubic-bezier(.34, 1.7, .5, 1); cursor: pointer; }
+      .u431-nav:hover:not(:disabled) { background: var(--ux-surface-3); color: var(--ux-ink); }
+      .u431-nav:active:not(:disabled) { --k: .86; transition: transform .1s var(--ux-ease); }
+      .u431-nav:disabled { opacity: .25; cursor: default; }
+      .u431-nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .u431-wk, .u431-g { display: grid; grid-template-columns: repeat(7, 1fr); }
+      .u431-wk { margin-top: 4px; }
+      .u431-wk span { height: 24px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ux-ink-3); }
+      .u431-gw { position: relative; overflow: hidden; }
+      .u431-g { position: relative; grid-template-rows: repeat(6, 32px); }
+      .u431-g.is-l { animation: u431-l .42s cubic-bezier(.25, 1, .4, 1); }
+      .u431-g.is-r { animation: u431-r .42s cubic-bezier(.25, 1, .4, 1); }
+      @keyframes u431-l { from { opacity: 0; transform: translateX(44px); } }
+      @keyframes u431-r { from { opacity: 0; transform: translateX(-44px); } }
+      .u431-sel { position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--ux-accent); box-shadow: 0 6px 14px -6px var(--ux-accent); transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(var(--ss, 0)); transition: transform .5s cubic-bezier(.3, 1.45, .5, 1); pointer-events: none; }
+      .u431-sel.is-jump { transition: none; }
+      .u431-d { position: relative; z-index: 1; justify-self: center; width: 32px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ux-ink); transition: color .2s var(--ux-ease), background-color .15s; cursor: pointer; }
+      .u431-d:hover:not(:disabled):not([aria-selected="true"]) { background: color-mix(in srgb, var(--ux-ink) 9%, transparent); }
+      .u431-d:disabled { color: var(--ux-ink-3); opacity: .5; cursor: default; }
+      .u431-d[aria-selected="true"] { color: var(--ux-accent-ink); font-weight: 700; transition: color .2s var(--ux-ease) .12s; }
+      .u431-d[aria-current="date"] { font-weight: 700; color: var(--ux-ink); }   /* plain text colour in both themes (in the dark theme the ring colour is amber); today is marked by bold and the dot */
+      .u431-d[aria-current="date"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+      .u431-d[aria-current="date"][aria-selected="true"] { color: var(--ux-accent-ink); }
+      .u431 .u431-d:focus-visible, .u431 .u431-nav:focus-visible { outline: 3px solid var(--ux-ring); outline-offset: 1px; }
+      .u431-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      @media (prefers-reduced-motion: reduce) {
+        .u431, .u431 *, .u431 *::before, .u431 *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+      }
+      /* u431:css-end */
       input.field-invalid, select.field-invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
       .field-error { color: var(--danger); font-size: var(--fs-small); margin: 4px 0 0; }
       .sel-count-line { margin: 4px 0 0; }
@@ -1594,7 +1717,7 @@
 
       function modalFocusable(id) {
         return Array.from(document.getElementById(id).querySelectorAll("button, input, select, textarea, a[href], [tabindex]"))
-          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+          .filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null && !(el.closest && el.closest("[inert]")));   // nothing in a resting (inert) part counts
       }
 
       // The opener may have been re-rendered while the dialog was open: then a stable control gets the focus.
@@ -1626,11 +1749,14 @@
       }
 
       function closeModalById(id) {
+        if (id === "modal_refuel" && typeof scanCloseGuard === "function" && scanCloseGuard()) return;   // unsaved scanned rows: the page asks once first
+        if (typeof u431Close === "function") u431Close(false);   // the calendar belongs to its dialog
         clearFieldMarks();
         document.getElementById(id).classList.remove("open");
         const msg = document.getElementById(`${id}_msg`);
         if (msg) { msg.textContent = ""; msg.classList.remove("error"); }
         if (activeModalId === id) activeModalId = null;
+        if (id === "modal_refuel" && typeof scanReset === "function") scanReset();   // nothing of a scan stays, the object URLs are released
         restoreFocusAfterDialog();
       }
 
@@ -1638,6 +1764,7 @@
         if (!activeModalId) return;
         if (event.key === "Escape") {
           event.preventDefault();
+          if (typeof u431 !== "undefined" && u431.field) { u431Close(true); return; }   // an open calendar closes first, also when the focus fell to the page inside it (a click on the month title)
           if (activeModalId === "edit_modal") closeFormModal(); else closeModalById(activeModalId);
           return;
         }
@@ -1686,10 +1813,22 @@
         openModalById("modal_refuel", "r_date");
       }
 
+      // The red or green line of a dialog is sticky at the top of the card: its height is kept free at the top of the scrolling area, so a focused field never lands under it.
+      function watchDialogLines() {
+        if (typeof ResizeObserver !== "function") return;
+        document.querySelectorAll(".modal-msg").forEach(line => {
+          const card = line.closest(".modal-card");
+          if (!card) return;
+          new ResizeObserver(() => { card.style.scrollPaddingTop = line.offsetHeight ? `${line.offsetHeight + (parseFloat(getComputedStyle(card).paddingTop) || 0) + 12}px` : ""; }).observe(line);   // the line sticks below the card's own padding
+        });
+      }
+      watchDialogLines();
+
       // Where a message goes: next to the action. In an open dialog it is the dialog's own line, else the status line of the page.
       function announce(text, isError = false, sticky = false) {
         const target = activeModalId ? document.getElementById(`${activeModalId}_msg`) : action_status;   // edit_modal_msg exists too
         if (!target) return;
+        if (target.removeAttribute) target.removeAttribute("data-origin");   // showError says where a red line came from
         target.setAttribute("role", isError ? "alert" : "status");   // set before the text so the reader announces it with the right urgency
         target.textContent = text;
         if (target === action_status && typeof trackStatus === "function") trackStatus(isError, setTimeout, clearTimeout, sticky);
@@ -1725,9 +1864,11 @@
         else if (/^Internal Server Error$/i.test(text.trim())) text = "Server vrátil chybu, skús to znova.";
         out.textContent = text;
         announce(text, true);
+        const redLine = typeof activeModalId !== "undefined" && activeModalId ? document.getElementById(`${activeModalId}_msg`) : null;
+        if (redLine && redLine.setAttribute) redLine.setAttribute("data-origin", where && typeof where === "object" && where.field ? "field" : "server");   // a refusal of the server stays when unrelated things happen
         if (typeof where === "string") showFieldErrors(where, problem);
         else if (where && where.field) {
-          clearFieldMarks();
+          clearFieldMarks(true);
           const input = markFieldError(where.field, text);
           if (input) input.focus();
         }
@@ -1750,26 +1891,29 @@
         refuel: { vehicle_id: "r_vehicle", refuel_date: "r_date", liters: "r_liters", total_price_eur: "r_price", location_city: "r_city", odometer_km: "r_odo" },
         editRefuel: { month_plan_id: "edit_refuel_plan", refuel_date: "edit_refuel_date", liters: "edit_refuel_liters", total_price_eur: "edit_refuel_price", location_city: "edit_refuel_city", odometer_km: "edit_refuel_odo" },
       };
-      const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy }; it clears only these
+      const fieldState = { marks: [] };   // what the helper marked: { input, note, describedBy, scan }; it clears only these (scan: true = a mark of a scanned receipt, 0.9.0)
 
       function clearFieldMark(mark) {
-        mark.input.classList.remove("field-invalid");
-        mark.input.removeAttribute("aria-invalid");
-        if (mark.describedBy) mark.input.setAttribute("aria-describedby", mark.describedBy); else mark.input.removeAttribute("aria-describedby");
+        const input = mark.input;
+        if (mark.scan) input.classList.remove("scan-ok", "scan-check", "scan-missing");
+        else { input.classList.remove("field-invalid"); input.removeAttribute("aria-invalid"); }
+        const rest = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== mark.note.id);   // only this note's id goes; another mark of the same input keeps its own
+        if (rest.length) input.setAttribute("aria-describedby", rest.join(" ")); else input.removeAttribute("aria-describedby");
         mark.note.remove();
         fieldState.marks = fieldState.marks.filter(m => m !== mark);
       }
 
-      function clearFieldMarks() {
-        fieldState.marks.slice().forEach(clearFieldMark);
+      // keepScan: a refused save leaves the marks of the scanned receipt as they are (they go when the person edits that field, or the row is saved or replaced)
+      function clearFieldMarks(keepScan) {
+        fieldState.marks.slice().forEach(m => { if (!(keepScan && m.scan)) clearFieldMark(m); });
       }
 
       // Marks one input (class, aria-invalid, a message right after it, linked by aria-describedby); returns the input or null.
       function markFieldError(inputId, text) {
         const input = document.getElementById(inputId);
-        if (!input || fieldState.marks.some(m => m.input === input)) return null;
+        if (!input || fieldState.marks.some(m => m.input === input && !m.scan)) return null;
         const note = document.createElement("div");
-        note.id = `fe_${inputId}`;
+        note.id = fieldState.marks.some(m => m.input === input) ? `fe_err_${inputId}` : `fe_${inputId}`;   // the note of a scanned receipt on the same field keeps its own id
         note.className = "field-error";
         note.textContent = text;
         input.insertAdjacentElement("afterend", note);
@@ -1787,7 +1931,7 @@
         const detail = error && typeof error === "object" ? error.detail : null;
         // a client-side check names its own input
         if (error && typeof error === "object" && typeof error.field === "string" && !Array.isArray(detail)) {
-          clearFieldMarks();
+          clearFieldMarks(true);
           const input = markFieldError(error.field, String(error.message));
           if (input) input.focus();
           return;
@@ -1805,7 +1949,7 @@
           for (const [pattern, field] of rules) {
             if (!pattern.test(error.message) || !Object.prototype.hasOwnProperty.call(fields, field)) continue;
             if (!document.getElementById(fields[field])) continue;
-            clearFieldMarks();
+            clearFieldMarks(true);
             const input = markFieldError(fields[field], error.message);
             if (input) input.focus();
             return;
@@ -1813,7 +1957,7 @@
           return;
         }
         if (!fields || !Array.isArray(detail)) return;
-        clearFieldMarks();
+        clearFieldMarks(true);
         let first = null;
         for (const item of detail) {
           const loc = item && Array.isArray(item.loc) ? item.loc : [];
@@ -1827,8 +1971,12 @@
 
       // Typing in (or changing) a marked input removes its mark.
       function onFieldEdited(event) {
-        const mark = fieldState.marks.find(m => m.input === (event && event.target));
-        if (mark) clearFieldMark(mark);
+        const marks = fieldState.marks.filter(m => m.input === (event && event.target));
+        marks.forEach(clearFieldMark);
+        if (marks.some(m => !m.scan) && typeof activeModalId !== "undefined" && activeModalId) {   // the red line of the dialog was about this field
+          const line = document.getElementById(`${activeModalId}_msg`);
+          if (line && line.classList.contains("error")) { line.textContent = ""; line.classList.remove("error"); }
+        }
       }
 
       // Saved trips in the open dialog: each save says what was saved and counts, the message goes away with the first new input.
@@ -2256,7 +2404,7 @@
       async function callApi(path, method = "GET", body = null) {
         const cfg = { method, headers: { "Content-Type": "application/json" } };
         if (body) cfg.body = JSON.stringify(body);
-        if (method !== "GET") clearFieldMarks();   // a new submit: the marks of the last one go away
+        if (method !== "GET") clearFieldMarks(true);   // a new submit: the marks of the last one go away
         const res = await apiFetch(path, cfg);
         const payload = await readApiPayload(res);
         if (!res.ok) {
@@ -2343,6 +2491,547 @@
         const m = value.match(/^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/);
         return m ? m[1] : "";
       }
+
+      /* u431:begin */
+      /* Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 */
+      // ===== Calendar for date fields (0.9.0): the pure logic. All dates here are local Y-M-D, never through UTC. =====
+      const U431_TEXT = {
+        months: ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"],
+        weekdays: ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"],
+        weekdayNames: ["pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota", "nedeľa"],
+        prev: "Predchádzajúci mesiac",
+        next: "Nasledujúci mesiac",
+        grid: "Dátumy",
+        today: ", dnes",
+        popup: "Kalendár",
+        open: "Otvoriť kalendár",
+        hint: "Zadaj dátum ako 3.12.2026",
+        range: "Dátum je mimo povoleného rozsahu",
+        placeholder: "napr. 3.12.2026",
+      };
+
+      // A real calendar date? (round trip through Date, so 31.2. and 29.2.2026 are refused)
+      function u431Valid(y, m, d) {
+        if (![y, m, d].every(Number.isInteger) || y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1) return false;
+        const t = new Date(2000, 0, 1);
+        t.setFullYear(y, m - 1, d);
+        return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+      }
+
+      function u431Iso(y, m, d) {
+        return String(y).padStart(4, "0") + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+
+      // ISO "YYYY-MM-DD" -> { y, m, d } or null
+      function u431Parts(iso) {
+        const m = typeof iso === "string" ? iso.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+        if (!m) return null;
+        const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+        return u431Valid(y, mo, d) ? { y, m: mo, d } : null;
+      }
+
+      // What the user typed -> ISO or null. Day first, never month first. A two-digit year is 20YY.
+      // Separators: dot, slash, dash, space (a doubled one counts as one). Only digits: ddmmyy, ddmmyyyy, and
+      // seven digits as d mm yyyy (the day has one digit) - only when that is no real date, as dd m yyyy.
+      // "2026-12-03" (year first) is read as ISO.
+      function u431ParseTyped(text) {
+        const raw = String(text == null ? "" : text).trim();
+        if (!raw) return null;
+        let y, m, d;
+        if (/^\d+$/.test(raw)) {
+          const n = raw.length;
+          if (n === 8) { d = +raw.slice(0, 2); m = +raw.slice(2, 4); y = +raw.slice(4); }
+          else if (n === 6) { d = +raw.slice(0, 2); m = +raw.slice(2, 4); y = 2000 + +raw.slice(4); }
+          else if (n === 7) {
+            // d mm yyyy and dd m yyyy: read only when exactly one of them is a real date; both real (1122026 = 1.12 or 11.2) is not guessed, the hint asks for dots
+            const y7 = +raw.slice(3);
+            const first = u431Valid(y7, +raw.slice(1, 3), +raw[0]);
+            const second = u431Valid(y7, +raw[2], +raw.slice(0, 2));
+            if (first === second) return null;
+            if (first) { d = +raw[0]; m = +raw.slice(1, 3); } else { d = +raw.slice(0, 2); m = +raw[2]; }
+            y = y7;
+          } else return null;
+        } else {
+          const parts = raw.replace(/[.\/\s-]+$/, "").split(/[.\/\s-]+/);
+          if (parts.length !== 3 || !parts.every(p => /^\d+$/.test(p))) return null;
+          if (parts[0].length === 4) { y = +parts[0]; m = +parts[1]; d = +parts[2]; if (parts[1].length > 2 || parts[2].length > 2) return null; }
+          else {
+            if (parts[0].length > 2 || parts[1].length > 2) return null;
+            d = +parts[0]; m = +parts[1];
+            if (parts[2].length === 2) y = 2000 + +parts[2];
+            else if (parts[2].length === 4) y = +parts[2];
+            else return null;
+          }
+        }
+        return u431Valid(y, m, d) ? u431Iso(y, m, d) : null;
+      }
+
+      // Text of a field: the page's own style (same as the tables).
+      function u431Format(iso) {
+        return iso ? formatDateSk(iso) : "";
+      }
+
+      // Weekday, Monday = 0 ... Sunday = 6
+      function u431Weekday(iso) {
+        const p = u431Parts(iso);
+        return (new Date(p.y, p.m - 1, p.d).getDay() + 6) % 7;
+      }
+
+      // Month grid: Monday first, always 42 cells (6 rows), 0 = empty cell.
+      function u431Grid(y, m) {
+        const lead = u431Weekday(u431Iso(y, m, 1));
+        const days = new Date(y, m, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < 42; i++) { const day = i - lead + 1; cells.push(day >= 1 && day <= days ? day : 0); }
+        return { lead, days, cells };
+      }
+
+      function u431MonthShift(y, m, n) {
+        const t = y * 12 + (m - 1) + n;
+        return { y: Math.floor(t / 12), m: (t % 12 + 12) % 12 + 1 };
+      }
+
+      function u431InRange(iso, min, max) {
+        if (u431Parts(min) && iso < min) return false;
+        if (u431Parts(max) && iso > max) return false;
+        return true;
+      }
+
+      function u431Clamp(iso, min, max) {
+        if (u431Parts(min) && iso < min) return min;
+        if (u431Parts(max) && iso > max) return max;
+        return iso;
+      }
+
+      // Keyboard move of the focused day. Arrows: day / week. PageUp/PageDown: month, with Shift: year (the day is
+      // kept, at the end of a shorter month it is cut to the last day). Home/End: Monday/Sunday of that week. Else null.
+      function u431Move(iso, key, shift) {
+        const p = u431Parts(iso);
+        if (!p) return null;
+        const byDays = n => { const t = new Date(p.y, p.m - 1, p.d + n); const r = u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); return u431Parts(r) ? r : null; };   // nothing before year 1000 or after 9999
+        if (key === "ArrowRight") return byDays(1);
+        if (key === "ArrowLeft") return byDays(-1);
+        if (key === "ArrowDown") return byDays(7);
+        if (key === "ArrowUp") return byDays(-7);
+        if (key === "Home") return byDays(-u431Weekday(iso));
+        if (key === "End") return byDays(6 - u431Weekday(iso));
+        if (key === "PageDown" || key === "PageUp") {
+          const n = (key === "PageDown" ? 1 : -1) * (shift ? 12 : 1);
+          const t = u431MonthShift(p.y, p.m, n);
+          const r = u431Iso(t.y, t.m, Math.min(p.d, new Date(t.y, t.m, 0).getDate()));
+          return u431Parts(r) ? r : null;
+        }
+        return null;
+      }
+
+      function u431Head(y, m) {
+        return U431_TEXT.months[m - 1] + " " + y;
+      }
+
+      // "streda, 3. december 2026" (+ ", dnes" for today)
+      function u431DayLabel(iso, todayIso) {
+        const p = u431Parts(iso);
+        return U431_TEXT.weekdayNames[u431Weekday(iso)] + ", " + p.d + ". " + U431_TEXT.months[p.m - 1] + " " + p.y + (iso === todayIso ? U431_TEXT.today : "");
+      }
+
+      // ===== Calendar for date fields (0.9.0): popover, enhancer, value contract =====
+      // The real <input type="date"> stays in the page (same id, ISO value, min/max/required/disabled, onchange, the field marks). It is the single
+      // source of truth and is only hidden; a wrapper before it holds the visible text field and the calendar button. `el.value = "2026-12-03"` or ""
+      // updates the visible text at once (the instance property delegates to the native one); a pick or a valid typed entry sets the value and fires
+      // `input` and `change` on the real element; a programmatic set fires nothing (as natively).
+      const u431 = { pop: null, field: null, view: null, selIso: "", min: "", max: "", today: "", rm: false, timer: 0, watching: false, fields: new Set(), live: 0 };   // fields: the enhanced fields; live: their per-field observers that are still connected
+
+      function u431Today() {
+        const t = new Date();
+        return u431Iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
+      }
+
+      function u431El(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function u431Arrow(path) {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        const d = document.createElementNS(ns, "path");
+        d.setAttribute("d", path);
+        svg.appendChild(d);
+        return svg;
+      }
+
+      function u431Build() {
+        if (u431.pop) return u431.pop;
+        const root = u431El("div", "ux u431 u431-pop");
+        root.hidden = true;
+        root.setAttribute("role", "dialog");
+        root.setAttribute("aria-label", U431_TEXT.popup);
+        const card = u431El("div", "u431-c");
+        const head = u431El("div", "u431-hd");
+        const title = u431El("b");
+        title.setAttribute("aria-live", "polite");
+        const prev = u431El("button", "u431-nav");
+        prev.type = "button";
+        prev.setAttribute("aria-label", U431_TEXT.prev);
+        prev.appendChild(u431Arrow("m14.5 6-6 6 6 6"));
+        const next = u431El("button", "u431-nav");
+        next.type = "button";
+        next.setAttribute("aria-label", U431_TEXT.next);
+        next.appendChild(u431Arrow("m9.5 6 6 6-6 6"));
+        head.append(title, prev, next);
+        const wk = u431El("div", "u431-wk");
+        wk.setAttribute("aria-hidden", "true");
+        U431_TEXT.weekdays.forEach(w => wk.appendChild(u431El("span", "", w)));
+        const gw = u431El("div", "u431-gw");
+        const sel = u431El("i", "u431-sel");
+        sel.setAttribute("aria-hidden", "true");
+        const grid = u431El("div", "u431-g");
+        grid.setAttribute("role", "grid");
+        grid.setAttribute("aria-label", U431_TEXT.grid);
+        gw.append(sel, grid);
+        card.append(head, wk, gw);
+        const live = u431El("p", "u431-live");
+        live.setAttribute("role", "status");
+        root.append(card, live);
+        document.body.appendChild(root);
+        const pop = { root, title, prev, next, grid, sel, live };
+        u431.pop = pop;
+
+        prev.addEventListener("click", () => u431Shift(-1));
+        next.addEventListener("click", () => u431Shift(1));
+        grid.addEventListener("click", event => {
+          const b = event.target.closest ? event.target.closest(".u431-d") : null;
+          if (b && !b.disabled) u431Pick(b.dataset.iso);
+        });
+        grid.addEventListener("keydown", event => {
+          const b = event.target.closest ? event.target.closest(".u431-d") : null;
+          if (!b) return;
+          const to = u431Move(b.dataset.iso, event.key, event.shiftKey);
+          if (!to) return;      // Enter and Space press the day button (its click picks)
+          event.preventDefault();
+          u431Go(u431Clamp(to, u431.min, u431.max), true);
+        });
+        // The keys of the calendar never reach the dialog behind it (its Esc and its Tab trap).
+        root.addEventListener("keydown", event => {
+          event.stopPropagation();
+          const f = u431.field;
+          if (!f) return;
+          if (event.key === "Escape") { event.preventDefault(); u431Close(true); return; }
+          if (event.key !== "Tab") return;
+          const items = Array.from(root.querySelectorAll("button")).filter(b => !b.disabled && b.tabIndex >= 0);
+          if (!items.length) return;
+          if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); u431Close(true); }
+          else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { u431Close(false); f.btn.focus(); }   // the Tab goes on from the field's button
+        });
+        document.addEventListener("pointerdown", event => {
+          const f = u431.field;
+          if (f && !root.contains(event.target) && !f.wrap.contains(event.target)) u431Close(false);
+        }, true);
+        window.addEventListener("scroll", event => { if (u431.field && !root.contains(event.target)) u431Place(); }, true);
+        window.addEventListener("resize", () => { if (u431.field) u431Place(); });
+        return pop;
+      }
+
+      // Below the field, above it when there is no room; always inside the viewport.
+      function u431Place() {
+        const f = u431.field, root = u431.pop.root;
+        if (!f.wrap.isConnected || !f.text.offsetParent) { u431Close(false); return; }
+        const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        const r = f.text.getBoundingClientRect();
+        const w = root.offsetWidth, h = root.offsetHeight;
+        const below = vh - r.bottom - 8, above = r.top - 8;
+        let top = h <= below || below >= above ? r.bottom + 6 : r.top - h - 6;
+        top = Math.max(8, Math.min(top, vh - h - 8));
+        root.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+        root.style.top = top + "px";
+      }
+
+      function u431Sel(jump) {
+        const pop = u431.pop;
+        const b = u431.selIso ? pop.grid.querySelector('[data-iso="' + u431.selIso + '"]') : null;
+        pop.sel.classList.toggle("is-jump", !!jump || u431.rm);
+        if (b) { pop.sel.style.setProperty("--sx", b.offsetLeft + "px"); pop.sel.style.setProperty("--sy", b.offsetTop + "px"); }
+        pop.sel.style.setProperty("--ss", b ? 1 : 0);
+        if (jump) { void pop.sel.offsetWidth; pop.sel.classList.toggle("is-jump", u431.rm); }
+      }
+
+      function u431Render(dir) {
+        const pop = u431.pop, v = u431.view, g = u431Grid(v.y, v.m);
+        pop.grid.textContent = "";
+        g.cells.forEach((day, i) => {
+          if (!day) { const gap = u431El("span"); gap.setAttribute("role", "gridcell"); pop.grid.appendChild(gap); return; }
+          const iso = u431Iso(v.y, v.m, day);
+          const b = u431El("button", "u431-d", String(day));
+          b.type = "button";
+          b.setAttribute("role", "gridcell");
+          b.dataset.iso = iso;
+          b.tabIndex = -1;
+          b.setAttribute("aria-selected", iso === u431.selIso ? "true" : "false");
+          if (iso === u431.today) b.setAttribute("aria-current", "date");
+          b.setAttribute("aria-label", u431DayLabel(iso, u431.today));
+          b.disabled = !u431InRange(iso, u431.min, u431.max);
+          pop.grid.appendChild(b);
+        });
+        const own = iso => { const p = u431Parts(iso); return p && p.y === v.y && p.m === v.m ? pop.grid.querySelector('[data-iso="' + iso + '"]') : null; };
+        let tab = own(u431.selIso) || own(u431.today);
+        if (!tab || tab.disabled) tab = pop.grid.querySelector(".u431-d:not(:disabled)");
+        if (tab) tab.tabIndex = 0;
+        pop.title.textContent = u431Head(v.y, v.m);
+        const key = v.y * 12 + v.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
+        pop.prev.disabled = !!lo && key <= lo.y * 12 + lo.m;
+        pop.next.disabled = !!hi && key >= hi.y * 12 + hi.m;
+        pop.grid.classList.remove("is-l", "is-r");
+        if (dir && !u431.rm) { void pop.grid.offsetWidth; pop.grid.classList.add(dir > 0 ? "is-l" : "is-r"); }
+        u431Sel(true);
+      }
+
+      function u431Shift(n) {
+        const v = u431.view, t = u431MonthShift(v.y, v.m, n);
+        if (t.y < 1000 || t.y > 9999) return;
+        const key = t.y * 12 + t.m, lo = u431Parts(u431.min), hi = u431Parts(u431.max);
+        if ((lo && key < lo.y * 12 + lo.m) || (hi && key > hi.y * 12 + hi.m)) return;
+        u431.view = t;
+        u431Render(n);
+      }
+
+      // Move to a day (keyboard): changes the month when needed (the grid slides) and puts the focus on the day.
+      function u431Go(iso, focus) {
+        const p = u431Parts(iso), v = u431.view;
+        const dir = (p.y * 12 + p.m) - (v.y * 12 + v.m);
+        if (dir) { u431.view = { y: p.y, m: p.m }; u431Render(dir > 0 ? 1 : -1); }
+        const b = u431.pop.grid.querySelector('[data-iso="' + iso + '"]');
+        if (!b) return;
+        u431.pop.grid.querySelectorAll(".u431-d").forEach(x => { x.tabIndex = -1; });
+        b.tabIndex = 0;
+        if (focus) b.focus({ preventScroll: true });
+      }
+
+      function u431Pick(iso) {
+        const f = u431.field, pop = u431.pop;
+        if (!f) return;
+        const before = u431.selIso;
+        f.setIso(iso);
+        if (typeof onFieldEdited === "function") onFieldEdited({ target: f.el });   // picking even the day that is already selected is the person's own edit of this field
+        u431.selIso = iso;
+        pop.grid.querySelectorAll(".u431-d").forEach(b => { const on = b.dataset.iso === iso; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
+        u431Sel(!before || before.slice(0, 7) !== iso.slice(0, 7));
+        if (!u431.rm && pop.sel.animate) pop.sel.animate([{ filter: "brightness(1.15)" }, { filter: "none" }], { duration: 400 });
+        pop.live.textContent = u431DayLabel(iso, u431.today);
+        f.text.focus({ preventScroll: true });
+        clearTimeout(u431.timer);
+        const field = f;
+        u431.timer = setTimeout(() => { if (u431.field === field) u431Close(false); }, u431.rm ? 0 : 280);   // the circle springs over first
+      }
+
+      function u431Open(f, focusDay) {
+        if (f.el.disabled) return;
+        if (u431.field && u431.field !== f) u431Close(false);
+        if (f.text.value.trim() !== u431Format(f.el.value)) f.commit();
+        const pop = u431Build();
+        clearTimeout(u431.timer);
+        u431.field = f;
+        u431.min = f.el.getAttribute("min") || "";
+        u431.max = f.el.getAttribute("max") || "";
+        u431.today = u431Today();
+        u431.rm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        u431.selIso = u431Parts(f.el.value) ? f.el.value : "";
+        const start = u431.selIso || u431Clamp(u431.today, u431.min, u431.max), p = u431Parts(start);
+        u431.view = { y: p.y, m: p.m };
+        pop.root.hidden = false;
+        u431Render(0);
+        u431Place();
+        f.btn.setAttribute("aria-expanded", "true");
+        if (focusDay !== false) { const b = pop.grid.querySelector('.u431-d[tabindex="0"]'); if (b) b.focus({ preventScroll: true }); }
+      }
+
+      // The value was set by a script (a scan) while the calendar is open: the selected day and the month follow.
+      function u431Resync() {
+        const f = u431.field;
+        if (!f) return;
+        u431.selIso = u431Parts(f.el.value) ? f.el.value : "";
+        const p = u431Parts(u431.selIso || u431Clamp(u431.today, u431.min, u431.max));
+        u431.view = { y: p.y, m: p.m };
+        u431Render(0);
+      }
+
+      function u431Close(focusBack) {
+        const f = u431.field;
+        if (!f) return;
+        clearTimeout(u431.timer);
+        u431.pop.root.hidden = true;
+        f.btn.setAttribute("aria-expanded", "false");
+        u431.field = null;
+        if (focusBack) f.text.focus({ preventScroll: true });
+      }
+
+      function u431Enhance(el) {
+        if (el.dataset.u431 || !el.parentNode) return;
+        el.dataset.u431 = "1";
+        const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        const wrap = u431El("span", "u431-field");
+        const text = u431El("input", "u431-text");
+        text.type = "text";
+        text.autocomplete = "off";
+        text.placeholder = U431_TEXT.placeholder;
+        const btn = u431El("button", "u431-open");
+        btn.type = "button";
+        btn.setAttribute("aria-label", U431_TEXT.open);
+        btn.setAttribute("aria-haspopup", "dialog");
+        btn.setAttribute("aria-expanded", "false");
+        btn.appendChild(u431Arrow("M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"));
+        const hint = u431El("div", "field-error u431-hint");
+        hint.id = "u431h_" + el.id;
+        hint.hidden = true;
+        wrap.append(text, btn, hint);
+        // the label directly before the field (the page's labels have no `for`); found BEFORE the wrapper goes in, and never the first label of a shared parent
+        let label = el.id ? Array.from(document.querySelectorAll("label[for]")).find(l => l.htmlFor === el.id) || null : null;
+        if (!label && el.previousElementSibling && el.previousElementSibling.tagName === "LABEL") label = el.previousElementSibling;
+        el.parentNode.insertBefore(wrap, el);
+        el.classList.add("u431-real");
+        el.tabIndex = -1;
+        el.setAttribute("aria-hidden", "true");
+        // the label (it has no `for` in the page): clicking it focuses the field; the visible field is named by it
+        if (label) {
+          if (!label.htmlFor) label.htmlFor = el.id;
+          if (!label.id) label.id = "u431l_" + el.id;
+          text.setAttribute("aria-labelledby", label.id);
+        } else text.setAttribute("aria-label", U431_TEXT.popup);
+
+        const f = { el, wrap, text, btn, hint, bad: false };
+        f.sync = () => {
+          text.disabled = btn.disabled = el.disabled;
+          if (el.required) text.setAttribute("aria-required", "true"); else text.removeAttribute("aria-required");
+          text.classList.toggle("field-invalid", el.classList.contains("field-invalid") || f.bad);
+          ["scan-ok", "scan-check", "scan-missing"].forEach(c => text.classList.toggle(c, el.classList.contains(c)));   // the marks of a scanned receipt show on the visible field
+          if (el.getAttribute("aria-invalid") === "true" || f.bad) text.setAttribute("aria-invalid", "true"); else text.removeAttribute("aria-invalid");
+          const ids = [el.getAttribute("aria-describedby"), f.bad ? hint.id : ""].filter(Boolean).join(" ");
+          if (ids) text.setAttribute("aria-describedby", ids); else text.removeAttribute("aria-describedby");
+        };
+        f.refresh = () => { text.value = u431Format(native.get.call(el)); };
+        f.setBad = message => { f.bad = !!message; hint.textContent = message || ""; hint.hidden = !message; f.sync(); };
+        f.pending = () => text.value.trim() !== u431Format(native.get.call(el));   // typed text the value holder does not know yet
+        f.setIso = (iso, keepText) => {
+          const was = native.get.call(el);
+          native.set.call(el, iso);
+          f.setBad("");
+          if (!keepText) f.refresh();
+          if (native.get.call(el) !== was) {
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        };
+        // the typed text: empty is a valid empty value; unreadable (or outside min/max) leaves the value empty and marks the field
+        f.commit = () => {
+          const raw = text.value.trim();
+          if (!raw) { f.setIso(""); return; }
+          const iso = u431ParseTyped(raw);
+          if (iso && u431InRange(iso, el.getAttribute("min") || "", el.getAttribute("max") || "")) { f.setIso(iso); return; }
+          const was = native.get.call(el);
+          native.set.call(el, "");
+          f.setBad(iso ? U431_TEXT.range : U431_TEXT.hint);
+          if (was) { el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+        };
+
+        Object.defineProperty(el, "value", { configurable: true, get() { return native.get.call(el); }, set(v) { native.set.call(el, v); f.setBad(""); f.refresh(); if (u431.field === f) u431Resync(); } });
+        el.focus = options => text.focus(options);
+        el.showPicker = () => u431Open(f, true);
+        el.addEventListener("focus", () => text.focus());       // a click on the label
+        text.addEventListener("input", event => { event.stopPropagation(); if (f.bad) f.setBad(""); if (u431.field === f) u431Close(false);
+          const raw = text.value.trim();   // a complete date (four-digit year) goes into the value holder at once, so it never lags behind what the field shows
+          if (/^(\d{1,2}[.\/]\d{1,2}[.\/]\d{4}|\d{4}-\d{2}-\d{2})$/.test(raw)) { const iso = u431ParseTyped(raw); if (iso && u431InRange(iso, el.getAttribute("min") || "", el.getAttribute("max") || "")) f.setIso(iso, true); }
+          if (typeof onFieldEdited === "function") onFieldEdited({ target: el }); });   // the first key removes the page's mark of this field (the real input gets no event before the entry is committed)
+        text.addEventListener("change", event => { event.stopPropagation(); f.commit(); });
+        text.addEventListener("keydown", event => {
+          if (event.key === "Enter") f.commit();
+          else if (event.key === "Escape" && u431.field === f) { event.stopPropagation(); event.preventDefault(); u431Close(true); }
+          else if (event.key === "ArrowDown" && !event.shiftKey && !event.ctrlKey && !event.metaKey && u431.field !== f) { event.preventDefault(); u431Open(f, true); }
+        });
+        btn.addEventListener("click", () => { if (u431.field === f) u431Close(true); else u431Open(f, true); });
+        if (typeof MutationObserver === "function") {
+          f.observer = new MutationObserver(f.sync);
+          f.observer.observe(el, { attributes: true, attributeFilter: ["class", "aria-invalid", "aria-describedby", "disabled", "required"] });
+          u431.live += 1;
+        }
+        el.u431Field = f;
+        u431.fields.add(f);
+        const hadFocus = document.activeElement === el;
+        f.refresh();
+        f.sync();
+        if (hadFocus) text.focus();
+      }
+
+      // ONE enhancer: the static fields at start, the fields of the edit forms (rendered later) through openFormModal and the observer below.
+      function enhanceDateFields(root) {
+        const top = root || document;
+        const found = [];
+        if (top.matches && top.matches('input[type="date"]')) found.push(top);
+        if (top.querySelectorAll) found.push(...top.querySelectorAll('input[type="date"]'));
+        found.forEach(u431Enhance);
+      }
+
+      // Before a save reads a date field: the text typed into it is committed (a tap on a button does not always blur the field). An unreadable text refuses the save.
+      function commitDateFields(ids) {
+        let bad = null;
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          const f = el && el.u431Field;
+          if (!f) return;
+          if (f.pending()) f.commit();
+          if (f.bad && !bad) bad = el;
+        });
+        if (!bad) return true;
+        showError(bad.u431Field.hint.textContent || "Zadaj dátum ako 3.12.2026", { field: bad.id });
+        return false;
+      }
+
+      // A field whose wrapper left the document (an edit dialog's form was replaced) lets go of its observer.
+      function u431Release() {
+        u431.fields.forEach(f => {
+          if (f.wrap.isConnected) return;
+          if (f.observer) { f.observer.disconnect(); f.observer = null; u431.live -= 1; }
+          u431.fields.delete(f);
+        });
+      }
+
+      function u431Watch() {
+        if (u431.watching || typeof MutationObserver !== "function") return;
+        u431.watching = true;
+        // the safety net: only added element nodes that are or contain a date input are looked at; removed nodes release their fields
+        new MutationObserver(records => {
+          let removed = false;
+          records.forEach(r => {
+            r.addedNodes.forEach(n => {
+              if (n.nodeType !== 1) return;
+              if ((n.matches && n.matches('input[type="date"]')) || (n.querySelector && n.querySelector('input[type="date"]'))) enhanceDateFields(n);
+            });
+            if (r.removedNodes.length) removed = true;
+          });
+          if (removed) u431Release();
+          if (u431.field && !u431.field.wrap.isConnected) u431Close(false);
+        }).observe(document.body, { childList: true, subtree: true });
+        // form.reset() puts the native value back without telling the value shim: the visible text follows after the reset has happened.
+        // (valueAsDate and defaultValue are not mirrored; the page uses neither.)
+        // the calendar leaves when the focus goes to anything outside the field and the calendar; Esc closes it wherever the focus fell inside it
+        document.addEventListener("focusin", event => {
+          const f = u431.field;
+          if (f && event.target && !f.wrap.contains(event.target) && !(u431.pop && u431.pop.root.contains(event.target))) u431Close(false);
+        });
+        document.addEventListener("keydown", event => {
+          if (event.key === "Escape" && u431.field) { event.preventDefault(); event.stopPropagation(); u431Close(true); }
+        }, true);
+        document.addEventListener("reset", event => {
+          const form = event.target;
+          setTimeout(() => u431.fields.forEach(f => { if (f.el.form === form) f.refresh(); }), 0);
+        });
+      }
+
+      enhanceDateFields(document);
+      u431Watch();
+      /* u431:end */
 
       // `field` (id of the input) goes with the error, so the form can mark that input.
       function parseIntegerField(input, fieldLabel, options = null) {
@@ -2583,6 +3272,7 @@
       function openFormModal(title, html, onSubmit, onDelete = null) {
         editModalTitle.textContent = title;
         editModalBody.innerHTML = html;
+        if (typeof enhanceDateFields === "function") enhanceDateFields(editModalBody);   // the date fields of the form get the calendar before the first focus
         modalSubmitHandler = onSubmit;
         modalDeleteHandler = onDelete;
         edit_modal_delete.hidden = !onDelete;
@@ -2595,6 +3285,7 @@
       }
 
       function closeFormModal() {
+        if (typeof u431Close === "function") u431Close(false);
         clearFieldMarks();
         if (editModal_msg.textContent && !editModal_msg.classList.contains("error")) { const keep = editModal_msg.textContent; setTimeout(() => announce(keep), 0); }
         editModal.classList.remove("open");
@@ -2612,6 +3303,8 @@
 
       async function submitFormModal() {
         if (!modalSubmitHandler) return;
+        const dateIds = Array.from(editModalBody.querySelectorAll('input[type="date"]')).map(e => e.id).filter(Boolean);
+        if (dateIds.length && (typeof commitDateFields === "function" && !commitDateFields(dateIds))) return;
         await modalSubmitHandler();
       }
 
@@ -2892,7 +3585,7 @@
         const active = typeof document !== "undefined" ? document.activeElement : null;
         const lost = !active || active === button || active === document.body || active === document.documentElement;
         if (!lost) return;
-        try { button.focus(); } catch (_) { /* hidden or gone: nothing to do */ }
+        try { button.focus({ preventScroll: true }); } catch (_) { /* hidden or gone: nothing to do */ }
       }
 
       async function runGuarded(key, button, labelEl, busyText, work) {
@@ -3412,6 +4105,7 @@
 
       async function createHoliday() {
         try {
+          if ((typeof commitDateFields === "function" && !commitDateFields(["holiday_date"]))) return;
           const holidayDate = holiday_date.value;
           if (!holidayDate) { showError("Vyber dátum.", { field: "holiday_date" }); return; }
           show(await callApi("/holidays", "POST", { holiday_date: holidayDate, name: holiday_name.value }));
@@ -3473,6 +4167,7 @@
 
       async function createTrip() {
         if (tripSaving) return;
+        if ((typeof commitDateFields === "function" && !commitDateFields(["t_date", "t_date_to"]))) return;
         const planId = Number(t_mid.value || x_mid.value || 0);
         const tripDate = t_date.value;
         const tripEndDate = t_date_to.value || null;
@@ -3525,8 +4220,11 @@
       }
 
       async function createRefuel() {
-        return runGuarded("refuelSave", r_save, r_save, "Ukladám…", async () => {
+        await runGuarded("refuelSave", r_save, r_save, "Ukladám…", async () => {
           try {
+            if ((typeof commitDateFields === "function" && !commitDateFields(["r_date"]))) return;
+            const oldLine = document.getElementById("modal_refuel_msg");
+            if (oldLine && oldLine.getAttribute && oldLine.getAttribute("data-origin") === "server") { oldLine.textContent = ""; oldLine.classList.remove("error"); oldLine.removeAttribute("data-origin"); }   // a new attempt starts without the old refusal
             const odometer = r_odo.value ? Number(r_odo.value) : null;
             const vehicleId = Number(r_vehicle.value || 0);
             const refuelDate = r_date.value;
@@ -3544,11 +4242,13 @@
             flashSaved("Tankovanie bolo uložené.");
             r_liters.value = ""; r_price.value = ""; r_city.value = ""; r_odo.value = ""; r_foreign.checked = false;   // vehicle and date stay
             if (result.month_plan_id) list_mid_refuels.value = String(result.month_plan_id);
+            const keepOpen = typeof scanAfterSave === "function" && scanAfterSave(result);   // a scanned row was saved and others wait: the list returns, the dialog stays
             await loadRefuelsByMonth();
-            closeModalById("modal_refuel");
+            if (!keepOpen) closeModalById("modal_refuel");
             if (typeof announceRefuelElsewhere === "function") announceRefuelElsewhere(result);
           } catch (e) { showError(e, "refuel"); }
         });
+        if (typeof scanSyncSave === "function") scanSyncSave();   // runGuarded has switched the button back on: with only the list shown it stays off
       }
 
       // The backend picks the plan of a refuel by vehicle and date, not by the context: when it is another plan, say so (the list would not show it).
@@ -3568,8 +4268,876 @@
         button.className = "btn-small";
         button.textContent = "Otvoriť plán";
         button.onclick = () => openPlanInMonth(Number(result.month_plan_id));
-        action_status.appendChild(document.createTextNode(" "));
-        action_status.appendChild(button);
+        const target = (activeModalId && document.getElementById(`${activeModalId}_msg`)) || action_status;   // the line the notice is shown on (the dialog's own while it is open)
+        target.appendChild(document.createTextNode(" "));
+        target.appendChild(button);
+      }
+
+      // ===== Receipt scan (0.9.0) =====
+      // The scan lives in the NEW-refuel dialog only (never the edit form) and only when the server says features.scan. The elements are built
+      // here (nothing in the static markup), so with the scan off the dialog is the one of 0.8.0. Everything that comes from the server is shown with textContent.
+      const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
+        markKeys: ["date", "liters", "unit_price", "total", "country"],
+        seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
+        labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", city: "Mesto", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
+        status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
+      };
+      const scan = {
+        ui: null, wired: false, moved: [],
+        token: 0, controller: null, running: false, startedAt: 0, tick: null, countdown: null, retryLeft: 0,
+        rows: [], current: -1, last: -1, focusTarget: null, meta: { skipped: 0, pages: 1, pageErrors: [] }, urls: [], fileUrl: "", fileType: "", foreignBase: null, formTouched: false, loaded: false, settleTimer: 0, force: false, pendingFile: null, runId: 0, msgKind: "",
+      };
+
+      function scanEnabled() {
+        return typeof auth !== "undefined" && Boolean(auth.session && auth.session.features && auth.session.features.scan === true);
+      }
+
+      // the host printed in the privacy sentence: a plain host name only (anything else is left out, never shown as text from the server)
+      function scanHost() {
+        const host = auth.session && auth.session.features ? auth.session.features.scan_host : "";
+        return typeof host === "string" && /^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$/i.test(host) ? host : "";
+      }
+
+      function scanEl(tag, props, ...kids) {
+        const el = document.createElement(tag);
+        Object.entries(props || {}).forEach(([k, v]) => {
+          if (k === "text") el.textContent = v;
+          else if (k === "class") el.className = v;
+          else el.setAttribute(k, v);
+        });
+        kids.forEach(kid => el.appendChild(kid));
+        return el;
+      }
+
+      function scanSentence() {
+        const host = scanHost();
+        return `Bloček sa odošle do Mistral AI${host ? ` (${host})` : ""} na prečítanie a v aplikácii sa neukladá. Môže obsahovať číslo karty alebo meno. Uchovávanie určuje nastavenie tvojho účtu u Mistralu.`;
+      }
+
+      // Builds or removes the scan elements to match the session (called when the session is applied and when the server says the scan is off).
+      function syncScanFeature() {
+        const card = document.getElementById("modal_refuel");
+        if (!card) return;
+        if (!scanEnabled()) { removeScanUi(); return; }
+        if (scan.ui) { scan.ui.note.textContent = scanSentence(); return; }
+        buildScanUi();
+      }
+
+      function buildScanUi() {
+        const msg = document.getElementById("modal_refuel_msg");
+        const card = msg && msg.parentElement;
+        if (!card) return;
+        const button = scanEl("button", { type: "button", id: "scan_btn", class: "btn-small scan-btn", text: "Odfotiť alebo nahrať bloček" });
+        const file = scanEl("input", { type: "file", id: "scan_file", accept: SCAN.accept, hidden: "", tabindex: "-1", "aria-hidden": "true" });
+        file.hidden = true;
+        const note = scanEl("p", { id: "scan_note", class: "scan-note muted", text: scanSentence() });
+        const line = scanEl("p", { id: "scan_msg", class: "scan-msg", role: "status" });
+        const wait = scanEl("span", { id: "scan_wait", class: "scan-wait", "aria-hidden": "true" });
+        const busy = scanEl("div", { id: "scan_busy", class: "scan-busy" });
+        busy.hidden = true;
+        const confirmBox = scanEl("div", { id: "scan_confirm", class: "scan-confirm", role: "alert" });
+        confirmBox.hidden = true;
+        const list = scanEl("div", { id: "scan_list", class: "scan-list" });
+        const box = scanEl("div", { id: "scan_box", class: "scan-box" }, button, file, note, line, busy, confirmBox, list);
+        const draft = scanEl("div", { id: "scan_draft", class: "scan-draft" });
+        draft.hidden = true;
+        const fields = scanEl("div", { id: "scan_fields", class: "scan-fields" });
+        const hint = scanEl("p", { id: "scan_save_hint", class: "scan-save-hint muted", text: "Najprv vyber bloček zo zoznamu." });
+        hint.hidden = true;
+        const cols = scanEl("div", { id: "scan_cols", class: "scan-cols" }, draft, fields);
+        // the old form (everything after the message line) moves into the left column, with the same ids and the same order
+        scan.moved = card.children.slice ? card.children.slice(card.children.indexOf(msg) + 1) : Array.from(card.children).slice(Array.from(card.children).indexOf(msg) + 1);
+        msg.insertAdjacentElement("afterend", box);
+        box.insertAdjacentElement("afterend", cols);
+        scan.moved.forEach(el => fields.appendChild(el));
+        const saveButton = document.getElementById("r_save");   // the save button leaves the column: it sits at the end of the card and stays in reach while the card scrolls
+        list.insertAdjacentElement("beforebegin", hint);   // the reason for the missing save button stands on top of the list, where it is seen
+        card.classList.add("scan-built");
+        if (saveButton) cols.insertAdjacentElement("afterend", saveButton);
+        button.addEventListener("click", () => { if (!button.disabled && !scanSaving()) file.click(); });
+        file.addEventListener("change", () => {
+          const picked = file.files && file.files[0] ? file.files[0] : null;
+          file.value = "";   // the same file can be picked again
+          if (picked) scanReceipt(picked);
+        });
+        scan.ui = { box, button, file, note, line, wait, busy, confirmBox, list, draft, fields, hint, cols, card };
+        if (!scan.wired) {   // the static dialog keeps these two listeners; they do nothing while the scan is off
+          const dialog = document.getElementById("modal_refuel");
+          dialog.addEventListener("change", scanOnFormChanged);
+          dialog.addEventListener("input", scanOnFormChanged);
+          scan.wired = true;
+        }
+      }
+
+      function removeScanUi() {
+        if (!scan.ui) return;
+        if (typeof scanReset === "function") scanReset();
+        const ui = scan.ui;
+        scan.ui = null;
+        ui.fields.inert = false;
+        ui.hint.remove();
+        ui.card.classList.remove("scan-built");
+        const saveBack = document.getElementById("r_save");
+        if (saveBack) saveBack.hidden = false;
+        scan.moved.forEach(el => ui.card.appendChild(el));   // the form goes back where it was
+        scan.moved = [];
+        ui.box.remove();
+        ui.cols.remove();
+      }
+
+      // ---- the request ----
+      function scanProblem(text) {
+        const error = new Error(text);
+        error.scanMessage = text;
+        return error;
+      }
+
+      function scanText(value, max = 200) {
+        return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
+      }
+
+      function scanNumber(value) {
+        return typeof value === "number" && Number.isFinite(value) ? value : null;
+      }
+
+      function scanCountWord(n, one, few, many) {
+        return n === 1 ? one : n >= 2 && n <= 4 ? few : many;
+      }
+
+      // The message line next to the button (role=alert for a problem, role=status for information); never raw server JSON.
+      function scanShowMessage(text, isError, kind) {
+        if (!scan.ui) return;
+        scan.msgKind = text ? kind || "" : "";
+        scan.ui.line.setAttribute("role", isError ? "alert" : "status");
+        scan.ui.line.classList.toggle("error", Boolean(isError));
+        scan.ui.line.textContent = text;
+      }
+
+      function scanClearMessage() {
+        scanShowMessage("", false);
+      }
+
+      // The "login expired" line is stale once the person has logged in again; any other line stays.
+      function scanClearLoginMessage() {
+        if (scan.ui && scan.msgKind === "login") scanClearMessage();
+      }
+
+      // Plain Slovak text per status; the server's `detail` is a fixed sentence and is shown only when it is a short plain string.
+      function scanErrorInfo(status, payload, retryHeader) {
+        const raw = payload && typeof payload === "object" && typeof payload.detail === "string" ? payload.detail.trim() : "";
+        const detail = raw && raw.length <= 200 && !/[<>{}]/.test(raw) ? raw : "";
+        const generic = "Čítanie bločku sa nepodarilo, skús to znova.";
+        const header = Number(retryHeader);
+        const given = payload && typeof payload === "object" && Number(payload.retry_after) > 0 ? Number(payload.retry_after) : header > 0 ? header : 0;
+        const wait = Math.min(300, Math.ceil(given));
+        if (status === 404) return { text: "Čítanie bločkov nie je zapnuté.", retry: 0, hide: true };
+        if (status === 400) return { text: detail || "Súbor je prázdny.", retry: 0 };
+        if (status === 403) return { text: detail || generic, retry: 0 };   // for example "Najprv si zmeň heslo."
+        if (status === 413) return { text: detail || "Súbor je príliš veľký.", retry: 0 };   // the server's cap is configurable: its own text says how big
+        if (status === 415) return { text: "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.", retry: 0 };
+        if (status === 422) return { text: detail || "Súbor sa nepodarilo spracovať.", retry: 0 };
+        if (status === 429) {
+          const retry = wait || (payload && payload.busy ? 3 : 10);
+          return payload && payload.busy
+            ? { text: "Čítanie je práve zaneprázdnené, skús to o chvíľu.", retry }   // the seconds are shown once, by the countdown next to the button
+            : { text: detail || "Čítanie je dočasne zaneprázdnené.", retry };
+        }
+        if (status === 503) return { text: detail || "Služba čítania bločkov je preťažená, skús to neskôr.", retry: wait };   // the seconds are shown once, by the countdown next to the button
+        if (status === 502 || status === 504) return { text: detail || (status === 504 ? "Čítanie bločku trvalo príliš dlho, skús to znova." : generic), retry: 0 };
+        return { text: generic, retry: 0 };
+      }
+
+      function scanStopCountdown() {
+        if (scan.countdown) { clearInterval(scan.countdown); scan.countdown = null; }
+        scan.retryLeft = 0;
+        if (scan.ui) { scan.ui.wait.textContent = ""; if (!scan.running) scan.ui.button.disabled = false; }
+      }
+
+      // 429 and 503 with a wait: the button stays disabled for a few seconds and then simply works again (never an automatic retry).
+      function scanStartCountdown(seconds) {
+        scanStopCountdown();
+        if (!scan.ui || !(seconds > 0)) return;
+        scan.retryLeft = Math.ceil(seconds);
+        scan.ui.wait.textContent = `${scan.retryLeft} s`;
+        scan.ui.button.disabled = true;
+        if (scan.ui.wait.parentElement !== scan.ui.box) scan.ui.button.insertAdjacentElement("afterend", scan.ui.wait);
+        scan.countdown = setInterval(() => {
+          scan.retryLeft -= 1;
+          if (scan.retryLeft <= 0) {
+            scanStopCountdown();
+            if (scan.ui && scan.msgKind === "wait") scanShowMessage("Môžeš skúsiť znova.", false);   // the red "try in N s" is over
+            const now = document.activeElement;
+            if (scan.ui && (!now || now === document.body || now === scan.ui.line) && !(typeof auth !== "undefined" && auth.prompting)) scan.ui.button.focus({ preventScroll: true });
+          } else if (scan.ui) scan.ui.wait.textContent = `${scan.retryLeft} s`;
+        }, 1000);
+      }
+
+      // While a scan runs the whole form and the save button are disabled and a busy line with the seconds is shown (with a way to cancel).
+      function scanSetBusy(on) {
+        const ui = scan.ui;
+        if (!ui) return;
+        ["r_vehicle", "r_date", "r_liters", "r_price", "r_city", "r_foreign", "r_odo", "r_save"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) { el.disabled = on; if (el.u431Field) el.u431Field.sync(); }   // the visible date field follows at once (a focus() right after needs it enabled)
+        });
+        ui.button.disabled = on || scan.retryLeft > 0;
+        scanSyncSave();
+        if (scan.tick) { clearInterval(scan.tick); scan.tick = null; }
+        const hadFocus = ui.busy.contains(document.activeElement);
+        if (on) {
+          const seconds = scanEl("span", { id: "scan_elapsed", "aria-hidden": "true", text: "0 s" });
+          const cancel = scanEl("button", { type: "button", id: "scan_cancel", class: "btn-small", text: "Zrušiť" });
+          cancel.addEventListener("click", () => scanCancel("user"));
+          ui.busy.setAttribute("role", "status");
+          ui.busy.replaceChildren(scanEl("span", { id: "scan_busy_text", text: "Čítam bloček… " }), seconds, cancel);
+          ui.busy.hidden = false;
+          scan.tick = setInterval(() => { seconds.textContent = `${Math.floor((Date.now() - scan.startedAt) / 1000)} s`; }, 1000);
+          if (!(typeof auth !== "undefined" && auth.prompting)) cancel.focus({ preventScroll: true });
+        } else {
+          ui.busy.replaceChildren();
+          ui.busy.hidden = true;
+          const active = document.activeElement;
+          if ((hadFocus || !active || active === document.body) && !(typeof auth !== "undefined" && auth.prompting)) {
+            if (!ui.button.disabled) ui.button.focus({ preventScroll: true });
+            else { ui.line.tabIndex = -1; ui.line.focus({ preventScroll: true }); }   // a waiting button cannot take the focus: the message line does, and the button gets it when the wait ends
+          }
+        }
+      }
+
+      // Stops the running scan (its answer, if it still comes, changes nothing). `reason` only decides the line next to the button.
+      function scanCancel(reason) {
+        const wasRunning = scan.running;
+        scan.token += 1;
+        if (scan.controller) { try { scan.controller.abort(); } catch (_) { /* already gone */ } scan.controller = null; }
+        scan.running = false;
+        if (!scan.ui || !wasRunning) return;
+        scanSetBusy(false);
+        if (reason === "user") scanShowMessage("Čítanie bločku bolo zrušené.", false);
+        else if (reason === "vehicle") scanShowMessage("Čítanie bolo zrušené, lebo si zmenil vozidlo.", false);
+      }
+
+      // The dialog is closed (or the scan switched off): nothing of the scan stays, the object URLs are released.
+      function scanReset() {
+        scanCancel();
+        scanStopCountdown();
+        if (scan.formTouched) {   // a scan row (and whatever was typed on top of it) was in the form: none of it stays for a later manual entry
+          clearFieldMarks();
+          scanClearFields();
+          if (scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;   // the tick goes back to what it was before the scan
+        }
+        scan.formTouched = false;
+        scan.loaded = false;
+        clearTimeout(scan.settleTimer);
+        if (scan.ui) scan.ui.card.classList.remove("scan-settling");
+        scan.force = false;
+        scan.pendingFile = null;
+        scan.urls.forEach(url => URL.revokeObjectURL(url));
+        scan.urls = [];
+        scan.fileUrl = "";
+        scan.fileType = "";
+        scan.rows = [];
+        scan.current = -1;
+        scan.foreignBase = null;
+        const save = document.getElementById("r_save");
+        if (save) save.disabled = false;
+        const ui = scan.ui;
+        if (!ui) return;
+        ui.line.textContent = "";
+        ui.line.classList.remove("error");
+        ui.list.replaceChildren();
+        ui.draft.replaceChildren();
+        ui.draft.hidden = true;
+        ui.confirmBox.replaceChildren();
+        ui.confirmBox.hidden = true;
+        ui.cols.classList.remove("scan-open");
+        ui.card.classList.remove("scan-active");
+        if (save) save.hidden = false;
+        ui.fields.inert = false;   // no list is left: the form is live again for a manual entry, and the hint for the list goes
+        ui.hint.hidden = true;
+      }
+
+      async function scanRefreshFeatures() {
+        let features = { scan: false };
+        try {
+          const res = await apiFetch("/auth/session");
+          if (res.status === 200) {
+            const fresh = await readApiPayload(res);
+            if (fresh && typeof fresh === "object" && fresh.features && typeof fresh.features === "object") features = fresh.features;
+          }
+        } catch (_) { /* no answer: the 404 already told us the scan is off */ }
+        if (auth.session) auth.session = { ...auth.session, features };
+        syncScanFeature();
+      }
+
+      // ---- photo reduction (only a photo over the 8 MB cap; a PDF is never reduced) ----
+      function scanBrowserEnv() {
+        return {
+          decode: async file => {
+            if (typeof createImageBitmap === "function") {
+              try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (_) { /* older browser: without the option, then an image element */ }
+              try { return await createImageBitmap(file); } catch (_) { /* fall back to an image element */ }
+            }
+            return new Promise((resolve, reject) => {
+              const url = URL.createObjectURL(file);
+              const img = new Image();
+              img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+              img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+              img.src = url;
+            });
+          },
+          render: (bitmap, width, height) => new Promise((resolve, reject) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("canvas")); return; }
+            ctx.fillStyle = "#fff";   // white behind a transparent PNG (JPEG has no alpha)
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("blob"))), "image/jpeg", 0.85);
+          }),
+        };
+      }
+
+      // The longest side is lowered stepwise until the JPEG fits the cap; the browser applies the photo's orientation when it decodes.
+      async function scanShrinkPhoto(file, env) {
+        const cannot = "Túto fotku sa nepodarilo zmenšiť, prehliadač ju nevie otvoriť. Nahraj menšiu fotku alebo PDF.";
+        let bitmap;
+        try { bitmap = await env.decode(file); } catch (_) { throw scanProblem(cannot); }
+        const w0 = Number(bitmap && (bitmap.width || bitmap.naturalWidth)) || 0;
+        const h0 = Number(bitmap && (bitmap.height || bitmap.naturalHeight)) || 0;
+        if (!(w0 > 0 && h0 > 0)) throw scanProblem(cannot);
+        const longest = Math.max(w0, h0);
+        const first = Math.min(longest, 4096);
+        const steps = [first, ...[3200, 2560, 2048, 1600, 1280].filter(side => side < first)];
+        try {
+          for (const side of steps) {
+            const k = side / longest;
+            const blob = await env.render(bitmap, Math.max(1, Math.round(w0 * k)), Math.max(1, Math.round(h0 * k)));
+            if (blob && blob.size <= SCAN.maxBytes) return blob;
+          }
+        } catch (_) { throw scanProblem(cannot); }
+        finally { if (bitmap && typeof bitmap.close === "function") bitmap.close(); }
+        throw scanProblem("Fotku sa nepodarilo zmenšiť dosť, nahraj menšiu fotku alebo PDF.");
+      }
+
+      // ---- one scan ----
+      // While a save runs, the row it belongs to must not change under it: opening, skipping, going back and scanning wait for the answer.
+      function scanSaving() {
+        return Boolean(runGuarded.busy && runGuarded.busy.has("refuelSave"));
+      }
+
+      // Every field a scan row puts into the form (and the odometer, which only the user types) goes back to empty.
+      function scanClearFields() {
+        r_date.value = ""; r_liters.value = ""; r_price.value = ""; r_city.value = ""; r_odo.value = "";
+      }
+
+      // The save button works only while a row is open (or nothing is waiting in the list) and no scan runs: with only the list shown there is nothing to confirm.
+      function scanSyncSave() {
+        const save = document.getElementById("r_save");
+        if (!save || !scan.ui) return;
+        const listOnly = scan.current < 0 && scan.rows.some(scanIsOpen);
+        save.disabled = scan.running || listOnly;
+        save.hidden = listOnly && !scan.running;   // with only the list shown there is no save button (the hint on top of the list says why); while a scan runs it stays, disabled
+        scan.ui.fields.inert = listOnly;   // only the list is shown: no mouse, key or Tab reaches the form (a click meant for the row that just closed lands on nothing)
+        if (scan.ui.hint) scan.ui.hint.hidden = !listOnly;
+      }
+
+      // The foreign tick between rows: every row sets it from its own draft only; what it was before the scan comes back when the rows are left.
+      function scanSettleForeign(restore) {
+        if (restore && scan.foreignBase !== null) r_foreign.checked = scan.foreignBase;
+        scan.foreignBase = null;
+      }
+
+      // The question in the page (never a native dialog): closing with unsaved rows, or replacing them by a new scan.
+      function scanDismissQuestion() {
+        const ui = scan.ui;
+        if (!ui) return;
+        scanClearDialogError();
+        ui.confirmBox.hidden = true;
+        ui.confirmBox.replaceChildren();
+        scan.pendingFile = null;
+      }
+
+      function scanAskReplace(file) {
+        const ui = scan.ui;
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
+        const unsaved = scan.rows.filter(scanIsOpen).length;
+        const keep = scanEl("button", { type: "button", id: "scan_replace_keep", class: "btn-small", text: "Ponechať" });
+        const yes = scanEl("button", { type: "button", id: "scan_replace_yes", class: "btn-small", text: "Nahradiť" });
+        scan.pendingFile = file;
+        keep.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true }); });
+        yes.addEventListener("click", () => { const picked = scan.pendingFile; scanDismissQuestion(); if (picked) scanStart(picked); });
+        ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Nový sken ich nahradí.` }), yes, keep);
+        ui.confirmBox.hidden = false;
+        keep.focus({ preventScroll: true });
+      }
+
+      async function scanReceipt(file) {
+        if (!scan.ui || !file || scanSaving()) return;
+        scanClearDialogError();
+        if (scan.rows.some(scanIsOpen)) {   // a file that cannot be read is refused before the question: nothing would be replaced by it
+          const problem = scanPrecheck(file, scanContentType(file));
+          if (problem) { scanStopCountdown(); scanShowMessage(problem, true); return; }
+          scanAskReplace(file);
+          return;
+        }   // rows that were neither saved nor skipped are not replaced silently
+        return scanStart(file);
+      }
+
+      async function scanStart(file) {
+        if (!scan.ui || scanSaving()) return;
+        if (typeof u431Close === "function") u431Close(false);   // an open calendar would show the day of the old value
+        if (scan.running) scanCancel();   // a new scan replaces the one that still runs (its answer is dropped)
+        scan.runId += 1;
+        return runGuarded(`refuelScan#${scan.runId}`, null, null, "", () => scanRun(file));   // one key per scan: a replaced scan can never release the key of the next one
+      }
+
+      function scanPrecheck(file, type) {
+        if (!SCAN.types.includes(type)) return "Podporované sú len fotky JPEG, PNG, WebP a súbory PDF.";
+        if (!(file.size > 0)) return "Súbor je prázdny.";
+        return "";   // a large PDF goes to the server, which answers a too big file early with its own 413 text
+      }
+
+      // The content type to send: the file's own; when a picker leaves it empty (some Android ones), the extension of a supported kind; any other empty type is refused.
+      function scanContentType(file) {
+        const given = typeof file.type === "string" ? file.type : "";
+        if (given) return given;
+        const m = /\.([A-Za-z0-9]+)$/.exec(typeof file.name === "string" ? file.name : "");
+        const known = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+        return m && known[m[1].toLowerCase()] ? known[m[1].toLowerCase()] : "";
+      }
+
+      async function scanRun(file) {
+        const ui = scan.ui;
+        if (!ui) return;
+        scanStopCountdown();
+        scanClearMessage();
+        const type = scanContentType(file);
+        const problem = scanPrecheck(file, type);
+        if (problem) { scanShowMessage(problem, true); return; }
+        const token = ++scan.token;
+        const controller = new AbortController();
+        scan.controller = controller;
+        scan.running = true;
+        scan.startedAt = Date.now();
+        const vehicleId = Number(r_vehicle.value) > 0 ? Number(r_vehicle.value) : 0;
+        scanSetBusy(true);
+        const stale = () => scan.token !== token || scan.ui !== ui;
+        let accepted = false;
+        try {
+          let body = file;
+          let sendType = type;
+          if (file.size > SCAN.maxBytes && type !== "application/pdf") {   // only a photo is reduced; a PDF goes as it is and the server decides about its size
+            body = await scanShrinkPhoto(file, scanBrowserEnv());
+            sendType = "image/jpeg";
+            if (stale()) return;
+          }
+          const path = vehicleId ? `/refuels/scan?vehicle_id=${vehicleId}` : "/refuels/scan";
+          const res = await apiFetch(path, { method: "POST", headers: { "Content-Type": sendType }, body, signal: controller.signal });
+          if (stale()) return;
+          if (res.status === 401) { scanShowMessage("Prihlásenie vypršalo. Po prihlásení stlač tlačidlo znova.", true, "login"); return; }
+          const payload = await readApiPayload(res);
+          if (stale()) return;
+          if (!res.ok) {
+            const info = scanErrorInfo(res.status, payload, res.headers && typeof res.headers.get === "function" ? res.headers.get("Retry-After") : null);
+            if (info.hide) {   // the server says the scan is off: the button goes (the dialog's own line says why); if the session still says on, the line stays next to the button
+              await scanRefreshFeatures();
+              if (scan.ui === ui) scanShowMessage(info.text, true); else announce(info.text, true);
+              return;
+            }
+            scanShowMessage(info.text, true, info.retry > 0 ? "wait" : "");
+            if (info.retry > 0) scanStartCountdown(info.retry);
+            return;
+          }
+          accepted = scanAcceptResponse(payload, file, vehicleId, type);
+          if (!accepted) scanShowMessage("Odpoveď servera sa nepodarilo prečítať, skús to znova.", true);
+        } catch (e) {
+          if (stale()) return;
+          scanShowMessage(e && (e.scanMessage || e.network) ? e.message : "Čítanie bločku sa nepodarilo, skús to znova.", true);
+        } finally {
+          if (!stale()) { scan.running = false; scan.controller = null; scanSetBusy(false); if (accepted) scanFocusAfterScan(); }
+        }
+      }
+
+      // ---- the draft list ----
+
+      // Whatever the server sent is reduced to the shape the page shows: strings cut and cleaned, numbers finite, unknown keys dropped.
+      function scanNormalizeDraft(d) {
+        const f = d.fields && typeof d.fields === "object" ? d.fields : {};
+        const seen = d.seen && typeof d.seen === "object" ? d.seen : {};
+        const marks = d.marks && typeof d.marks === "object" ? d.marks : {};
+        const reasons = d.reasons && typeof d.reasons === "object" ? d.reasons : {};
+        const dup = d.possible_duplicate && typeof d.possible_duplicate === "object" ? d.possible_duplicate : null;
+        const out = {
+          page: Number.isInteger(d.page) && d.page > 0 ? d.page : 1,
+          index: Number.isInteger(d.index) && d.index > 0 ? d.index : 1,
+          fields: {
+            refuel_date: typeof f.refuel_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.refuel_date) ? f.refuel_date : null,   // checked below as a real calendar date
+            liters: scanNumber(f.liters),
+            total_price_eur: scanNumber(f.total_price_eur),
+            location_city: scanText(f.location_city, 128) || null,
+            is_foreign: f.is_foreign === true ? true : null,   // the scan only ever sets it; null leaves the checkbox alone
+          },
+          seen: {}, marks: {}, reasons: {}, warnings: [],
+          possible_duplicate: dup && Number.isInteger(dup.refuel_id) ? { refuel_id: dup.refuel_id, month_plan_id: Number.isInteger(dup.month_plan_id) ? dup.month_plan_id : null } : null,
+        };
+        SCAN.seenKeys.forEach(k => { out.seen[k] = scanText(seen[k], 80) || null; });
+        SCAN.markKeys.forEach(k => {
+          out.marks[k] = ["ok", "check", "missing"].includes(marks[k]) ? marks[k] : "check";
+          const reason = scanText(reasons[k], 300);
+          if (reason && out.marks[k] !== "ok") out.reasons[k] = reason;
+        });
+        if (out.fields.refuel_date && typeof u431Valid === "function") {   // the calendar's own round trip: 2026-02-31 is a shape, not a date
+          const [y, m, day] = out.fields.refuel_date.split("-").map(Number);
+          if (!u431Valid(y, m, day)) {
+            out.fields.refuel_date = null;
+            out.marks.date = "check";
+            out.reasons.date = "Dátum z bločku nie je platný dátum.";
+          }
+        }
+        (Array.isArray(d.warnings) ? d.warnings : []).slice(0, 20).forEach(w => {
+          const text = w && typeof w === "object" ? scanText(w.text, 300) : "";
+          if (text) out.warnings.push({ code: scanText(w.code, 40).replace(/[^A-Za-z0-9_]/g, ""), text });
+        });
+        return out;
+      }
+
+      // A duplicate hint counts only for the vehicle it was asked for.
+      function scanDuplicateValid(row) {
+        return Boolean(row.draft.possible_duplicate) && Number(r_vehicle.value) === row.vehicleId && row.vehicleId > 0;
+      }
+
+      function scanRowStatus(row) {
+        if (row.state === "saved" || row.state === "skipped") return row.state;
+        if (scanDuplicateValid(row)) return "duplicate";
+        const d = row.draft;
+        return SCAN.markKeys.some(k => d.marks[k] !== "ok") || d.warnings.length ? "check" : "new";
+      }
+
+      function scanSummaryText(count, skipped) {
+        const skippedText = skipped > 0 ? `${skipped} ${scanCountWord(skipped, "iný bloček preskočený", "iné bločky preskočené", "iných bločkov preskočených")}` : "";
+        if (count === 0) return "Nenašiel som žiadne tankovanie." + (skippedText ? ` ${skippedText}.` : "");
+        return `Našiel som ${count} ${scanCountWord(count, "tankovanie", "tankovania", "tankovaní")}${skippedText ? `, ${skippedText}` : ""}`;
+      }
+
+      // Replaces everything of the previous scan (rows, object URL, loaded draft); returns false when the answer is not a scan answer.
+      function scanAcceptResponse(payload, file, vehicleId, type) {
+        if (!payload || typeof payload !== "object" || !Array.isArray(payload.drafts)) return false;
+        const previousRows = scan.rows;
+        const hadRow = scan.current >= 0;
+        scan.urls.forEach(url => URL.revokeObjectURL(url));
+        scan.urls = [];
+        scan.fileUrl = "";
+        scan.rows = payload.drafts.slice(0, 40).filter(d => d && typeof d === "object").map(d => ({ draft: scanNormalizeDraft(d), state: "", vehicleId }));
+        scan.current = -1;
+        scan.meta = {
+          skipped: Number.isInteger(payload.non_fuel_skipped) && payload.non_fuel_skipped > 0 ? payload.non_fuel_skipped : 0,
+          pages: Number.isInteger(payload.pages) && payload.pages > 0 ? payload.pages : 1,
+          pageErrors: (Array.isArray(payload.page_errors) ? payload.page_errors : []).map(e => (e && Number.isInteger(e.page) && e.page > 0 ? e.page : 0)).filter(Boolean).slice(0, 8),
+        };
+        if (scan.rows.length) {
+          const typed = file.type || typeof Blob !== "function" ? file : new Blob([file], { type });   // a file whose picker gave no type gets the one read from its extension
+          scan.fileUrl = URL.createObjectURL(typed);   // the ORIGINAL file, for the thumbnail or the PDF link
+          scan.fileType = type || file.type;
+          scan.urls.push(scan.fileUrl);
+        }
+        scan.last = -1;
+        if (scan.rows.length === 1) { scanSettleForeign(hadRow); scanRenderList(); scanLoadRow(0); }   // one receipt: the form opens at once (the tick settles exactly as on the list path)
+        else scanShowList(hadRow);
+        return previousRows !== scan.rows;
+      }
+
+      function scanRenderList() {
+        const ui = scan.ui;
+        if (!ui) return;
+        let firstOpen = null;
+        let nextButton = null;
+        const kids = [scanEl("p", { id: "scan_summary", class: "scan-summary", text: scanSummaryText(scan.rows.length, scan.meta.skipped) })];
+        scan.meta.pageErrors.forEach(page => kids.push(scanEl("p", { class: "scan-page-error", role: "alert", text: `Strana ${page} sa nepodarilo prečítať, skús ju nahrať znova.` })));
+        if (scan.rows.length) {
+          const head = scanEl("tr", {}, ...["Strana", "Dátum", "Litre", "Spolu", "Stav", ""].map(t => scanEl("th", { scope: "col", text: t })));
+          const body = scan.rows.map((row, i) => {
+            const status = scanRowStatus(row);
+            const open = scanEl("button", { type: "button", class: "btn-small", text: "Skontrolovať" });
+            open.disabled = row.state === "saved";   // a saved receipt is not saved a second time
+            if (!open.disabled && !firstOpen) firstOpen = open;
+            open.addEventListener("click", () => scanOpenRow(i));
+            const seen = row.draft.seen;
+            return scanEl("tr", { "data-status": status },
+              scanEl("td", { "data-label": "Strana", text: String(row.draft.page) }),
+              scanEl("td", { "data-label": "Dátum", text: seen.date_text || "—" }),
+              scanEl("td", { "data-label": "Litre", text: seen.quantity_text || "—" }),
+              scanEl("td", { "data-label": "Spolu", text: seen.total_text || "—" }),
+              scanEl("td", { "data-label": "Stav" }, scanEl("span", { class: `scan-chip ${status}`, text: SCAN.status[status] })),
+              scanEl("td", {}, open));
+          });
+          kids.push(scanEl("div", { id: "scan_table_box", class: "table-wrap" }, scanEl("table", { id: "scan_table", class: "scan-table" }, scanEl("thead", {}, head), scanEl("tbody", {}, ...body))));
+          if (scanNextUnsaved(scan.rows, scan.last) >= 0) {
+            const next = scanEl("button", { type: "button", id: "scan_next", class: "btn-small", text: "Ďalší" });
+            next.addEventListener("click", () => scanOpenRow(scanNextUnsaved(scan.rows, scan.last)));
+            nextButton = next;
+            kids.push(scanEl("div", { id: "scan_list_actions", class: "scan-list-actions" }, next));
+          }
+        }
+        // while a row is open only the summary and the failed pages stay above the form; the table and "Ďalší" come back with the list
+        kids.forEach(kid => { if (kid.id === "scan_table_box" || kid.id === "scan_list_actions") kid.hidden = scan.current >= 0; });
+        ui.list.replaceChildren(...kids);
+        scan.focusTarget = nextButton || firstOpen;   // where the focus goes when the list is shown
+      }
+
+      function scanOnFormChanged(event) {
+        if (!scan.ui || !event || !event.target) return;
+        const id = event.target.id;
+        if (id === "r_vehicle" && event.type === "change") {
+          if (scan.running) scanCancel("vehicle");
+          if (scan.rows.length && scan.current < 0) scanRenderList();   // the duplicate hint counts only for the vehicle that was scanned
+        }
+        if ((id === "r_vehicle" || id === "r_date") && scan.current >= 0) scanRefreshNotes();
+      }
+
+      // ---- one receipt in the form ----
+      function scanIsOpen(row) {
+        return row.state !== "saved" && row.state !== "skipped";
+      }
+
+      // The next row that is not saved or skipped after `from` (then from the top, never `from` itself); -1 when none.
+      function scanNextUnsaved(rows, from) {
+        for (let i = from + 1; i < rows.length; i++) if (scanIsOpen(rows[i])) return i;
+        for (let i = 0; i < from && i < rows.length; i++) if (scanIsOpen(rows[i])) return i;
+        return -1;
+      }
+
+      // Advisory only: the save answers 404 for a month without a plan anyway, and that path stays.
+      function scanNoPlanWarning(dateIso, vehicleId, plans) {
+        if (!Array.isArray(plans) || !plans.length) return "";   // the plans are not loaded: no claim
+        const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(dateIso || "");
+        if (!m || !(vehicleId > 0)) return "";
+        const found = (plans || []).some(p => Number(p.vehicle_id) === vehicleId && Number(p.year) === Number(m[1]) && Number(p.month) === Number(m[2]));
+        return found ? "" : "Pre tento mesiac nemáš plán, tankovanie sa možno neuloží.";
+      }
+
+      // An amber note under a loaded input ("z bločku" / "z bločku – skontroluj: <reason>" / "chýba"), kept in the page's own field-mark list so that
+      // typing in the input (onFieldEdited) or the next submit removes it like every other mark.
+      function scanMarkField(inputId, level, reason) {
+        const input = document.getElementById(inputId);
+        if (!input || fieldState.marks.some(m => m.input === input && m.scan)) return;
+        const text = level === "missing" ? "chýba" : level === "check" ? `z bločku – skontroluj${reason ? `: ${reason}` : ""}` : "z bločku";
+        const note = scanEl("div", { id: `fe_${inputId}`, class: `scan-mark scan-${level}`, text });
+        (input.type === "checkbox" && input.parentElement ? input.parentElement : input).insertAdjacentElement("afterend", note);
+        const describedBy = input.getAttribute("aria-describedby");
+        input.classList.add(`scan-${level}`);
+        input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
+        fieldState.marks.push({ input, note, describedBy, scan: true });
+      }
+
+      function scanLoadRow(index) {
+        const ui = scan.ui;
+        const row = scan.rows[index];
+        if (!ui || !row) return;
+        clearFieldMarks();
+        const rowWasLoaded = scan.loaded;   // the odometer is cleared only when a row that was loaded is left (typed before the first row, or with no row loaded, it stays)
+        scan.loaded = true;
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
+        scan.current = index;
+        scan.last = index;
+        scan.formTouched = true;
+        scanDismissQuestion();
+        const d = row.draft;
+        [["r_date", "refuel_date", "date"], ["r_liters", "liters", "liters"], ["r_price", "total_price_eur", "total"]].forEach(([id, key, mark]) => {
+          const value = d.fields[key];
+          const keepCheck = id === "r_date" && value === null && d.marks[mark] === "check";   // an invalid date from the receipt: empty field, but the amber "check" with its note, not "chýba"
+          const level = (value === null && !keepCheck) || d.marks[mark] === "missing" ? "missing" : d.marks[mark];
+          document.getElementById(id).value = level === "missing" || value === null ? "" : String(value);   // a value the scan did not find is emptied, never the one of the last row
+          scanMarkField(id, level, d.reasons[mark]);
+        });
+        if (rowWasLoaded) r_odo.value = "";   // the odometer is the user's own: typed before the first row it stays, but it never travels from one row to another
+        r_city.value = d.fields.location_city || "";
+        scanMarkField("r_city", d.fields.location_city ? "ok" : "missing", "");
+        // the tick belongs to THIS row: ticked only when its draft says foreign, whatever stood there before (a click that landed on it stays with the old row)
+        if (scan.foreignBase === null) scan.foreignBase = r_foreign.checked;
+        r_foreign.checked = d.fields.is_foreign === true;
+        if (d.fields.is_foreign === true) { scanMarkField("r_foreign", d.marks.country === "check" ? "check" : "ok", d.reasons.country); }
+        else if (d.marks.country === "check") scanMarkField("r_foreign", "check", d.reasons.country);
+        scanRenderList();
+        ui.draft.hidden = false;
+        ui.cols.classList.add("scan-open");
+        ui.card.classList.add("scan-active");
+        scanRenderDraft(row);
+        ui.card.classList.add("scan-settling");   // for 400 ms nothing in the card takes a pointer click (the second click of a double click lands on what appeared under the finger)
+        clearTimeout(scan.settleTimer);
+        scan.settleTimer = setTimeout(() => ui.card.classList.remove("scan-settling"), 400);
+        scanSyncSave();
+        scanRevealDraft();
+      }
+
+      // After a row opens, the receipt readout is what the person sees first (on a phone the form would scroll into view otherwise).
+      function scanRevealDraft() {
+        const ui = scan.ui;
+        if (!ui) return;
+        ui.card.scrollTop = 0;
+        if (typeof ui.card.getBoundingClientRect !== "function") return;
+        const c = ui.card.getBoundingClientRect(), d = ui.draft.getBoundingClientRect();
+        if (d.top > c.bottom - 120 && typeof ui.draft.scrollIntoView === "function") ui.draft.scrollIntoView({ block: "start" });
+      }
+
+      // The red lines (the dialog's and the scan's) are about something that is gone once another receipt is shown, a question comes or a new file is chosen.
+      function scanClearDialogError() {
+        const line = document.getElementById("modal_refuel_msg");
+        if (line && line.classList.contains("error") && line.getAttribute("data-origin") !== "server") { line.textContent = ""; line.classList.remove("error"); }   // a line of the server stays
+        if (scan.ui && scan.ui.line.classList.contains("error")) scanClearMessage();
+      }
+
+      function scanOpenRow(index) {
+        if (scan.running || scanSaving()) return;
+        scanLoadRow(index);
+        if (scan.ui && scan.current >= 0) r_date.focus({ preventScroll: true });
+      }
+
+      // The list again (after a save, a skip, "Späť na zoznam", or a new scan). `clear`: the scan fields of the loaded row go away with it.
+      function scanShowList(clear) {
+        const ui = scan.ui;
+        if (!ui) return;
+        clearFieldMarks();
+        scanClearDialogError();
+        if (typeof u431Close === "function") u431Close(false);
+        if (clear) { scanClearFields(); scan.loaded = false; }   // date, litres, price, city and the odometer of the row that was open
+        scanSettleForeign(clear);
+        scan.current = -1;
+        ui.draft.replaceChildren();
+        ui.draft.hidden = true;
+        ui.cols.classList.remove("scan-open");
+        ui.card.classList.remove("scan-active");
+        ui.list.hidden = false;
+        scanRenderList();
+        scanSyncSave();
+        ui.card.scrollTop = 0;   // the hint, the summary and the first row are what the person sees (on a phone a focus would scroll them away)
+      }
+
+      function scanFocusAfterScan() {
+        if (!scan.ui) return;
+        if (scan.current >= 0) { r_date.focus({ preventScroll: true }); return; }
+        (scan.focusTarget && scan.focusTarget.isConnected ? scan.focusTarget : scan.ui.button).focus({ preventScroll: true });
+      }
+
+      function scanNoteTexts(row) {
+        const d = row.draft;
+        const texts = [];
+        SCAN.markKeys.forEach(k => { if (d.reasons[k]) texts.push(d.reasons[k]); });
+        const norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+        const reasons = texts.map(norm);
+        // a warning that only repeats the reason of the same field (the same sentence or the same sentence with an addition) is not said twice
+        d.warnings.forEach(w => { const n = norm(w.text); if (!reasons.some(r => r && (n === r || n.startsWith(r) || r.startsWith(n)))) texts.push(w.text); });
+        if (scanDuplicateValid(row)) texts.push("Tankovanie s týmto dátumom a litrami už existuje.");
+        return texts.filter((t, i) => texts.indexOf(t) === i);
+      }
+
+      function scanNotesList(row) {
+        const items = scanNoteTexts(row).map(t => scanEl("li", { class: "scan-note-item", text: t }));
+        const plan = scanEl("li", { id: "scan_plan_warning", class: "scan-note-item scan-plan-warning" });
+        items.push(plan);
+        return items;
+      }
+
+      function scanUpdatePlanWarning() {
+        const el = document.getElementById("scan_plan_warning");
+        if (!el) return;
+        el.textContent = scanNoPlanWarning(r_date.value, Number(r_vehicle.value), allPlansCache);
+        el.hidden = !el.textContent;
+      }
+
+      function scanRefreshNotes() {
+        const row = scan.rows[scan.current];
+        const ul = document.getElementById("scan_notes");
+        if (!row || !ul) return;
+        ul.replaceChildren(...scanNotesList(row));
+        scanUpdatePlanWarning();
+      }
+
+      function scanRenderReceipt(row) {
+        const box = scanEl("div", { id: "scan_receipt", class: "scan-receipt" });
+        if (!scan.fileUrl) return box;
+        if (scan.fileType === "application/pdf") {
+          box.appendChild(scanEl("a", { class: "scan-pdf-link", href: `${scan.fileUrl}#page=${row.draft.page}`, target: "_blank", rel: "noopener", text: `Otvoriť stranu ${row.draft.page} bločku (PDF)` }));
+          return box;
+        }
+        const img = scanEl("img", { src: scan.fileUrl, alt: "Odfotený bloček" });
+        const thumb = scanEl("button", { type: "button", class: "scan-thumb", "aria-pressed": "false", "aria-label": "Zväčšiť bloček" }, img);
+        thumb.addEventListener("click", () => {
+          if (typeof u431Close === "function") u431Close(false);   // an open calendar closes when the receipt is zoomed
+          const on = thumb.classList.toggle("zoomed");
+          thumb.setAttribute("aria-pressed", on ? "true" : "false");
+          thumb.setAttribute("aria-label", on ? "Zmenšiť bloček" : "Zväčšiť bloček");
+        });
+        box.appendChild(thumb);
+        return box;
+      }
+
+      // "Z bločku": what the receipt says, as printed, at reading size, beside the form; the person compares and presses the normal save.
+      function scanRenderDraft(row) {
+        const ui = scan.ui;
+        const d = row.draft;
+        const position = `Bloček ${scan.rows.indexOf(row) + 1} z ${scan.rows.length} · strana ${d.page}`;
+        const kv = (label, value, mark) => scanEl("div", { class: `scan-kv${mark && mark !== "ok" ? ` ${mark}` : ""}` },
+          scanEl("dt", { text: label }), scanEl("dd", { text: value || (mark === "missing" ? "chýba" : "—") }));
+        const readout = scanEl("dl", { id: "scan_readout", class: "scan-readout" },
+          kv(SCAN.labels.date, d.seen.date_text, d.marks.date), kv(SCAN.labels.liters, d.seen.quantity_text, d.marks.liters),
+          kv(SCAN.labels.unit_price, d.seen.unit_price_text, d.marks.unit_price), kv(SCAN.labels.total, d.seen.total_text, d.marks.total),
+          kv(SCAN.labels.city, d.fields.location_city, ""), kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
+        const amber = Object.values(d.marks).some(m => m === "check" || m === "missing") || fieldState.marks.some(m => m.scan && /scan-(check|missing)/.test(m.input.className));   // the banner is amber only when something on the form is
+        const skip = scanEl("button", { type: "button", id: "scan_skip", class: "btn-small", text: "Preskočiť" });
+        skip.addEventListener("click", () => { if (scanSaving()) return; row.state = "skipped"; scanClearMessage(); scanShowList(true); scanFocusAfterScan(); });
+        const actions = scanEl("div", { class: "scan-actions" });
+        if (scan.rows.length > 1) {
+          const back = scanEl("button", { type: "button", id: "scan_back", class: "btn-small", text: "Späť na zoznam" });
+          back.addEventListener("click", () => { if (scanSaving()) return; scanShowList(true); scanFocusAfterScan(); });
+          actions.appendChild(back);
+        }
+        actions.appendChild(skip);
+        ui.draft.replaceChildren(
+          scanEl("h3", { class: "scan-title", text: "Z bločku" }), scanEl("p", { class: "scan-pos muted", text: position }),
+          scanEl("p", { class: `scan-compare${amber ? "" : " scan-calm"}`, text: "Porovnaj hodnoty s bločkom." }), readout,
+          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), scanRenderReceipt(row), actions);
+        scanUpdatePlanWarning();
+      }
+
+      // After a successful save of a scanned row: it is "uložené" and the list returns while other rows wait (true = keep the dialog open).
+      function scanAfterSave(result) {
+        if (!scan.ui || scan.current < 0) return false;
+        scan.rows[scan.current].state = "saved";
+        scan.foreignBase = null;   // as in 0.8.0 the tick is off after every save; the state before the scan does not come back
+        const left = scan.rows.filter(scanIsOpen).length;
+        scanShowList(true);
+        if (!left) return false;
+        scanShowMessage(`${scanCountWord(left, "Zostáva", "Zostávajú", "Zostáva")} ${left} ${scanCountWord(left, "bloček", "bločky", "bločkov")}.`, false);   // "Tankovanie bolo uložené." is said once, by the page banner
+        const dialogLine = document.getElementById("modal_refuel_msg");
+        if (dialogLine) { dialogLine.textContent = ""; dialogLine.classList.remove("error"); }
+        scanFocusAfterScan();
+        return true;
+      }
+
+      // Closing the dialog with receipts that were neither saved nor skipped asks once, inside the page (never a native dialog).
+      function scanCloseGuard() {
+        const ui = scan.ui;
+        if (!ui) return false;
+        if (scan.force) return false;   // "Zavrieť aj tak" was pressed
+        if (!ui.confirmBox.hidden) {    // the question is up: Esc and the header close button only dismiss it, the rows are never discarded by a second press
+          scanDismissQuestion();
+          (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true });
+          return true;
+        }
+        const unsaved = scan.rows.filter(scanIsOpen).length;
+        if (!unsaved) return false;
+        const stay = scanEl("button", { type: "button", id: "scan_confirm_back", class: "btn-small", text: "Späť" });
+        const leave = scanEl("button", { type: "button", id: "scan_confirm_leave", class: "btn-small", text: "Zavrieť aj tak" });
+        stay.addEventListener("click", () => { scanDismissQuestion(); (scan.current >= 0 ? r_date : ui.button).focus({ preventScroll: true }); });
+        leave.addEventListener("click", () => { scan.force = true; try { closeModalById("modal_refuel"); } finally { scan.force = false; } });   // the only way out with unsaved rows
+        ui.confirmBox.replaceChildren(scanEl("p", { text: `Máš neuložené tankovania z bločku (${unsaved}). Ak okno zavrieš, stratia sa.` }), stay, leave);
+        ui.confirmBox.hidden = false;
+        stay.focus({ preventScroll: true });
+        return true;
       }
 
       async function editVehicle(id) {
@@ -4158,7 +5726,10 @@
         if (res.status === 200) {
           // the cookie must really be stored before the card goes away (it is not when the page runs over plain http where the server issues Secure cookies): ask once
           const check = await sessionAfterLogin();
-          if (check.session) { login_password.value = ""; await enterApp(check.session); return; }
+          if (check.session) {
+            if (check.session.features === undefined && payload && payload.features) check.session.features = payload.features;   // 0.9.0: the login answer carries the same switch
+            login_password.value = ""; await enterApp(check.session); return;
+          }
           loginProblem(check.problem, false);
           return;
         }
@@ -4235,12 +5806,13 @@
       // The session is known: the page below gets its role, the card goes away, the page loads once.
       async function enterApp(session) {
         const previous = auth.session;
-        if (auth.booted && previous && (previous.name !== session.name || previous.role !== session.role)) { location.reload(); return; }   // another person, or the same name with another role: no data (users, caches) of the first session stays
+        if (auth.booted && previous && (previous.name !== session.name || previous.role !== session.role)) { if (typeof scanReset === "function") scanReset(); location.reload(); return; }   // another person, or the same name with another role: no data (users, caches) of the first session stays
         auth.session = session;
         applySession(session);
         if (session.must_change_password) { showLoginCard({ mustChange: true }); return; }   // the server answers 403 to everything else until the password is changed
         renderAccount(session);
         hideLoginCard();
+        if (typeof scanClearLoginMessage === "function") scanClearLoginMessage();
         auth.appShown = true;
         if (auth.lostWhileOpen) {   // sticky: stays until the next action replaces or clears the status line
           auth.lostWhileOpen = false;
@@ -4265,6 +5837,7 @@
         user_chip_avatar.textContent = (Array.from(shown)[0] || "?").toUpperCase();
         user_chip.title = `${shown} (${roleLabel(session)})`;   // the full name for the mouse
         user_chip.setAttribute("aria-label", `Účet: ${shown} (${roleLabel(session)})`);   // and for screen readers (the visible name may be cut)
+        if (typeof syncScanFeature === "function") syncScanFeature();   // 0.9.0: the scan button exists only while features.scan is true
       }
 
       function closeUserMenu(refocus = false) {
@@ -4296,6 +5869,7 @@
           if (auth.prompting) change_error.textContent = text; else showError(text);   // the page behind the login card is inert: the line of the card is the one that can be seen
           return;
         }   // the server answers 204 also without a session; anything else means the session may still be alive
+        if (typeof scanReset === "function") scanReset();   // the receipt's object URLs go before the page does
         location.reload();
       }
 

@@ -1,0 +1,2242 @@
+{
+ "pages": {
+  "blur_T01": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 12.05.2026 14:43\n\nSmena 11.05.2026\n\nMnožstvo Cena/1 Spolu\n\nDiesel\n\n56,10 l x 1,63 91,44 EUR\n\nSplatnosť 26.05.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-05-12",
+     "unit": "l",
+     "litres": 56.1,
+     "unit_price": 1.63,
+     "quantity": 56.1,
+     "quantity_price": 1.63,
+     "total": 91.44,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T02": {
+   "text": "# **TANKSTELLE Muster**\n\nTeststraße 1, Probeberg\n\n|  Gedruckt | 16.02.2026 21:05  |\n| --- | --- |\n|  Datum | 16.02.2026 14:14  |\n|  Schicht | 15.02.2026  |\n|  Kaffee | 2,20  |\n|  Wasser | 1,30  |\n|  Menge Preis/l Betrag |   |\n|  Super Plus |   |\n|  **44,72 l x 1,872** | **83,72 EUR**  |\n|  **Zu zahlen** | **87,22 EUR**  |\n|  Fällig | 02.03.2026  |\n|  Karte | *** 0000  |\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-02-16",
+     "unit": "l",
+     "litres": 44.72,
+     "unit_price": 1.872,
+     "quantity": 44.72,
+     "quantity_price": 1.872,
+     "total": 83.72,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T03": {
+   "text": "# **BENZOLINA Zkušebni**\n\nTeststraße 1, Horní Vzorov\n\nDatum prodeje 2026-10-18 14:42\n\nSmena 2026-10-17\n\nMnožství Cena/1 Celkem\n\nNatural 95\n\n**27,56 l x 36,24** **998,77 Kč**\n\nSplatnost 2026-11-01\n\nKarta *** 0000\n\nDěkujeme\n\n# **PETROMAX Testovice**\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 07.07.2026 14:38\n\nSmena 07.07.2026\n\n# **Nafta Premium**\n\nMnožstvo 39,46 l\n\nCena/1 2,012 EUR\n\n**Spolu** **79,39 EUR**\n\nSplatnost 21.07.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-10-18",
+     "unit": "l",
+     "litres": 27.56,
+     "unit_price": 36.24,
+     "quantity": 27.56,
+     "quantity_price": 36.24,
+     "total": 998.77,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-07-07",
+     "unit": "l",
+     "litres": 39.46,
+     "unit_price": 2.012,
+     "quantity": 39.46,
+     "quantity_price": 2.012,
+     "total": 79.39,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T04": {
+   "text": "# **Frankfurt Probstadt**\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 26.07.26 14:42\n\nSchicht 26.07.26\n\nMenge EUR/Liter Betrag\n\nDiesel\n\n**51,95 1 x 1,59** **82,60 EUR**\n\nZahlbar bis 09.08.26\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# **ENERGIA Campotest**\n\nTeststraße 1, Valleprova\n\nITALIA\n\nP.IVA IT00000000000\n\nData 08/11/26 14:15\n\nSchicht 08/11/26\n\nErogato Prezzo/1 Totale\n\nBenzina Super\n\n**65,45 1 x 1,71** **111,92 EUR**\n\nScadenza 22/11/26\n\nCarta *** 0000\n\nGrazie e arrivederci",
+   "receipts": [
+    {
+     "date": "2026-07-26",
+     "unit": "l",
+     "litres": 51.95,
+     "unit_price": 1.59,
+     "quantity": 51.95,
+     "quantity_price": 1.59,
+     "total": 82.6,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-11-08",
+     "unit": "l",
+     "litres": 65.45,
+     "unit_price": 1.71,
+     "quantity": 65.45,
+     "quantity_price": 1.71,
+     "total": 111.92,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T05": {
+   "text": "# **STATION NOVA Demo**\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 18.04.2026 14:43\n\nSmena 18.04.2026\n\n# **Natural 98**\n\nMnožstvo 50,06 l\n\nCena/l 1,778 EUR\n\n**Spolu 89,01 EUR**\n\nSplatnosť 02.05.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Probeberg\n\n# **PARKHAUS TEST**\n\nDatum 11.08.26\n\nVon / Bis 08:10 / 10:35\n\n**Gebühr 2,70 EUR**\n\nDanke und gute Fahrt\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 01.03.2026 14:29\n\nSchicht 01.03.2026\n\nMenge Preis/l Betrag\n\nSuper 95\n\n**20,73 l x 1,972 40,88 EUR**\n\nFällig 15.03.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-04-18",
+     "unit": "l",
+     "litres": 50.06,
+     "unit_price": 1.778,
+     "quantity": 50.06,
+     "quantity_price": 1.778,
+     "total": 89.01,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-03-01",
+     "unit": "l",
+     "litres": 20.73,
+     "unit_price": 1.972,
+     "quantity": 20.73,
+     "quantity_price": 1.972,
+     "total": 40.88,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T06": {
+   "text": "# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData 20/04/26 14:17\n\nSchicht 19/04/26\n\n# Benzina Super\n\nErogato 19,24 l\n\nPrezzo/l 1,662 EUR\n\nTotale 31,98 EUR\n\nScadenza 04/05/26\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# TANKSTELLE Muster\n\nTeststraße 1, Probeberg\n\nGedruckt 19.05.26 21:05\n\nDatum 19.05.26 14:30\n\nSchicht 18.05.26\n\n# Ladevorgang DC\n\nMenge 16,89 kWh\n\nPreis/l 0,53 EUR\n\nBetrag 8,95 EUR\n\nFällig 02.06.26\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# NORDTANK Demo\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 2026-01-19 14:11\n\nSchicht 2026-01-18\n\nKaffee 2,20\n\nWasser 1,30\n\nMenge EUR/Liter Betrag\n\nSuper E10\n\n39,88 l x 1,463 58,34 EUR\n\nGesamtbetrag 61,84 EUR\n\nZahlbar bis 2026-02-02\n\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-04-20",
+     "unit": "l",
+     "litres": 19.24,
+     "unit_price": 1.662,
+     "quantity": 19.24,
+     "quantity_price": 1.662,
+     "total": 31.98,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-01-19",
+     "unit": "l",
+     "litres": 39.88,
+     "unit_price": 1.463,
+     "quantity": 39.88,
+     "quantity_price": 1.463,
+     "total": 58.34,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-05-19",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 16.89,
+     "quantity_price": 0.53,
+     "total": 8.95,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T07": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 29.01.2026 14:53\n\nSmena 29.01.2026\n\n# Diesel\n\nMnožstvo 48,94 l\n\nCena/l 1,50 EUR\n\nSpolu 73,41 EUR\n\nSplatnosť 12.02.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# PETROMAX Testovice\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\n# CAFE VZOROVA\n\nDátum predaja 09.07.2026\n\nKáva 1,90\n\nKoláč 2,40\n\nVoda 1,20\n\nK úhrade celkom 5,50 EUR\n\nĎakujeme za nákup\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Horní Vzorov\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 01.04.2026 14:40\n\nSmena 01.04.2026\n\n# Natural 95\n\nMnožství 50,28 l\n\nCena/l 39,55 Kč\n\nCelkem 1.988,57 Kč\n\nSplatnost 15.04.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nData 25/08/26 14:37\n\nSchicht 24/08/26\n\nKaffee 2,20\n\nWasser 1,30\n\n# Gasolio\n\nErogato 48,48 l\n\nPrezzo/l 1,388 EUR\n\nTotale 67,29 EUR\n\nTotale 70,79 EUR\n\nScadenza 08/09/26\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# NORDTANK Demo\n\nTeststraße 1, Probstadt\n\n# CAFE VZOROVA\n\nDatum 31.10.26\n\nKáva 1,90\n\nKoláč 2,40\n\nVoda 1,20\n\nGesamtbetrag 5,50 EUR\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-01-29",
+     "unit": "l",
+     "litres": 48.94,
+     "unit_price": 1.5,
+     "quantity": 48.94,
+     "quantity_price": 1.5,
+     "total": 73.41,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-04-01",
+     "unit": "l",
+     "litres": 50.28,
+     "unit_price": 39.55,
+     "quantity": 50.28,
+     "quantity_price": 39.55,
+     "total": 1988.57,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-08-25",
+     "unit": "l",
+     "litres": 48.48,
+     "unit_price": 1.388,
+     "quantity": 48.48,
+     "quantity_price": 1.388,
+     "total": 67.29,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T08": {
+   "text": "# **IMAGNELLE Muster**\n\n|  Teststraße 1, Musterdorf  |   |\n| --- | --- |\n|  Gedruckt | 12.11.26 21:05  |\n|  Datum | 12.11.26 14:28  |\n|  Schicht | 12.11.26  |\n|  Menge Preis/1 Betrag |   |\n|  Super Plus |   |\n|  **22,96 l x 1,848** | **42,43 EUR**  |\n|  Fällig | 26.11.26  |\n|  Karte | *** 0000  |\n|  Danke und gute Fahrt  |   |\n\n# **AREA DI SERVIZIO Prova**\n\nTeststraße 1, Campotest\nITALIA\nP.IVA IT00000000000\n\n# **PARKHAUS TEST**\n\n|  Data | 24/07/2026  |\n| --- | --- |\n|  Von / Bis | 08:10 / 10:35  |\n|  **Gebühr** | **3,71 EUR**  |\n|  Grazie e arrivederci  |   |\n\n# **PETROMAX Testovice**\n\n|  Hlavná 1, Dolné Testovice  |   |\n| --- | --- |\n|  Dátum predaja | 19.5.2026 14:58  |\n|  Smena | 19.5.2026  |\n|  Množstvo Cena/1 Spolu |   |\n|  Natural 95 |   |\n|  **33,56 l x 1,894** | **63,56 EUR**  |\n|  Splatnosť | 2.6.2026  |\n|  Karta | *** 0000  |\n|  Ďakujeme za nákup  |   |\n\n# **ECO-OIL Vzorová**\n\n|  Hlavná 1, Vzorová Lúka  |   |\n| --- | --- |\n|  Dátum predaja | 26.10.2026 14:18  |\n|  Smena | 26.10.2026  |\n|  Káva | 2,20  |\n|  Voda | 1,30  |\n|  Množstvo Cena/1 Spolu |   |\n|  Diesel |   |\n|  **63,90 l x 1,719** | **109,84 EUR**  |\n|  **K úhrade celkom** | **113,34 EUR**  |\n|  Splatnosť | 9.11.2026  |\n|  Karta | *** 0000  |\n|  Ďakujeme za nákup  |   |\n\n# **FUELSTOP Probstadt**\n\n|  Teststraße 1, Testfeld  |   |\n| --- | --- |\n|  DEUTSCHLAND  |   |\n|  USt-IdNr. DE000000000  |   |\n|  Datum | 14.10.26 14:48  |\n|  Schicht | 13.10.26  |\n|  **Super E10**  |   |\n|  Menge | 56,67 l  |\n|  EUR/Liter | 2,00 EUR  |\n|  **Betrag** | **113,34 EUR**  |\n|  Zahlbar bis | 28.10.26  |\n|  EC-Karte | *** 0000  |\n|  Vielen Dank  |   |",
+   "receipts": [
+    {
+     "date": "2026-11-12",
+     "unit": "l",
+     "litres": 22.96,
+     "unit_price": 1.848,
+     "quantity": 22.96,
+     "quantity_price": 1.848,
+     "total": 42.43,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-05-19",
+     "unit": "l",
+     "litres": 33.56,
+     "unit_price": 1.894,
+     "quantity": 33.56,
+     "quantity_price": 1.894,
+     "total": 63.56,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-10-14",
+     "unit": "l",
+     "litres": 56.67,
+     "unit_price": 2.0,
+     "quantity": 56.67,
+     "quantity_price": 2.0,
+     "total": 113.34,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-10-26",
+     "unit": "l",
+     "litres": 63.9,
+     "unit_price": 1.719,
+     "quantity": 63.9,
+     "quantity_price": 1.719,
+     "total": 109.84,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T09": {
+   "text": "# **PITRONAL Testovice**\n\nHlavná 1, Malé Pole\n\nDátum predaja 2026-02-28 14:24\nSmena 2026-02-27\n\n# **Diesel**\n\nMnožstvo 54,42 l\nCena/l 1,62 EUR\n**Spolu** 88,16 EUR\nSplatnosť 2026-03-14\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **AUTO-PUMP Demo**\n\nTeststraße 1, Zkušební Lhota\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 8.8.2026 14:50\nSmena 7.8.2026\n\n# **Nafta**\n\nMnožství 57,12 l\nCena/l 37,50 Kč\n**Celkem** 2.142,00 Kč\nSplatnost 22.8.2026\nKarta *** 0000\n\nDěkujeme\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nGedruckt 18.05.2026 21:05\nDatum 18.05.2026 14:44\nSchicht 18.05.2026\nMenge Preis/l Betrag\nSuper Plus\n**20,96 l x 1,904** 39,91 EUR\nFällig 01.06.2026\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# **FUELSTOP Probstadt**\n\nTeststraße 1, Probstadt\n\nDatum 14.06.2026 14:53\nSchicht 13.06.2026\n\n# **Diesel**\n\nMenge 49,94 l\nEUR/Liter 1,39 EUR\n**Betrag** 69,42 EUR\nZahlbar bis 28.06.2026\nEC-Karte *** 0000\n\nVielen Dank\n\n# **ENERGIA Campotest**\n\nTeststraße 1, Valleprova\n\nData 05/07/2026 14:33\nSchicht 05/07/2026\n\n# **Benzina Super**\n\nErogato 39,60 l\nPrezzo/l 1,92 EUR\n**Totale** 76,03 EUR\nScadenza 19/07/2026\nCarta *** 0000\n\nGrazie e arrivederci\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Dolné Testovice\n\n# **CAFE VZOROVA**\n\nDátum predaja 1.3.2026\nKáva 1,90\nKoláč 2,40\nVoda 1,20\n**K úhrade celkom** 5,50 EUR\n\nĎakujeme za nákup\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\n# **PARKHAUS TEST**\n\nDatum 08.06.26\nVon / Bis 08:10 / 10:35\n**Gebühr** 12,86 EUR\n\nDanke und gute Fahrt\n\n# **NORDTANK Demo**\n\nTeststraße 1, Testfeld\n\nDatum 01.02.2026 14:36\nSchicht 01.02.2026\nKaffee 2,20\nWasser 1,30\nMenge EUR/Liter Betrag\nDiesel\n**20,11 l x 1,807** 36,34 EUR\n**Gesamtbetrag** 39,84 EUR\nZahlbar bis 15.02.2026\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-02-28",
+     "unit": "l",
+     "litres": 54.42,
+     "unit_price": 1.62,
+     "quantity": 54.42,
+     "quantity_price": 1.62,
+     "total": 88.16,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-08-08",
+     "unit": "l",
+     "litres": 57.12,
+     "unit_price": 37.5,
+     "quantity": 57.12,
+     "quantity_price": 37.5,
+     "total": 2142.0,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Nafta"
+    },
+    {
+     "date": "2026-05-18",
+     "unit": "l",
+     "litres": 20.96,
+     "unit_price": 1.904,
+     "quantity": 20.96,
+     "quantity_price": 1.904,
+     "total": 39.91,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-06-14",
+     "unit": "l",
+     "litres": 49.94,
+     "unit_price": 1.39,
+     "quantity": 49.94,
+     "quantity_price": 1.39,
+     "total": 69.42,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-07-05",
+     "unit": "l",
+     "litres": 39.6,
+     "unit_price": 1.92,
+     "quantity": 39.6,
+     "quantity_price": 1.92,
+     "total": 76.03,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-02-01",
+     "unit": "l",
+     "litres": 20.11,
+     "unit_price": 1.807,
+     "quantity": 20.11,
+     "quantity_price": 1.807,
+     "total": 36.34,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T10": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Malé Pole\n\nDátum predaja\n\n16.11.2026 14:24\n\nHafta Premium\n\nMnožstvo\n\n16,99 l\n\nCena/l\n\n1,84 EUR\n\nSpolu\n\n31,26 EUR\n\n# STATION NOVA Demo\n\nHlavná 1, Dolné Testovice\n\nDátum predaja\n\n2026-10-27 14:55\n\nMnožstvo Cena/l Spolu\n\nNatural 98\n\n42,50 l x 1,937\n\n82,32 EUR\n\n# TANKSTELLE Muster\n\nTeststraße 1, Probeberg\n\nDatum\n\n27.03.2026 14:30\n\nSuper Plus\n\nMenge\n\n17,42 l\n\nPreis/l\n\n1,379 EUR\n\nBetrag\n\n24,02 EUR\n\n# NORDTANK Demo\n\nTeststraße 1, Textfeld\n\nDatum\n\n08.06.2026 14:43\n\nMenge EUR/Liter Betrag\n\nSuper E10\n\n55,86 l x 1,859\n\n103,84 EUR\n\n# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData\n\n23/09/26 14:40\n\nBenzina Super\n\nKrogato\n\n43,07 l\n\nPrezzo/l\n\n1,594 EUR\n\nTotale\n\n68,65 EUR\n\n# BENZOLINA Zkušební\n\nTeststraße 1, Zkušební Lhota\n\nDatum prodeje\n\n07.02.2026 14:50\n\nDiesel Plus\n\nMnožství\n\n25,17 l\n\nCena/l\n\n43,90 Kč\n\nCelkem\n\n1.104,96 Kč\n\n# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nSLOVENSKO\n\nIČ DPH SK0000000000\n\nCAFE VZOROVA\n\nDátum predaja\n\n19.05.2026\n\nKáva\n\n1,90\n\nKoláč\n\n2,60\n\nK úhrade celkem\n\n4,30 EUR\n\nŠakujeme za nákup\n\n# ALPENOIL Probe\n\nTeststraße 1, Musterdorf\n\nGedruckt\n\n13.10.26 21:05\n\nDatum\n\n13.10.26 14:52\n\nMenge Preis/l Betrag\n\nLadevorgang DC\n\n48,87 kWh x 0,616\n\n30,10 EUR",
+   "receipts": [
+    {
+     "date": "2026-11-16",
+     "unit": "l",
+     "litres": 16.99,
+     "unit_price": 1.84,
+     "quantity": 16.99,
+     "quantity_price": 1.84,
+     "total": 31.26,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-10-27",
+     "unit": "l",
+     "litres": 42.5,
+     "unit_price": 1.937,
+     "quantity": 42.5,
+     "quantity_price": 1.937,
+     "total": 82.32,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-03-27",
+     "unit": "l",
+     "litres": 17.42,
+     "unit_price": 1.379,
+     "quantity": 17.42,
+     "quantity_price": 1.379,
+     "total": 24.02,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-06-08",
+     "unit": "l",
+     "litres": 55.86,
+     "unit_price": 1.859,
+     "quantity": 55.86,
+     "quantity_price": 1.859,
+     "total": 103.84,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-09-23",
+     "unit": "l",
+     "litres": 43.07,
+     "unit_price": 1.594,
+     "quantity": 43.07,
+     "quantity_price": 1.594,
+     "total": 68.65,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-02-07",
+     "unit": "l",
+     "litres": 25.17,
+     "unit_price": 43.9,
+     "quantity": 25.17,
+     "quantity_price": 43.9,
+     "total": 1104.96,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Diesel Plus"
+    },
+    {
+     "date": "2026-10-13",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 48.87,
+     "quantity_price": 0.616,
+     "total": 30.1,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T11": {
+   "text": "# PETROMAX Testovice\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 2.9.2026 14:27\n\nSmena 2.9.2026\n\nMnožstvo Cena/1 Spolu\n\nDiesel\n\n60,64 l x 2,04 123,71 EUR\n\nSplatnosť 16.9.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# PETROMAX Testovice\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 2026-09-02 14:22\n\nSmena 2026-09-01\n\n# Natural 95\n\nMnožstvo 49,53 l\n\nCena/1 1,54 EUR\n\nSpolu 76,28 EUR\n\nSplatnosť 2026-09-16\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-09-02",
+     "unit": "l",
+     "litres": 60.64,
+     "unit_price": 2.04,
+     "quantity": 60.64,
+     "quantity_price": 2.04,
+     "total": 123.71,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-09-02",
+     "unit": "l",
+     "litres": 49.53,
+     "unit_price": 1.54,
+     "quantity": 49.53,
+     "quantity_price": 1.54,
+     "total": 76.28,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T12": {
+   "text": "# DIATUM NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 10.05.2026 14:54\n\nSmena 10.05.2026\n\n# Nafta Premium\n\nMnožstvo 29,99 l\n\nCena/l 1,39 EUR\n\nSpolu 41,69 EUR\n\nSplatnosť 24.05.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# AREA DI SERVIZIO Prova\n\nTeststraße 1, Campotest\n\nData 27/01/2026 14:34\n\nSchicht 26/01/2026\n\n# Gasolio Plus\n\nErogato 23,78 l\n\nPrezzo/l 1,434 EUR\n\nTotale 34,10 EUR\n\nScadenza 10/02/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 21.09.2026 14:45\n\nSchicht 20.09.2026\n\nMenge Preis/l Betrag\n\nSuper Plus\n\n20,02 l x 1,553 31,09 EUR\n\nFällig 05.10.2026\n\nKarte *** 0000",
+   "receipts": [
+    {
+     "date": "2026-05-10",
+     "unit": "l",
+     "litres": 29.99,
+     "unit_price": 1.39,
+     "quantity": 29.99,
+     "quantity_price": 1.39,
+     "total": 41.69,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-09-21",
+     "unit": "l",
+     "litres": 20.02,
+     "unit_price": 1.553,
+     "quantity": 20.02,
+     "quantity_price": 1.553,
+     "total": 31.09,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-01-27",
+     "unit": "l",
+     "litres": 23.78,
+     "unit_price": 1.434,
+     "quantity": 23.78,
+     "quantity_price": 1.434,
+     "total": 34.1,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T13": {
+   "text": "# **PETROMAX Testovice**\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 20.6.2026 14:28\nSmena 19.6.2026\n\n# **Natural 98**\n\nMnožstvo 31.65 l\nCena/l 1.425 EUR\n**Spolu** **45.10 EUR**\nSplatnosť 4.7.2026\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-06-20",
+     "unit": "l",
+     "litres": 31.65,
+     "unit_price": 1.425,
+     "quantity": 31.65,
+     "quantity_price": 1.425,
+     "total": 45.1,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T14": {
+   "text": "# **SORDTANK Demo**\n\nTeststraße 1, Probstadt\n\n|  Datum | 25.06.2026 14:16  |\n| --- | --- |\n|  Schicht | 25.06.2026  |\n|  Menge EUR/Liter Betrag |   |\n|  Super E5 |   |\n|  **44,83 l x 1,665** | **74,64 EUR**  |\n|  Zahlbar bis | 09.07.2026  |\n|  EC-Karte | *** 0000  |\n|  Vielen Dank  |   |\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\n|  Datum | 07.05.2026 14:14  |\n| --- | --- |\n|  Schicht | 06.05.2026  |\n|  Kaffee | 2,20  |\n|  Wasser | 1,30  |\n|  Menge Preis/l Betrag |   |\n|  Super 95 |   |\n|  **65,01 l x 1,838** | **119,49 EUR**  |\n|  **Zu zahlen** | **122,99 EUR**  |\n|  Fällig | 21.05.2026  |\n|  Karte | *** 0000  |\n|  Danke und gute Fahrt  |   |\n\n# **STATION NOVA Demo**\n\nHlavná 1, Malé Pole\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\n|  Dátum predaja | 9.3.2026 14:56  |\n| --- | --- |\n|  Smena | 9.3.2026  |\n\n# **Nafta Premium**\n\n|  Množstvo | 39,26 l  |\n| --- | --- |\n|  Cena/l | 1,587 EUR  |\n|  **Spolu** | **62,31 EUR**  |\n|  Splatnosť | 23.3.2026  |\n|  Karta | *** 0000  |\n\nĎakujeme za nákup\n\n# **AREA DI SERVIZIO Prova**\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\n|  Data | 19/11/2026 14:18  |\n| --- | --- |\n|  Schicht | 18/11/2026  |\n\n# **Gasolio**\n\n|  Erogato | 22,03 l  |\n| --- | --- |\n|  Prezzo/l | 1,49 EUR  |\n|  **Totale** | **32,82 EUR**  |\n|  Scadenza | 03/12/2026  |\n|  Carta | *** 0000  |\n\nGrazie e arrivederci",
+   "receipts": [
+    {
+     "date": "2026-06-25",
+     "unit": "l",
+     "litres": 44.83,
+     "unit_price": 1.665,
+     "quantity": 44.83,
+     "quantity_price": 1.665,
+     "total": 74.64,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    },
+    {
+     "date": "2026-05-07",
+     "unit": "l",
+     "litres": 65.01,
+     "unit_price": 1.838,
+     "quantity": 65.01,
+     "quantity_price": 1.838,
+     "total": 119.49,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-03-09",
+     "unit": "l",
+     "litres": 39.26,
+     "unit_price": 1.587,
+     "quantity": 39.26,
+     "quantity_price": 1.587,
+     "total": 62.31,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-11-19",
+     "unit": "l",
+     "litres": 22.03,
+     "unit_price": 1.49,
+     "quantity": 22.03,
+     "quantity_price": 1.49,
+     "total": 32.82,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T15": {
+   "text": "# **ECO-OIL Vzorová**\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 19.8.2026 14:35\nSmena 19.8.2026\n\n# **Nafta Premium**\n\nMnožstvo 44,83 l\nCena/l 1,665 EUR\n**Spolu** 74,64 EUR\nSplatnosť 2.9.2026\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 19.08.2026 14:29\nSmena 18.08.2026\n\n# **Nafta Premium**\n\nMnožstvo 51,85 l\nCena/l 1,74 EUR\n**Spolu** 90,22 EUR\nSplatnosť 02.09.2026\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 19.8.2026 14:31\nSmena 18.8.2026\n\n# **Nafta Premium**\n\nMnožstvo 53,27 l\nCena/l 1,50 EUR\n**Spolu** 79,91 EUR\nSplatnosť 2.9.2026\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 19.8.2026 14:20\nSmena 19.8.2026\n\n# **Natural 95**\n\nMnožstvo 27,11 l\nCena/l 1,996 EUR\n**Spolu** 54,11 EUR\nSplatnosť 2.9.2026\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-08-19",
+     "unit": "l",
+     "litres": 44.83,
+     "unit_price": 1.665,
+     "quantity": 44.83,
+     "quantity_price": 1.665,
+     "total": 74.64,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-08-19",
+     "unit": "l",
+     "litres": 51.85,
+     "unit_price": 1.74,
+     "quantity": 51.85,
+     "quantity_price": 1.74,
+     "total": 90.22,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-08-19",
+     "unit": "l",
+     "litres": 53.27,
+     "unit_price": 1.5,
+     "quantity": 53.27,
+     "quantity_price": 1.5,
+     "total": 79.91,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-08-19",
+     "unit": "l",
+     "litres": 27.11,
+     "unit_price": 1.996,
+     "quantity": 27.11,
+     "quantity_price": 1.996,
+     "total": 54.11,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "blur_T16": {
+   "text": "# **ALPENOIL Probe**\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\nGedruckt 23.06.26 21:05\nDatum 23.06.26 14:23\nSchicht 22.06.26\n\n# **Super 95**\n\nMenge 37,54 l\nPreis/l 1,695 EUR\n**Betrag** **63,63 EUR**\nFällig 07.07.26\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# **NORDTANK Demo**\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 07.05.2026 14:58\nSchicht 07.05.2026\n\n# **Diesel**\n\nMenge 48,17 l\nEUR/Liter 1,64 EUR\n**Betrag** **79,00 EUR**\nZahlbar bis 21.05.2026\nEC-Karte *** 0000\n\nVielen Dank\n\n# **ENERGIA Campotest**\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData 18/07/2026 14:45\nSchicht 18/07/2026\n\n# **Gasolio**\n\nErogato 48,45 l\nPrezzo/l 2,012 EUR\n**Totale** **97,48 EUR**\nScadenza 01/08/2026\nCarta *** 0000\n\nGrazie e arrivederci\n\n# **STATION NOVA Demo**\n\nHlavná 1, Dolné Testovice\n\nDátum 10.06.2026\npredaja 14:25\nSmena 10.06.2026\n\n# **Diesel**\n\nMnožstvo 45,25 l\nCena/l 1,43 EUR\n**Spolu** **64,71 EUR**\nSplatnosť 24.06.2026\nKarta *** 0000\n\nDěkujeme za nákup\n\n# **BENZOLINA Zkušebni**\n\nTeststraße 1, Zkušebni Lhota\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 3.7.2026 14:53\nSmena 3.7.2026\n\n# **Natural 95**\n\nMnožství 36,27 l\nCena/l 42,83 Kč\n**Celkem** **1.553,44 Kč**\nSplatnost 17.7.2026\nKarta *** 0000\n\nDěkujeme\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\n# **PARKHAUS TEST**\n\nDatum 28.07.26\nVon / Bis 08:10 / 10:35\n**Gebühr** **5,03 EUR**\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-06-23",
+     "unit": "l",
+     "litres": 37.54,
+     "unit_price": 1.695,
+     "quantity": 37.54,
+     "quantity_price": 1.695,
+     "total": 63.63,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-05-07",
+     "unit": "l",
+     "litres": 48.17,
+     "unit_price": 1.64,
+     "quantity": 48.17,
+     "quantity_price": 1.64,
+     "total": 79.0,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-07-18",
+     "unit": "l",
+     "litres": 48.45,
+     "unit_price": 2.012,
+     "quantity": 48.45,
+     "quantity_price": 2.012,
+     "total": 97.48,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    },
+    {
+     "date": "2026-06-10",
+     "unit": "l",
+     "litres": 45.25,
+     "unit_price": 1.43,
+     "quantity": 45.25,
+     "quantity_price": 1.43,
+     "total": 64.71,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-07-03",
+     "unit": "l",
+     "litres": 36.27,
+     "unit_price": 42.83,
+     "quantity": 36.27,
+     "quantity_price": 42.83,
+     "total": 1553.44,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T01": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Malé Pole\n\nDátum predája 2.6.2026 14:24\n\nSmena 1.6.2026\n\nMnožstvo Cena/1 Spolu\n\nNatural 98\n\n21,04 l x 1,82 38,29 EUR\n\nSplatnosť 16.6.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-06-02",
+     "unit": "l",
+     "litres": 21.04,
+     "unit_price": 1.82,
+     "quantity": 21.04,
+     "quantity_price": 1.82,
+     "total": 38.29,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T02": {
+   "text": "# **TANKSTELLE Muster**\n\nTeststraße 1, Musterdorf\n\n|  Datum | 18.02.26 14:13  |\n| --- | --- |\n|  Schicht | 18.02.26  |\n|  Kaffee | 2,20  |\n|  Wasser | 1,30  |\n\n# **Super Plus**\n\n|  Menge | 56,44 1  |\n| --- | --- |\n|  Preis/l | 1,64 EUR  |\n|  **Betrag** | **92.56 EUR**  |\n|  **Zu zahlen** | **96,06 EUR**  |\n|  Fällig | 04.03.26  |\n|  Karte | *** 0000  |\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-02-18",
+     "unit": "l",
+     "litres": 56.44,
+     "unit_price": 1.64,
+     "quantity": 56.44,
+     "quantity_price": 1.64,
+     "total": 92.56,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T03": {
+   "text": "# AUTO-PUMP Demo\n\nTeststraße 1, Zkušební Lhota\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 25.5.2026 14:12\n\nSmena 25.5.2026\n\nMnožství Cena/1 Celkem\n\nNatural 95\n\n52,19 l x 37,79 1.972,26 Kč\n\nSplatnost 8.6.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# PETROMAX Testovice\n\nHlavná 1, Malé Pole\n\nDátum predaja 10.03.2026 14:49\n\nSmena 09.03.2026\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n30,84 l x 1,877 57,89 EUR\n\nSplatnost 24.03.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-05-25",
+     "unit": "l",
+     "litres": 52.19,
+     "unit_price": 37.79,
+     "quantity": 52.19,
+     "quantity_price": 37.79,
+     "total": 1972.26,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-03-10",
+     "unit": "l",
+     "litres": 30.84,
+     "unit_price": 1.877,
+     "quantity": 30.84,
+     "quantity_price": 1.877,
+     "total": 57.89,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T04": {
+   "text": "# **NORDTANK Demo**\n\nTeststraße 1, Testfeld\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 28.08.2026 14:28\n\nSchicht 28.08.2026\n\nMenge EUR/Liter Betrag\n\nSuper E5\n\n**35,82 1 x 1,83** **65,55 EUR**\n\nZahlbar bis 11.09.2026\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# **AREA DI SERVIZIO Prova**\n\nTeststraße 1, Campotest\n\nData 06/01/2026 14:27\n\nSchicht 06/01/2026\n\nErogato Prezzo/1 Totale\n\nGasolio Plus\n\n**21,57 1 x 1,59** **34,30 EUR**\n\nScadenza 20/01/2026\n\nCarta *** 0000\n\nGrazie e arrivederci",
+   "receipts": [
+    {
+     "date": "2026-08-28",
+     "unit": "l",
+     "litres": 35.82,
+     "unit_price": 1.83,
+     "quantity": 35.82,
+     "quantity_price": 1.83,
+     "total": 65.55,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    },
+    {
+     "date": "2026-01-06",
+     "unit": "l",
+     "litres": 21.57,
+     "unit_price": 1.59,
+     "quantity": 21.57,
+     "quantity_price": 1.59,
+     "total": 34.3,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T05": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 12.11.2026 14:49\n\nSmena 12.11.2026\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n55,72 l x 1,988 110,77 EUR\n\nSplatnosť 26.11.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\n# PARKHAUS TEST\n\nDatum 17.03.2026\n\nVon / Bis 08:10 / 10:35\n\nGebühr 3,84 EUR\n\nDanke und gute Fahrt\n\n# ALPENOIL Probe\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 04.03.26 14:54\n\nSchicht 04.03.26\n\nMenge Preis/1 Betrag\n\nSuper Plus\n\n66,28 l x 1,385 91,80 EUR\n\nFällig 18.03.26\n\nKarte *** 0000\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-11-12",
+     "unit": "l",
+     "litres": 55.72,
+     "unit_price": 1.988,
+     "quantity": 55.72,
+     "quantity_price": 1.988,
+     "total": 110.77,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-03-04",
+     "unit": "l",
+     "litres": 66.28,
+     "unit_price": 1.385,
+     "quantity": 66.28,
+     "quantity_price": 1.385,
+     "total": 91.8,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T06": {
+   "text": "# **ENERGIA Campotest**\n\nTeststraße 1, Valleprova\n\nData 23/10/26 14:23\nSchicht 22/10/26\n\n# **Gasolio Plus**\n\nErogato 33,30 1\nPrezzo/l 1,813 EUR\n**Totale 60,37 EUR**\nScadenza 06/11/26\nCarta *** 0000\n\nGrazie e arrivederci\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Probeberg\n\nDatum 23.05.26 14:11\nSchicht 23.05.26\nMenge Preis/l Betrag\nLadevorgang DC\n**31,65 kWh x 0,523 16,55 EUR**\nFällig 06.06.26\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# **FUELSTOP Probstadt**\n\nTeststraße 1, Testfeld\n\nDatum 26.06.2026 14:32\nSchicht 25.06.2026\nKaffee 2,20\nWasser 1,30\n\n# **Diesel**\n\nMenge 26,54 1\nEUR/Liter 1,56 EUR\n**Betrag 41,40 EUR**\n**Gesamtbetrag 44,90 EUR**\nZahlbar bis 10.07.2026\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-10-23",
+     "unit": "l",
+     "litres": 33.3,
+     "unit_price": 1.813,
+     "quantity": 33.3,
+     "quantity_price": 1.813,
+     "total": 60.37,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    },
+    {
+     "date": "2026-06-26",
+     "unit": "l",
+     "litres": 26.54,
+     "unit_price": 1.56,
+     "quantity": 26.54,
+     "quantity_price": 1.56,
+     "total": 41.4,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-05-23",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 31.65,
+     "quantity_price": 0.523,
+     "total": 16.55,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T07": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 9.1.2026 14:35\n\nSmena 9.1.2026\n\n# Nafta Premium\n\nMnožstvo 49,60 l\n\nCena/l 1,886 EUR\n\nSpolu 93,55 EUR\n\nSplatnosť 23.1.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\n# CAFE VZOROVA\n\nDátum predaja 04.06.2026\n\nKáva 1,90\n\nKoláč 2,40\n\nK úhrade celkom 4,30 EUR\n\nĎakujeme za nákup\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Horní Vzorov\n\nDatum prodeje 2026-02-18 14:32\n\nSmena 2026-02-17\n\nMnožství Cena/l Celkem\n\nNafta\n\n34,83 l x 33,09 1.152,52 Kč\n\nSplatnost 2026-03-04\n\nKarta *** 0000\n\nDěkujeme\n\n# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nData 01/08/2026 14:22\n\nSchicht 01/08/2026\n\nKaffee 2,20\n\nWasser 1,30\n\n# Gasolio Plus\n\nErogato 52,81 l\n\nPrezzo/l 1,672 EUR\n\nTotale 88,30 EUR\n\nTotale 91,80 EUR\n\nScadenza 15/08/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# NORDTANK Demo\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\n# CAFE VZOROVA\n\nDatum 06.07.26\n\nKáva 1,90\n\nKoláč 2,40\n\nGesamtbetrag 4,30 EUR\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-01-09",
+     "unit": "l",
+     "litres": 49.6,
+     "unit_price": 1.886,
+     "quantity": 49.6,
+     "quantity_price": 1.886,
+     "total": 93.55,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-02-18",
+     "unit": "l",
+     "litres": 34.83,
+     "unit_price": 33.09,
+     "quantity": 34.83,
+     "quantity_price": 33.09,
+     "total": 1152.52,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Nafta"
+    },
+    {
+     "date": "2026-08-01",
+     "unit": "l",
+     "litres": 52.81,
+     "unit_price": 1.672,
+     "quantity": 52.81,
+     "quantity_price": 1.672,
+     "total": 88.3,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T08": {
+   "text": "# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nGedruckt 03.04.2026 21:05\n\nDatum 03.04.2026 14:22\n\nSchicht 03.04.2026\n\n# Super 95\n\nMenge 48,23 l\n\nPreis/l 1,741 EUR\n\nBetrag 83,97 EUR\n\nFällig 17.04.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# STATION NOVA Demo\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 2026-11-23 14:31\n\nSmena 2026-11-23\n\nMnožstvo Cena/l Spolu\n\nNafta Premium\n\n28,89 l x 1,833 52,96 EUR\n\nSplatnosť 2026-12-07\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# FUELSTOP Probstadt\n\nTeststraße 1, Probstadt\n\nDatum 28.01.2026 14:27\n\nSchicht 27.01.2026\n\nMenge EUR/Liter Betrag\n\nDiesel\n\n20,55 l x 1,625 33,39 EUR\n\nZahlbar bis 11.02.2026\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# AREA DI SERVIZIO Prova\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\n# PARKHAUS TEST\n\nData 13/09/2026\n\nVon / Bis 08:10 / 10:35\n\nGebühr 11,41 EUR\n\nGrazie e arrivederci\n\n# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 7.2.2026 14:45\n\nSmena 7.2.2026\n\nKáva 2,20\n\nVoda 1,30\n\nMnožstvo Cena/l Spolu\n\nNafta Premium\n\n14,39 l x 1,714 24,66 EUR\n\nK úhrade celkom 28,16 EUR\n\nSplatnosť 21.2.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-04-03",
+     "unit": "l",
+     "litres": 48.23,
+     "unit_price": 1.741,
+     "quantity": 48.23,
+     "quantity_price": 1.741,
+     "total": 83.97,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-11-23",
+     "unit": "l",
+     "litres": 28.89,
+     "unit_price": 1.833,
+     "quantity": 28.89,
+     "quantity_price": 1.833,
+     "total": 52.96,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-01-28",
+     "unit": "l",
+     "litres": 20.55,
+     "unit_price": 1.625,
+     "quantity": 20.55,
+     "quantity_price": 1.625,
+     "total": 33.39,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-02-07",
+     "unit": "l",
+     "litres": 14.39,
+     "unit_price": 1.714,
+     "quantity": 14.39,
+     "quantity_price": 1.714,
+     "total": 24.66,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T09": {
+   "text": "# **STATION NOVA Demo**\n\nHlavná 1, Vzorová Lúka\nSLOVENSKO\n\nIČ DPH SK0000000000\n\nDatum predaja 2026-02-24 14:44\n\nSmena 2026-02-24\n\nMnožstvo Cena/1 Spolu\n\nNatural 95\n\n**49,71 l x 1,929** **95,89 EUR**\n\nSplatnosť 2026-03-10\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ENERGIA Campotest**\n\nTeststraße 1, Valleprova\n\nITALIA\n\nP.IVA IT00000000000\n\nData 26/04/2026 14:15\n\nSchicht 26/04/2026\n\n# **Benzina Super**\n\nErogato 62,03 l\n\nPrezzo/1 1,86 EUR\n\n**Totale** **115,38 EUR**\n\nScadenza 10/05/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# **AUTO-PUMP Demo**\n\nTeststraße 1, Zkušební Lhota\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 2026-10-04 14:16\n\nSmena 2026-10-03\n\n# **Natural 95**\n\nMnožství 21,74 l\n\nCena/1 34,14 Kč\n\n**Celkem** **742,20 Kč**\n\nSplatnost 2026-10-18\n\nKarta *** 0000\n\nDěkujeme\n\n# **PETROMAX Testovice**\n\nHlavná 1, Malé Pole\n\nSLOVENSKO\n\nIČ DPH SK0000000000\n\n# **CAFE VZOROVA**\n\nDatum predaja 12.8.2026\n\nKáva 1,90\n\nKoláč 2,40\n\n**K úhrade celkom** **4,30 EUR**\n\nĎakujeme za nákup\n\n# **TANKSTELLE Muster**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nGedruckt 01.05.2026 21:05\n\nDatum 30.04.2026 14:46\n\nSchicht 29.04.2026\n\nMenge Preis/1 Betrag\n\nDiesel\n\n**37,70 l x 1,67** **62,96 EUR**\n\nFällig 14.05.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\n# **PARKHAUS TEST**\n\nDatum 12.06.2026\n\nVon / Bis 08:10 / 10:35\n\n**Gebühr** **2,27 EUR**\n\nDanke und gute Fahrt\n\n# **NORDTANK Demo**\n\nTeststraße 1, Testfeld\n\nDatum 03.08.26 14:27\n\nSchicht 02.08.26\n\nMenge EUR/Liter Betrag\n\nSuper E10\n\n**43,25 l x 1,52** **65,74 EUR**\n\nZahlbar bis 17.08.26\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# **FUELSTOP Probstadt**\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 2026-04-18 14:55\n\nSchicht 2026-04-18\n\nKaffee 2,20\n\nWasser 1,30\n\nMenge EUR/Liter Betrag\n\nSuper E5\n\n**63,26 l x 2,02** **127,79 EUR**\n\n**Gesamtbetrag** **131,29 EUR**\n\nZahlbar bis 2026-05-02\n\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-02-24",
+     "unit": "l",
+     "litres": 49.71,
+     "unit_price": 1.929,
+     "quantity": 49.71,
+     "quantity_price": 1.929,
+     "total": 95.89,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-10-04",
+     "unit": "l",
+     "litres": 21.74,
+     "unit_price": 34.14,
+     "quantity": 21.74,
+     "quantity_price": 34.14,
+     "total": 742.2,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-04-30",
+     "unit": "l",
+     "litres": 37.7,
+     "unit_price": 1.67,
+     "quantity": 37.7,
+     "quantity_price": 1.67,
+     "total": 62.96,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-08-03",
+     "unit": "l",
+     "litres": 43.25,
+     "unit_price": 1.52,
+     "quantity": 43.25,
+     "quantity_price": 1.52,
+     "total": 65.74,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-04-26",
+     "unit": "l",
+     "litres": 62.03,
+     "unit_price": 1.86,
+     "quantity": 62.03,
+     "quantity_price": 1.86,
+     "total": 115.38,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-04-18",
+     "unit": "l",
+     "litres": 63.26,
+     "unit_price": 2.02,
+     "quantity": 63.26,
+     "quantity_price": 2.02,
+     "total": 127.79,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T10": {
+   "text": "# PETROMAX Testovice\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 11.2.2026 14:15\n\nDiesel\n\nMnožstvo 63,66 l\n\nCena/l 1,963 EUR\n\nSpolu 124,96 EUR\n\n# PETROMAX Testovice\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 12.09.2026 14:18\n\nMnožstvo Cena/l Spolu\n\nDiesel\n\n44,82 l x 1,675\n\n75,07 EUR\n\n# TANKSTELLE Muster\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\nGedruckt 01.04.26 21:05\n\nDatum 31.03.26 14:27\n\nMenge Preis/l Betrag\n\nSuper 95\n\n30,44 l x 1,50 45,66 EUR\n\n# FUELSTOP Probstadt\n\nTeststraße 1, Probstadt\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 09.10.2026 14:38\n\nMenge EUR/Liter Betrag\n\nSuper E10\n\n58,47 l x 1,95 114,02 EUR\n\n# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData 2026-05-23 14:28\n\nErogato Prezzo/l Totale\n\nGasolio Plus\n\n42,35 l x 1,61 68,18 EUR\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Skušební Lhota\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 05.04.2026 14:26\n\nMnožství Cena/l Celkem\n\nHefts\n\n54,97 l x 39,62 2.177,91 Kč\n\n# ECO-GIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nCAFE VZORUVA\n\nDátum predaja 02.02.2026\n\nKáva 1,90\n\nKoláč 2,40\n\nVoda 1,20\n\nK úhrade celkem 5,50 EUR\n\nČakujeme za nákup\n\n# TANKSTELLE Muster\n\nTeststraße 1, Probeberg\n\nDatum 29.01.26 14:46\n\nLadevorgang DC\n\nMenge 47,56 kWh\n\nPreis/l 0,654 EUR\n\nBetrag 31,10 EUR",
+   "receipts": [
+    {
+     "date": "2026-02-11",
+     "unit": "l",
+     "litres": 63.66,
+     "unit_price": 1.963,
+     "quantity": 63.66,
+     "quantity_price": 1.963,
+     "total": 124.96,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-09-12",
+     "unit": "l",
+     "litres": 44.82,
+     "unit_price": 1.675,
+     "quantity": 44.82,
+     "quantity_price": 1.675,
+     "total": 75.07,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-03-31",
+     "unit": "l",
+     "litres": 30.44,
+     "unit_price": 1.5,
+     "quantity": 30.44,
+     "quantity_price": 1.5,
+     "total": 45.66,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-10-09",
+     "unit": "l",
+     "litres": 58.47,
+     "unit_price": 1.95,
+     "quantity": 58.47,
+     "quantity_price": 1.95,
+     "total": 114.02,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-05-23",
+     "unit": "l",
+     "litres": 42.35,
+     "unit_price": 1.61,
+     "quantity": 42.35,
+     "quantity_price": 1.61,
+     "total": 68.18,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    },
+    {
+     "date": "2026-04-05",
+     "unit": "l",
+     "litres": 54.97,
+     "unit_price": 39.62,
+     "quantity": 54.97,
+     "quantity_price": 39.62,
+     "total": 2177.91,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Nafta"
+    },
+    {
+     "date": "2026-01-29",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 47.56,
+     "quantity_price": 0.654,
+     "total": 31.1,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T11": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 11.7.2026 14:27\n\nSmena 10.7.2026\n\n# Diesel\n\nMnožstvo 22,87 l\n\nCena/l 1,656 EUR\n\nSpolu 37,87 EUR\n\nSplatnosť 25.7.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 11.7.2026 14:42\n\nSmena 11.7.2026\n\n# Nafta Premium\n\nMnožstvo 42,00 l\n\nCena/l 1,36 EUR\n\nSpolu 57,12 EUR\n\nSplatnosť 25.7.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-07-11",
+     "unit": "l",
+     "litres": 22.87,
+     "unit_price": 1.656,
+     "quantity": 22.87,
+     "quantity_price": 1.656,
+     "total": 37.87,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-07-11",
+     "unit": "l",
+     "litres": 42.0,
+     "unit_price": 1.36,
+     "quantity": 42.0,
+     "quantity_price": 1.36,
+     "total": 57.12,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T12": {
+   "text": "# **ECO-OIL Vzorová**\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK0000000000\n\nDátum predaja 3.4.2026 14:52\n\nSmena 2.4.2026\n\nMnožstvo Cena/1 Spolu\n\nDiesel\n\n**56,33 l x 1,66** **93,51 EUR**\n\nSplatnosť 17.4.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ENERGIA Campotest**\n\nTeststraße 1, Valleprova\n\nITALIA\n\nP.IVA IT00000000000\n\nData 02/09/2026 14:21\n\nSchicht 01/09/2026\n\n# **Gasolio**\n\nErogato 40,83 l\n\nPrezzo/l 1,85 EUR\n\n**Totale** **75,54 EUR**\n\nScadenza 16/09/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# **ALPENOIL Probe**\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 13.02.26 14:20\n\nSchicht 12.02.26\n\n# **Diesel**\n\nMenge 39,78 l\n\nPreis/l 1,364 EUR\n\n**Betrag** **54,26 EUR**\n\nFällig 27.02.26",
+   "receipts": [
+    {
+     "date": "2026-04-03",
+     "unit": "l",
+     "litres": 56.33,
+     "unit_price": 1.66,
+     "quantity": 56.33,
+     "quantity_price": 1.66,
+     "total": 93.51,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-02-13",
+     "unit": "l",
+     "litres": 39.78,
+     "unit_price": 1.364,
+     "quantity": 39.78,
+     "quantity_price": 1.364,
+     "total": 54.26,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-09-02",
+     "unit": "l",
+     "litres": 40.83,
+     "unit_price": 1.85,
+     "quantity": 40.83,
+     "quantity_price": 1.85,
+     "total": 75.54,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T13": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 19.4.2026 14:36\n\nSmena 18.4.2026\n\n# Diesel\n\nMnožstvo 27.85 l\n\nCena/l 1.945 EUR\n\nSpolu 54.17 EUR\n\nSplatnosť 3.5.2026\n\nKarta *** 0000\n\nŠakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-04-19",
+     "unit": "l",
+     "litres": 27.85,
+     "unit_price": 1.945,
+     "quantity": 27.85,
+     "quantity_price": 1.945,
+     "total": 54.17,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T14": {
+   "text": "# NORDTANK Demo\n\nTeststraße 1, Testfeld\n\nDatum 07.04.26 14:14\n\nSchicht 06.04.26\n\nMenge EUR/Liter Betrag\n\nDiesel\n\n34,76 l x 1,99 69,17 EUR\n\nZahlbar bis 21.04.26\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 06.09.2026 14:11\n\nSmena 06.09.2026\n\nMnožstvo Cena/l Spolu\n\nNafta Premium\n\n17,80 l x 1,832 32,61 EUR\n\nSplatnosť 20.09.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# ALPENOIL Probe\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 03.06.2026 14:35\n\nSchicht 03.06.2026\n\nKaffee 2,20\n\nWasser 1,30\n\n# Super Plus\n\nMenge 35,12 l\n\nPreis/l 1,597 EUR\n\nBetrag 56,09 EUR\n\nZu zahlen 59,59 EUR\n\nFällig 17.06.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# ENERGIA Campotest\n\nTeststraße 1, Valleprova\n\nData 2026-09-29 14:29\n\nSchicht 2026-09-28\n\n# Benzina Super\n\nErogato 27,86 l\n\nPrezzo/l 1,637 EUR\n\nTotale 45,61 EUR\n\nScadenza 2026-10-13\n\nCarta *** 0000\n\nGrazie e arrivederci",
+   "receipts": [
+    {
+     "date": "2026-04-07",
+     "unit": "l",
+     "litres": 34.76,
+     "unit_price": 1.99,
+     "quantity": 34.76,
+     "quantity_price": 1.99,
+     "total": 69.17,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-06-03",
+     "unit": "l",
+     "litres": 35.12,
+     "unit_price": 1.597,
+     "quantity": 35.12,
+     "quantity_price": 1.597,
+     "total": 56.09,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-09-06",
+     "unit": "l",
+     "litres": 17.8,
+     "unit_price": 1.832,
+     "quantity": 17.8,
+     "quantity_price": 1.832,
+     "total": 32.61,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-09-29",
+     "unit": "l",
+     "litres": 27.86,
+     "unit_price": 1.637,
+     "quantity": 27.86,
+     "quantity_price": 1.637,
+     "total": 45.61,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T15": {
+   "text": "# **ECO-OIL Vzorová**\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 2026-06-25 14:14\nSmena 2026-06-24\n\n# **Nafta Premium**\n\nMnožstvo 60,74 l\nCena/l 1,39 EUR\n**Spolu** 84,43 EUR\nSplatnosť 2026-07-09\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 25.06.2026 14:30\nSmena 24.06.2026\n\n# **Diesel**\n\nMnožstvo 25,35 l\nCena/l 1,558 EUR\n**Spolu** 39,50 EUR\nSplatnosť 09.07.2026\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 25.06.2026 14:42\nSmena 24.06.2026\n\n# **Natural 95**\n\nMnožstvo 20,61 l\nCena/l 1,45 EUR\n**Spolu** 29,88 EUR\nSplatnosť 09.07.2026\nKarta *** 0000\n\nĎakujeme za nákup\n\n# **ECO-OIL Vzorová**\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 2026-06-25 14:43\nSmena 2026-06-24\n\n# **Diesel**\n\nMnožstvo 51,17 l\nCena/l 1,83 EUR\n**Spolu** 93,64 EUR\nSplatnosť 2026-07-09\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-06-25",
+     "unit": "l",
+     "litres": 60.74,
+     "unit_price": 1.39,
+     "quantity": 60.74,
+     "quantity_price": 1.39,
+     "total": 84.43,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-06-25",
+     "unit": "l",
+     "litres": 25.35,
+     "unit_price": 1.558,
+     "quantity": 25.35,
+     "quantity_price": 1.558,
+     "total": 39.5,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-06-25",
+     "unit": "l",
+     "litres": 20.61,
+     "unit_price": 1.45,
+     "quantity": 20.61,
+     "quantity_price": 1.45,
+     "total": 29.88,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-06-25",
+     "unit": "l",
+     "litres": 51.17,
+     "unit_price": 1.83,
+     "quantity": 51.17,
+     "quantity_price": 1.83,
+     "total": 93.64,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "clean_T16": {
+   "text": "# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nGedruckt 08.08.2026 21:05\n\nDatum 07.08.2026 14:23\n\nSchicht 06.08.2026\n\n# Super Plus\n\nMenge 39,21 l\n\nPreis/l 1,71 EUR\n\nBetrag 67,05 EUR\n\nFällig 21.08.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# FUELSTOP Probstadt\n\nTeststraße 1, Probstadt\n\nDatum 16.03.2026 14:39\n\nSchicht 15.03.2026\n\n# Super E10\n\nMenge 42,38 l\n\nEUR/Liter 1,73 EUR\n\nBetrag 73,32 EUR\n\nZahlbar bis 30.03.2026\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# ENERGIA Campotest\n\nTeststraße 1, Valleprova\n\nData 2026-02-16 14:56\n\nSchicht 2026-02-15\n\n# Gasolio\n\nErogato 66,61 l\n\nPrezzo/l 1,911 EUR\n\nTotale 127,29 EUR\n\nScadenza 2026-03-02\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# PETROMAX Testovice\n\nHlavná 1, Dolné Testovice\n\nDátum 2026-04-25\n\npredaja 14:23\n\nSmena 2026-04-24\n\n# Natural 98\n\nMnožstvo 17,75 l\n\nCena/l 1,856 EUR\n\nSpolu 32,94 EUR\n\nSplatnosť 2026-05-09\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# BENZOLINA Zkušebni\n\nTeststraße 1, Horní Vzorov\n\nDatum prodeje 23.4.2026 14:32\n\nSmena 23.4.2026\n\n# Natural 95\n\nMnožství 63,25 l\n\nCena/l 43,95 Kč\n\nCelkem 2.779,84 Kč\n\nSplatnost 7.5.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\n# PARKHAUS TEST\n\nDatum 2026-08-17\n\nVon / Bis 08:10 / 10:35\n\nGebühr 5,21 EUR\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-08-07",
+     "unit": "l",
+     "litres": 39.21,
+     "unit_price": 1.71,
+     "quantity": 39.21,
+     "quantity_price": 1.71,
+     "total": 67.05,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-03-16",
+     "unit": "l",
+     "litres": 42.38,
+     "unit_price": 1.73,
+     "quantity": 42.38,
+     "quantity_price": 1.73,
+     "total": 73.32,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-02-16",
+     "unit": "l",
+     "litres": 66.61,
+     "unit_price": 1.911,
+     "quantity": 66.61,
+     "quantity_price": 1.911,
+     "total": 127.29,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    },
+    {
+     "date": "2026-04-25",
+     "unit": "l",
+     "litres": 17.75,
+     "unit_price": 1.856,
+     "quantity": 17.75,
+     "quantity_price": 1.856,
+     "total": 32.94,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-04-23",
+     "unit": "l",
+     "litres": 63.25,
+     "unit_price": 43.95,
+     "quantity": 63.25,
+     "quantity_price": 43.95,
+     "total": 2779.84,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T01": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Dolné Testovice\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 11.12.2026 14:36\n\nSmena 10.12.2026\n\nMnožstvo Cena/1 Spolu\n\nDiesel\n\n30,37 l x 1,479 44,92 EUR\n\nSplatnosť 25.12.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-12-11",
+     "unit": "l",
+     "litres": 30.37,
+     "unit_price": 1.479,
+     "quantity": 30.37,
+     "quantity_price": 1.479,
+     "total": 44.92,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T02": {
+   "text": "# ALPENOIL Probe\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 07.05.26 14:48\n\nSchicht 07.05.26\n\nKaffee 2,20\n\nWasser 1,30\n\nSuper 95\n\nMenge 50,54 1\n\nPreis/l 2,00 EUR\n\nBetrag 101,08 EUR\n\nZu zahlen 104,58 EUR\n\nFällig 21.05.26\n\nKarte *** 0000\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-05-07",
+     "unit": "l",
+     "litres": 50.54,
+     "unit_price": 2.0,
+     "quantity": 50.54,
+     "quantity_price": 2.0,
+     "total": 101.08,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T03": {
+   "text": "# BENZOLINA Zkušebni\n\nTeststraße 1, Horní Vzorov\n\nČESKO\n\nDIČ CZ00000000\n\nDatum prodeje 19.07.2026 14:48\n\nSmena 19.07.2026\n\nMnožství Cena/1 Celkem\n\nNatural 95\n\n52,88 l x 41,39 2.188,70 Kč\n\nSplatnost 02.08.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 26.07.2026 14:14\n\nSmena 26.07.2026\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n20,01 l x 1,68 33,62 EUR\n\nSplatnost 09.08.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-07-19",
+     "unit": "l",
+     "litres": 52.88,
+     "unit_price": 41.39,
+     "quantity": 52.88,
+     "quantity_price": 41.39,
+     "total": 2188.7,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-07-26",
+     "unit": "l",
+     "litres": 20.01,
+     "unit_price": 1.68,
+     "quantity": 20.01,
+     "quantity_price": 1.68,
+     "total": 33.62,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T04": {
+   "text": "# **NORDTANK Demo**\n\nTeststraße 1, Probstadt\n\nDatum 2026-10-21 14:25\nSchicht 2026-10-21\n\n# **Diesel**\n\nMenge 54,62 l\nEUR/Liter 1,86 EUR\n**Betrag** 101,59 EUR\nZahlbar bis 2026-11-04\nEC-Karte *** 0000\n\nVielen Dank\n\n# **AREA DI SERVIZIO Prova**\n\nTeststraße 1, Campotest\n\nData 01/01/26 14:50\nSchicht 31/12/25\n\n# **Gasolio Plus**\n\nErogato 66,49 l\nPrezzo/l 1,959 EUR\n**Totale** 130,25 EUR\nScadenza 15/01/26\nCarta *** 0000\n\nGrazie e arrivederci",
+   "receipts": [
+    {
+     "date": "2026-10-21",
+     "unit": "l",
+     "litres": 54.62,
+     "unit_price": 1.86,
+     "quantity": 54.62,
+     "quantity_price": 1.86,
+     "total": 101.59,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-01-01",
+     "unit": "l",
+     "litres": 66.49,
+     "unit_price": 1.959,
+     "quantity": 66.49,
+     "quantity_price": 1.959,
+     "total": 130.25,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T05": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK000000000\n\nDátum predaja 13.02.2026 14:41\n\nSmena 12.02.2026\n\n# Natural 95\n\nMnožstvo 52,67 l\n\nCena/l 1,403 EUR\n\nSpolu 73,90 EUR\n\nSplatnosť 27.02.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# ALPENOIL Probe\n\nTeststraße 1, Musterdorf\n\n# PARKHAUS TEST\n\nDatum 2026-06-30\n\nVon / Bis 08:10 / 10:35\n\nGebühr 10,91 EUR\n\nDanke und gute Fahrt\n\n# ALPENOIL Probe\n\nTeststraße 1, Probeberg\n\nDatum 26.05.26 14:49\n\nSchicht 26.05.26\n\nMenge Preis/l Betrag\n\nSuper 95\n\n32,52 l x 1,838 59,77 EUR\n\nFällig 09.06.26\n\nKarte *** 0000\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-02-13",
+     "unit": "l",
+     "litres": 52.67,
+     "unit_price": 1.403,
+     "quantity": 52.67,
+     "quantity_price": 1.403,
+     "total": 73.9,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-05-26",
+     "unit": "l",
+     "litres": 32.52,
+     "unit_price": 1.838,
+     "quantity": 32.52,
+     "quantity_price": 1.838,
+     "total": 59.77,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T06": {
+   "text": "# AREA DI SERVIZIO Prova\n\nTeststraße 1, Valleprova\n\nITALIA\n\nP.IVA IT00000000000\n\nData 2026-04-24 14:25\n\nSchicht 2026-04-23\n\n# Benzina Super\n\nErogato 63,22 l\n\nPrezzo/l 1,368 EUR\n\nTotale 86,48 EUR\n\nScadenza 2026-05-08\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# ALPENOIL Probe\n\nTeststraße 1, Probeberg\n\nDatum 03.10.2026 14:40\n\nSchicht 03.10.2026\n\n# Ladevorgang DC\n\nMenge 36,25 kWh\n\nPreis/l 0,511 EUR\n\nBetrag 18,52 EUR\n\nFällig 17.10.2026\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# NORDTANK Demo\n\nTeststraße 1, Testfeld\n\nDatum 11.04.2026 14:28\n\nSchicht 11.04.2026\n\nKaffee 2,20\n\nWasser 1,30\n\nMenge EUR/Liter Betrag\n\nSuper E5\n\n23,26 l x 1,533 35,66 EUR\n\nGesamtbetrag 39,16 EUR\n\nZahlbar bis 25.04.2026\n\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-04-24",
+     "unit": "l",
+     "litres": 63.22,
+     "unit_price": 1.368,
+     "quantity": 63.22,
+     "quantity_price": 1.368,
+     "total": 86.48,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-04-11",
+     "unit": "l",
+     "litres": 23.26,
+     "unit_price": 1.533,
+     "quantity": 23.26,
+     "quantity_price": 1.533,
+     "total": 35.66,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    },
+    {
+     "date": "2026-10-03",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 36.25,
+     "quantity_price": 0.511,
+     "total": 18.52,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T07": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 25.9.2026 14:30\n\nSmena 25.9.2026\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n41,76 l x 1,90 79,34 EUR\n\nSplatnosť 9.10.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nSLOVENSKO\n\nIČ DPH SK0000000000\n\n# CAFE VZOROVA\n\nDátum predaja 28.8.2026\n\nKáva 1,90\n\nKoláč 2,40\n\nK úhrade celkom 4,30 EUR\n\nĎakujeme za nákup\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Zkušební Lhota\n\nDatum prodeje 27.01.2026 14:25\n\nSmena 27.01.2026\n\n# Nafta\n\nMnožství 61,59 l\n\nCena/l 43,85 Kč\n\nCelkem 2.700,72 Kč\n\nSplatnost 10.02.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# ENERGIA Campotest\n\nTeststraße 1, Valleprova\n\nITALIA\n\nP.IVA IT00000000000\n\nData 14/05/2026 14:29\n\nSchicht 14/05/2026\n\nKaffee 2,20\n\nWasser 1,30\n\n# Gasolio\n\nErogato 29,59 l\n\nPrezzo/l 1,977 EUR\n\nTotale 58,50 EUR\n\nTotale 62,00 EUR\n\nScadenza 28/05/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# FUELSTOP Probstadt\n\nTeststraße 1, Testfeld\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\n# CAFE VZOROVA\n\nDatum 22.01.2026\n\nKáva 1,90\n\nKoláč 2,40\n\nVoda 1,20\n\nGesamtbetrag 5,50 EUR\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-09-25",
+     "unit": "l",
+     "litres": 41.76,
+     "unit_price": 1.9,
+     "quantity": 41.76,
+     "quantity_price": 1.9,
+     "total": 79.34,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-01-27",
+     "unit": "l",
+     "litres": 61.59,
+     "unit_price": 43.85,
+     "quantity": 61.59,
+     "quantity_price": 43.85,
+     "total": 2700.72,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Nafta"
+    },
+    {
+     "date": "2026-05-14",
+     "unit": "l",
+     "litres": 29.59,
+     "unit_price": 1.977,
+     "quantity": 29.59,
+     "quantity_price": 1.977,
+     "total": 58.5,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T08": {
+   "text": "|  ALPENOIL Probe  |   |\n| --- | --- |\n|  Teststraße 1, Probeberg  |   |\n|  Gedruckt | 09.09.2026 21:05  |\n|  Datum | 08.09.2026 14:56  |\n|  Schicht | 08.09.2026  |\n|  Menge Preis/1 Betrag  |   |\n|  Super 95 |   |\n|  33,56 l x 1,68 | 56,38 EUR  |\n|  Fällig | 22.09.2026  |\n|  Karte | *** 0000  |\n|  Danke und gute Fahrt  |   |\n\n|  STATION NOVA Demo  |   |\n| --- | --- |\n|  Hlavná 1, Vzorová Lúka  |   |\n|  SLOVENSKO  |   |\n|  IČ DPH SK000000000  |   |\n|  Dátum predaja | 6.8.2026 14:34  |\n|  Smena | 6.8.2026  |\n|  Diesel  |   |\n|  Množstvo | 65,97 l  |\n|  Cena/l | 1,899 EUR  |\n|  Spolu | 125,28 EUR  |\n|  Splatnosť | 20.8.2026  |\n|  Karta | *** 0000  |\n|  Ďakujeme za nákup  |   |\n\n|  NORDTANK Demo  |   |\n| --- | --- |\n|  Teststraße 1, Probstadt  |   |\n|  DEUTSCHLAND  |   |\n|  USt-IdNr. DE000000000  |   |\n|  Datum | 05.11.26 14:33  |\n|  Schicht | 05.11.26  |\n|  Super E10  |   |\n|  Menge | 60,13 l  |\n|  EUR/Liter | 1,71 EUR  |\n|  Betrag | 102,82 EUR  |\n|  Zahlbar bis | 19.11.26  |\n|  EC-Karte | *** 0000  |\n|  Vielen Dank  |   |\n\n|  AREA DI SERVIZIO Prova  |   |\n| --- | --- |\n|  Teststraße 1, Campotest  |   |\n|  PARKHAUS TEST  |   |\n|  Data | 27/07/26  |\n|  Von / Bis | 08:10 / 10:35  |\n|  Gebühr | 10,58 EUR  |\n|  Grazie e arrivederci  |   |\n\n|  PETROMAX Testovice  |   |\n| --- | --- |\n|  Hlavná 1, Malé Pole  |   |\n|  SLOVENSKO  |   |\n|  IČ DPH SK000000000  |   |\n|  Dátum predaja | 20.06.2026 14:42  |\n|  Smena | 19.06.2026  |\n|  Káva | 2,20  |\n|  Voda | 1,30  |\n|  Natural 98  |   |\n|  Množstvo | 50,36 l  |\n|  Cena/l | 1,996 EUR  |\n|  Spolu | 100,52 EUR  |\n|  K úhrade celkom | 104,02 EUR  |\n|  Splatnosť | 04.07.2026  |\n|  Karta | *** 0000  |\n|  Ďakujeme za nákup  |   |",
+   "receipts": [
+    {
+     "date": "2026-09-08",
+     "unit": "l",
+     "litres": 33.56,
+     "unit_price": 1.68,
+     "quantity": 33.56,
+     "quantity_price": 1.68,
+     "total": 56.38,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-08-06",
+     "unit": "l",
+     "litres": 65.97,
+     "unit_price": 1.899,
+     "quantity": 65.97,
+     "quantity_price": 1.899,
+     "total": 125.28,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-11-05",
+     "unit": "l",
+     "litres": 60.13,
+     "unit_price": 1.71,
+     "quantity": 60.13,
+     "quantity_price": 1.71,
+     "total": 102.82,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-06-20",
+     "unit": "l",
+     "litres": 50.36,
+     "unit_price": 1.996,
+     "quantity": 50.36,
+     "quantity_price": 1.996,
+     "total": 100.52,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T09": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Vzorová Lúka\n\nSLOVENSKO\n\nIČ DPH SK0000000000\n\nDátum predaja 2026-08-05 14:43\n\nSmena 2026-08-05\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n45,09 l x 1,61 72,59 EUR\n\nSplatnosť 2026-08-19\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# AREA DI SERVIZIO Prova\n\nTeststraße 1, Valleprova\n\nData 15/11/2026 14:27\n\nSchicht 15/11/2026\n\n# Gasolio\n\nErogato 65,95 l\n\nPrezzo/l 1,674 EUR\n\nTotale 110,40 EUR\n\nScadenza 29/11/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Zkušební Lhota\n\nDatum prodeje 12.2.2026 14:43\n\nSmena 11.2.2026\n\nMnožství Cena/1 Celkem\n\nNafta\n\n50,13 l x 41,35 2.072,88 Kč\n\nSplatnost 26.2.2026\n\nKarta *** 0000\n\nDěkujeme\n\n# PETROMAX Testovice\n\nHlavná 1, Dolné Testovice\n\n# CAFE VZOROVA\n\nDátum predaja 2026-05-21\n\nKáva 1,90\n\nKoláč 2,40\n\nK úhrade celkom 4,30 EUR\n\nĎakujeme za nákup\n\n# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nDatum 2026-07-12 14:12\n\nSchicht 2026-07-11\n\nMenge Preis/1 Betrag\n\nDiesel\n\n50,52 l x 1,77 89,42 EUR\n\nFällig 2026-07-26\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# ALPENOIL Probe\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\n# PARKHAUS TEST\n\nDatum 05.01.2026\n\nVon / Bis 08:10 / 10:35\n\nGebühr 11,14 EUR\n\nDanke und gute Fahrt\n\n# NORDTANK Demo\n\nTeststraße 1, Testfeld\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 25.05.2026 14:38\n\nSchicht 25.05.2026\n\n# Diesel\n\nMenge 21,22 l\n\nEUR/Liter 1,572 EUR\n\nBetrag 33,36 EUR\n\nZahlbar bis 08.06.2026\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# NORDTANK Demo\n\nTeststraße 1, Testfeld\n\nDatum 21.07.2026 14:49\n\nSchicht 20.07.2026\n\nKaffee 2,20\n\nWasser 1,30\n\nMenge EUR/Liter Betrag\n\nDiesel\n\n30,67 l x 1,54 47,23 EUR\n\nGesamtbetrag 50,73 EUR\n\nZahlbar bis 04.08.2026\n\nEC-Karte *** 0000\n\nVielen Dank",
+   "receipts": [
+    {
+     "date": "2026-08-05",
+     "unit": "l",
+     "litres": 45.09,
+     "unit_price": 1.61,
+     "quantity": 45.09,
+     "quantity_price": 1.61,
+     "total": 72.59,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-02-12",
+     "unit": "l",
+     "litres": 50.13,
+     "unit_price": 41.35,
+     "quantity": 50.13,
+     "quantity_price": 41.35,
+     "total": 2072.88,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Nafta"
+    },
+    {
+     "date": "2026-07-12",
+     "unit": "l",
+     "litres": 50.52,
+     "unit_price": 1.77,
+     "quantity": 50.52,
+     "quantity_price": 1.77,
+     "total": 89.42,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-05-25",
+     "unit": "l",
+     "litres": 21.22,
+     "unit_price": 1.572,
+     "quantity": 21.22,
+     "quantity_price": 1.572,
+     "total": 33.36,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-11-15",
+     "unit": "l",
+     "litres": 65.95,
+     "unit_price": 1.674,
+     "quantity": 65.95,
+     "quantity_price": 1.674,
+     "total": 110.4,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Gasolio"
+    },
+    {
+     "date": "2026-07-21",
+     "unit": "l",
+     "litres": 30.67,
+     "unit_price": 1.54,
+     "quantity": 30.67,
+     "quantity_price": 1.54,
+     "total": 47.23,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T10": {
+   "text": "|  ECO-OIL Vzorová  |   |\n| --- | --- |\n|  Hlavná 1, Malé Pole  |   |\n|  SLOVENSKO  |   |\n|  IČ DPH SK000000000  |   |\n|  Dátum predaja | 28.2.2026 14:11  |\n|  Nafta Premium  |   |\n|  Množstvo | 59,80 l  |\n|  Cena/l | 1,836 EUR  |\n|  Spolu | 109,79 EUR  |\n\n|  ECO-OIL Vzorová  |   |\n| --- | --- |\n|  Hlavná 1, Malé Pole  |   |\n|  SLOVENSKO  |   |\n|  IČ DPH SK000000000  |   |\n|  Dátum predaja | 31.07.2026 14:44  |\n|  Množstvo Cena/l Spolu  |   |\n|  Natural 95  |   |\n|  52,62 l x 1,78 | 93,66 EUR  |\n\n|  TANKSTELLE Muster  |   |\n| --- | --- |\n|  Teststraße 1, Musterdorf  |   |\n|  ÖSTERREICH  |   |\n|  UID ATU00000000  |   |\n|  Gedruckt | 13.06.26 21:05  |\n|  Datum | 12.06.26 14:46  |\n|  Menge Preis/l Betrag  |   |\n|  Super Plus  |   |\n|  50,26 l x 1,98 | 99,51 EUR  |\n\n|  FUELSTOP Probstadt  |   |\n| --- | --- |\n|  Teststraße 1, Testfeld  |   |\n|  Datum | 09.06.26 14:54  |\n|  Super E5  |   |\n|  Menge | 41,10 l  |\n|  EUR/Liter | 1,351 EUR  |\n|  Betrag | 55,53 EUR  |\n\n|  AREA DI SERVIZIO Prova  |   |\n| --- | --- |\n|  Teststraße 1, Campo test  |   |\n|  ITALIA  |   |\n|  P.IVA IT00000000000  |   |\n|  Data | 09/06/2026 14:14  |\n|  Erogato Prezzo/l Totale  |   |\n|  Gasolio Plus  |   |\n|  60,11 l x 1,874 | 112,65 EUR  |\n\n|  BENZOLINA Zkušební  |   |\n| --- | --- |\n|  Teststraße 1, Horní Vzorov  |   |\n|  ČESKO  |   |\n|  DIČ CZ00000000  |   |\n|  Datum prodeje | 29.9.2026 14:10  |\n|  Diesel Plus  |   |\n|  Množství | 52,30 l  |\n|  Cena/l | 43,27 Kč  |\n|  Celkem | 2.263,02 Kč  |\n\n|  PETROMAX Testovice  |   |\n| --- | --- |\n|  Hlavná 1, Vzorová Lúka  |   |\n|  SLOVENSKO  |   |\n|  IČ DPH SK000000000  |   |\n|  CAFE VZOROVA  |   |\n|  Dátum predaja | 19.5.2026  |\n|  Káva | 1,90  |\n|  Koláč | 2,40  |\n|  K úhrade celkem | 4,30 EUR  |\n|  Čakujeme za nákup  |   |\n\n|  TANKSTELLE Muster  |   |\n| --- | --- |\n|  Teststraße 1, Musterdorf  |   |\n|  ÖSTERREICH  |   |\n|  UID ATU00000000  |   |\n|  Gedruckt | 2026-09-12 21:05  |\n|  Datum | 2026-09-12 14:20  |\n|  Ladevorgang DC  |   |\n|  Menge | 49,75 kWh  |\n|  Preis/l | 0,728 EUR  |\n|  Betrag | 36,22 EUR  |",
+   "receipts": [
+    {
+     "date": "2026-02-28",
+     "unit": "l",
+     "litres": 59.8,
+     "unit_price": 1.836,
+     "quantity": 59.8,
+     "quantity_price": 1.836,
+     "total": 109.79,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-07-31",
+     "unit": "l",
+     "litres": 52.62,
+     "unit_price": 1.78,
+     "quantity": 52.62,
+     "quantity_price": 1.78,
+     "total": 93.66,
+     "currency": "EUR",
+     "country": "SK",
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-06-12",
+     "unit": "l",
+     "litres": 50.26,
+     "unit_price": 1.98,
+     "quantity": 50.26,
+     "quantity_price": 1.98,
+     "total": 99.51,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-06-09",
+     "unit": "l",
+     "litres": 41.1,
+     "unit_price": 1.351,
+     "quantity": 41.1,
+     "quantity_price": 1.351,
+     "total": 55.53,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    },
+    {
+     "date": "2026-06-09",
+     "unit": "l",
+     "litres": 60.11,
+     "unit_price": 1.874,
+     "quantity": 60.11,
+     "quantity_price": 1.874,
+     "total": 112.65,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Gasolio Plus"
+    },
+    {
+     "date": "2026-09-29",
+     "unit": "l",
+     "litres": 52.3,
+     "unit_price": 43.27,
+     "quantity": 52.3,
+     "quantity_price": 43.27,
+     "total": 2263.02,
+     "currency": "CZK",
+     "country": "CZ",
+     "locale": "CZ",
+     "fuel_type": "Diesel Plus"
+    },
+    {
+     "date": "2026-09-12",
+     "unit": "kWh",
+     "litres": null,
+     "unit_price": null,
+     "quantity": 49.75,
+     "quantity_price": 0.728,
+     "total": 36.22,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Ladevorgang DC"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T11": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 09.08.2026 14:25\n\nSmena 09.08.2026\n\n# Natural 98\n\nMnožstvo 21,61 l\n\nCena/l 1,65 EUR\n\nSpolu 35,66 EUR\n\nSplatnosť 23.08.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Malé Pole\n\nDátum predaja 9.8.2026 14:24\n\nSmena 9.8.2026\n\n# Natural 95\n\nMnožstvo 46,82 l\n\nCena/l 1,94 EUR\n\nSpolu 90,83 EUR\n\nSplatnosť 23.8.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-08-09",
+     "unit": "l",
+     "litres": 21.61,
+     "unit_price": 1.65,
+     "quantity": 21.61,
+     "quantity_price": 1.65,
+     "total": 35.66,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-08-09",
+     "unit": "l",
+     "litres": 46.82,
+     "unit_price": 1.94,
+     "quantity": 46.82,
+     "quantity_price": 1.94,
+     "total": 90.83,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T12": {
+   "text": "# PETROMAX Testovice\n\nHlavná 1, Malé Pole\n\nDátum predaja 26.09.2026 14:28\n\nSmena 26.09.2026\n\nMnožstvo Cena/1 Spolu\n\nNafta Premium\n\n17,63 l x 1,619 28,54 EUR\n\nSplatnosť 10.10.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# AREA DI SERVIZIO Prova\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData 20/03/2026 14:56\n\nSchicht 19/03/2026\n\n# Benzina Super\n\nErogato 54,32 l\n\nPrezzo/l 1,638 EUR\n\nTotale 88,98 EUR\n\nScadenza 03/04/2026\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# ALPENOIL Probe\n\nTeststraße 1, Musterdorf\n\nÖSTERREICH\n\nUID ATU00000000\n\nGedruckt 04.10.26 21:05\n\nDatum 03.10.26 14:50\n\nSchicht 02.10.26\n\n# Super Plus\n\nMenge 28,27 l\n\nPreis/l 1,753 EUR\n\nBetrag 49,56 EUR\n\nFällig 17.10.26",
+   "receipts": [
+    {
+     "date": "2026-09-26",
+     "unit": "l",
+     "litres": 17.63,
+     "unit_price": 1.619,
+     "quantity": 17.63,
+     "quantity_price": 1.619,
+     "total": 28.54,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-10-03",
+     "unit": "l",
+     "litres": 28.27,
+     "unit_price": 1.753,
+     "quantity": 28.27,
+     "quantity_price": 1.753,
+     "total": 49.56,
+     "currency": "EUR",
+     "country": "AT",
+     "locale": "AT",
+     "fuel_type": "Super Plus"
+    },
+    {
+     "date": "2026-03-20",
+     "unit": "l",
+     "litres": 54.32,
+     "unit_price": 1.638,
+     "quantity": 54.32,
+     "quantity_price": 1.638,
+     "total": 88.98,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T13": {
+   "text": "# ECO-OIL Vzorová\n\nHlavná 1, Dolné Testovice\n\nDátum predaja 13.4.2026 14:55\n\nSmena 13.4.2026\n\n# Nafta Premium\n\nMnožstvo 20.06 l\n\nCena/l 1.934 EUR\n\nSpolu 38.80 EUR\n\nSplatnosť 27.4.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-04-13",
+     "unit": "l",
+     "litres": 20.06,
+     "unit_price": 1.934,
+     "quantity": 20.06,
+     "quantity_price": 1.934,
+     "total": 38.8,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T14": {
+   "text": "|  **NORDTANK Demo**  |   |\n| --- | --- |\n|  Teststraße 1, Probstadt  |   |\n|  Datum | 2026-01-29 14:15  |\n|  Schicht | 2026-01-28  |\n|  **Super E10**  |   |\n|  Menge | 51,86 l  |\n|  EUR/Liter | 1,443 EUR  |\n|  **Betrag** | **74,83 EUR**  |\n|  Zahlbar bis | 2026-02-12  |\n|  EC-Karte | *** 0000  |\n|  Vielen Dank  |   |\n\n|  **PETROMAX Testovice**  |   |\n| --- | --- |\n|  Hlavná 1, Vzorová Lúka  |   |\n|  Dátum predaja | 09.02.2026 14:31  |\n|  Smena | 09.02.2026  |\n|  **Nafta Premium**  |   |\n|  Množstvo | 60,38 l  |\n|  Cena/l | 1,549 EUR  |\n|  **Spolu** | **93,53 EUR**  |\n|  Splatnosť | 23.02.2026  |\n|  Karta | *** 0000  |\n|  Ďakujeme za nákup  |   |\n\n|  **ALPENOIL Probe**  |   |\n| --- | --- |\n|  Teststraße 1, Probeberg  |   |\n|  Gedruckt | 27.07.2026 21:05  |\n|  Datum | 26.07.2026 14:53  |\n|  Schicht | 26.07.2026  |\n|  Kaffee | 2,20  |\n|  Wasser | 1,30  |\n|  Menge Preis/l Betrag  |   |\n|  Super 95  |   |\n|  **14,08 l x 1,578** | **22,22 EUR**  |\n|  **Zu zahlen** | **25,72 EUR**  |\n|  Fällig | 09.08.2026  |\n|  Karte | *** 0000  |\n|  Danke und gute Fahrt  |   |\n\n|  **AREA DI SERVIZIO Prova**  |   |\n| --- | --- |\n|  Teststraße 1, Campotest  |   |\n|  Data | 04/05/26 14:30  |\n|  Schicht | 04/05/26  |\n|  Erogato Prezzo/l Totale  |   |\n|  Benzina Super  |   |\n|  **46,89 l x 1,382** | **64,80 EUR**  |\n|  Scadenza | 18/05/26  |\n|  Carta | *** 0000  |\n|  Grazie e arrivederci  |   |",
+   "receipts": [
+    {
+     "date": "2026-01-29",
+     "unit": "l",
+     "litres": 51.86,
+     "unit_price": 1.443,
+     "quantity": 51.86,
+     "quantity_price": 1.443,
+     "total": 74.83,
+     "currency": "EUR",
+     "country": null,
+     "locale": "DE",
+     "fuel_type": "Super E10"
+    },
+    {
+     "date": "2026-07-26",
+     "unit": "l",
+     "litres": 14.08,
+     "unit_price": 1.578,
+     "quantity": 14.08,
+     "quantity_price": 1.578,
+     "total": 22.22,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-02-09",
+     "unit": "l",
+     "litres": 60.38,
+     "unit_price": 1.549,
+     "quantity": 60.38,
+     "quantity_price": 1.549,
+     "total": 93.53,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Nafta Premium"
+    },
+    {
+     "date": "2026-05-04",
+     "unit": "l",
+     "litres": 46.89,
+     "unit_price": 1.382,
+     "quantity": 46.89,
+     "quantity_price": 1.382,
+     "total": 64.8,
+     "currency": "EUR",
+     "country": null,
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T15": {
+   "text": "# STATION NOVA Demo\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 2026-05-19 14:15\n\nSmena 2026-05-18\n\n# Diesel\n\nMnožstvo 21,20 l\n\nCena/l 1,456 EUR\n\nSpolu 30,87 EUR\n\nSplatnosť 2026-06-02\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 19.5.2026 14:23\n\nSmena 18.5.2026\n\n# Natural 95\n\nMnožstvo 60,06 l\n\nCena/l 1,952 EUR\n\nSpolu 117,24 EUR\n\nSplatnosť 2.6.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 19.05.2026 14:35\n\nSmena 19.05.2026\n\n# Natural 98\n\nMnožstvo 35,97 l\n\nCena/l 1,822 EUR\n\nSpolu 65,54 EUR\n\nSplatnosť 02.06.2026\n\nKarta *** 0000\n\nĎakujeme za nákup\n\n# STATION NOVA Demo\n\nHlavná 1, Vzorová Lúka\n\nDátum predaja 19.5.2026 14:56\n\nSmena 19.5.2026\n\n# Diesel\n\nMnožstvo 25,01 l\n\nCena/l 1,716 EUR\n\nSpolu 42,92 EUR\n\nSplatnosť 2.6.2026\n\nKarta *** 0000\n\nĎakujeme za nákup",
+   "receipts": [
+    {
+     "date": "2026-05-19",
+     "unit": "l",
+     "litres": 21.2,
+     "unit_price": 1.456,
+     "quantity": 21.2,
+     "quantity_price": 1.456,
+     "total": 30.87,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    },
+    {
+     "date": "2026-05-19",
+     "unit": "l",
+     "litres": 60.06,
+     "unit_price": 1.952,
+     "quantity": 60.06,
+     "quantity_price": 1.952,
+     "total": 117.24,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 95"
+    },
+    {
+     "date": "2026-05-19",
+     "unit": "l",
+     "litres": 35.97,
+     "unit_price": 1.822,
+     "quantity": 35.97,
+     "quantity_price": 1.822,
+     "total": 65.54,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-05-19",
+     "unit": "l",
+     "litres": 25.01,
+     "unit_price": 1.716,
+     "quantity": 25.01,
+     "quantity_price": 1.716,
+     "total": 42.92,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Diesel"
+    }
+   ],
+   "ocr_lacks": []
+  },
+  "faded_T16": {
+   "text": "# TANKSTELLE Muster\n\nTeststraße 1, Musterdorf\n\nGedruckt 07.03.26 21:05\n\nDatum 07.03.26 14:25\n\nSchicht 06.03.26\n\n# Super 95\n\nMenge 40,09 l\n\nPreis/l 1,60 EUR\n\nBetrag 64,14 EUR\n\nFällig 21.03.26\n\nKarte *** 0000\n\nDanke und gute Fahrt\n\n# NORDTANK Demo\n\nTeststraße 1, Testfeld\n\nDEUTSCHLAND\n\nUSt-IdNr. DE000000000\n\nDatum 03.09.26 14:25\n\nSchicht 02.09.26\n\n# Super E5\n\nMenge 49,36 l\n\nEUR/Liter 1,717 EUR\n\nBetrag 84,75 EUR\n\nZahlbar bis 17.09.26\n\nEC-Karte *** 0000\n\nVielen Dank\n\n# ENERGIA Campotest\n\nTeststraße 1, Campotest\n\nITALIA\n\nP.IVA IT00000000000\n\nData 28/05/26 14:35\n\nSchicht 28/05/26\n\n# Benzina Super\n\nErogato 25,14 l\n\nPrezzo/l 1,87 EUR\n\nTotale 47,01 EUR\n\nScadenza 11/06/26\n\nCarta *** 0000\n\nGrazie e arrivederci\n\n# PETROMAX Testovice\n\nHlavná 1, Dolné Testovice\n\nDátum 29.01.2026\n\npredaja 14:14\n\nSmena 28.01.2026\n\n# Natural 98\n\nMnožstvo 34,37 l\n\nCena/l 1,911 EUR\n\nSpolu 65,68 EUR\n\nSplatnosť 12.02.2026\n\nKarta *** 0000\n\nDěkujeme za nákup\n\n# AUTO-PUMP Demo\n\nTeststraße 1, Horní Vzorov\n\nDatum 2026-10-28\n\nprodeje 14:41\n\nSmena 2026-10-27\n\n# Diesel Plus\n\nMnožství 65,12 l\n\nCena/l 40,87 Kč\n\nCelkem 2.661,45 Kč\n\nSplatnost 2026-11-11\n\nKarta *** 0000\n\nDěkujeme\n\n# TANKSTELLE Muster\n\nTeststraße 1, Probeberg\n\nÖSTERREICH\n\nUID ATU00000000\n\n# PARKHAUS TEST\n\nDatum 15.06.2026\n\nVon / Bis 08:10 / 10:35\n\nGebühr 8,03 EUR\n\nDanke und gute Fahrt",
+   "receipts": [
+    {
+     "date": "2026-03-07",
+     "unit": "l",
+     "litres": 40.09,
+     "unit_price": 1.6,
+     "quantity": 40.09,
+     "quantity_price": 1.6,
+     "total": 64.14,
+     "currency": "EUR",
+     "country": null,
+     "locale": "AT",
+     "fuel_type": "Super 95"
+    },
+    {
+     "date": "2026-09-03",
+     "unit": "l",
+     "litres": 49.36,
+     "unit_price": 1.717,
+     "quantity": 49.36,
+     "quantity_price": 1.717,
+     "total": 84.75,
+     "currency": "EUR",
+     "country": "DE",
+     "locale": "DE",
+     "fuel_type": "Super E5"
+    },
+    {
+     "date": "2026-05-28",
+     "unit": "l",
+     "litres": 25.14,
+     "unit_price": 1.87,
+     "quantity": 25.14,
+     "quantity_price": 1.87,
+     "total": 47.01,
+     "currency": "EUR",
+     "country": "IT",
+     "locale": "IT",
+     "fuel_type": "Benzina Super"
+    },
+    {
+     "date": "2026-01-29",
+     "unit": "l",
+     "litres": 34.37,
+     "unit_price": 1.911,
+     "quantity": 34.37,
+     "quantity_price": 1.911,
+     "total": 65.68,
+     "currency": "EUR",
+     "country": null,
+     "locale": "SK",
+     "fuel_type": "Natural 98"
+    },
+    {
+     "date": "2026-10-28",
+     "unit": "l",
+     "litres": 65.12,
+     "unit_price": 40.87,
+     "quantity": 65.12,
+     "quantity_price": 40.87,
+     "total": 2661.45,
+     "currency": "CZK",
+     "country": null,
+     "locale": "CZ",
+     "fuel_type": "Diesel Plus"
+    }
+   ],
+   "ocr_lacks": []
+  }
+ }
+}

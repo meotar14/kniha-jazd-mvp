@@ -17,6 +17,10 @@ TEST_USERNAME = "kniha-test"
 TEST_PASSWORD = "Test-Heslo-123456"
 os.environ["APP_USERNAME"] = TEST_USERNAME
 os.environ["APP_PASSWORD"] = TEST_PASSWORD
+# The receipt scan is OFF unless a test turns it on (never a key from the developer's environment).
+for _name in ("MISTRAL_API_KEY", "MISTRAL_API_KEY_FILE", "SCAN_ZDR_CONFIRMED", "MISTRAL_REGION", "SCAN_OCR_MODEL",
+              "SCAN_EXTRACT_MODEL", "SCAN_MAX_BYTES"):
+    os.environ.pop(_name, None)
 
 import base64  # noqa: E402
 
@@ -29,6 +33,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app import models  # noqa: E402
 from app.db import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app import receipts as _receipts  # noqa: E402
+
+REAL_MAKE_CLIENT = _receipts.make_client  # the untouched factory (tests inspect it; the autouse guard replaces the module attribute)
 
 def basic_header(username: str, password: str) -> dict[str, str]:
     token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
@@ -205,3 +212,18 @@ def _reset_auth_state():
     yield
     auth.reset_state()
     auth_routes.throttle.clear()
+
+
+@pytest.fixture(autouse=True)
+def _scan_isolation(monkeypatch):
+    """The receipt scan never reaches a network from a test: the HTTP client factory raises unless a test injects a
+    fake transport; the admission counters start empty."""
+    from app import receipts
+
+    def _no_network():
+        raise RuntimeError("a test tried to build a real HTTP client for the receipt scan")
+
+    monkeypatch.setattr(receipts, "make_client", _no_network)
+    receipts.admission.reset()
+    yield
+    receipts.admission.reset()
