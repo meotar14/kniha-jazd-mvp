@@ -1235,10 +1235,12 @@ def test_pg9_5_a_server_refusal_line_stays_when_unrelated_things_happen_and_goes
       red("server"); open(1); res.edit_other = txt();
       console.log(JSON.stringify(res));
     """, names=["markFieldError"])
-    kept = {"refusedFile": "Mesačný plán sa nenašiel.", "question": "Mesačný plán sa nenašiel.", "answered": "Mesačný plán sa nenašiel.", "open": "Mesačný plán sa nenašiel.", "skip": "Mesačný plán sa nenašiel."}
-    gone = {k: "" for k in kept}
-    assert out["server"] == kept and out["field"] == gone and out["plain"] == gone
-    assert out["fieldEdited"] == "" and out["edit_other"] == "Mesačný plán sa nenašiel."
+    # 0.9.1 (deliberate change): the line of the server now also goes when another row is opened and when the list is shown (skip leads to the list)
+    kept = {"refusedFile": "Mesačný plán sa nenašiel.", "question": "Mesačný plán sa nenašiel.", "answered": "Mesačný plán sa nenašiel."}
+    gone_with_row = {"open": "", "skip": ""}
+    gone = {k: "" for k in [*kept, *gone_with_row]}
+    assert out["server"] == {**kept, **gone_with_row} and out["field"] == gone and out["plain"] == gone
+    assert out["fieldEdited"] == "" and out["edit_other"] == ""
 
 
 @needs_node

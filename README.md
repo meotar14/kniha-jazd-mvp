@@ -180,6 +180,7 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 
 ### Ako to funguje
 - Používateľ vyberie alebo odfotí bloček. Súbor a text z neho prečíta Mistral (OCR a malý jazykový model). Náš kód potom každú hodnotu skontroluje (musí sa nájsť v prečítanom texte, dátum sa číta deň-mesiac-rok, litre × cena za liter sa musí zhodovať so sumou v rámci zaokrúhlenia, znamienko sa berie zo strany, slová ako storno a vrátenie, jednotka, mena a krajina) a všetko pochybné označí. Presnosť čítania nezaručujeme: používateľ vždy kontroluje označené hodnoty.
+- Zľava (od verzie 0.9.1): suma sa predvyplní ako cena, ktorú si ZAPLATIL, nie cena paliva pred zľavou. Model prečíta riadok paliva, zľavu a zaplatenú sumu a náš kód ich porovná (cena paliva − zľava = zaplatená suma, v rámci zaokrúhlenia na centy); cena po zľave je VŽDY označená na kontrolu (oranžová) s vysvetlením a číslami, aj keď to sedí presne na centy a zľava aj zaplatená suma stoja na bločku samy na svojom riadku; sumu predvyplníme ako zaplatenú, ale kód nevie dokázať, že ide o správne riadky. Vysvetlenie je inak širšie, keď to nesedí (zľava bez jasne vytlačenej zaplatenej sumy, iná zaplatená suma pri nákupe aj iného tovaru, zaplatená suma nižšia než cena paliva bez zľavy, zľava väčšia než cena). Na slove zľavy nezáleží (`Úprava ceny`, `Rabatt`, `Sconto`...). Pri storne sa zľava nepočíta. Aj keď model zľavu nenájde, záporná suma za riadkom paliva urobí sumu oranžovou.
 - Formulár sa len PREDVYPLNÍ. Používateľ hodnoty skontroluje a tankovanie uloží bežným tlačidlom; bez jeho potvrdenia sa nič neuloží.
 - Server z bločku nič neukladá (ani obrázok, ani text, ani hodnoty). Zoznam návrhov drží len stránka v prehliadači, kým je okno otvorené.
 - Na jedno nahratie môže byť viac bločkov (viac na strane, viac strán v PDF); stránka ich ukáže ako zoznam a každý sa ukladá zvlášť.
@@ -216,6 +217,12 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Keď je čítanie vypnuté: `POST /refuels/scan` odpovie 404, stránka tlačidlo čítania nezobrazí a celé okno `Tankovanie` je ako v 0.8.0 (okrem kalendára).
 
 ### Známe obmedzenia
+- Zľava vytlačená BEZ znamienka mínus a bez toho, aby ju model našiel, sa nedá rozpoznať (kód nečíta slová): suma ostane cenou riadku paliva bez označenia.
+- Zľava: bloček s dvoma rôznymi zľavovými riadkami k palivu alebo so zľavou za body zaplatenou zvlášť sa môže ukázať ako označená suma (model dá jednu zľavu, zaplatená suma je iná); riadok paliva, ktorého suma je už po zľave a cena za liter pred zľavou, sa nerozpozná ako zľava a ostane označený pre nesúlad litre × cena. Potvrdenka z terminálu vrátená modelom ako druhý bloček (rovnaká suma, bez litrov) je označená ako možný duplikát, nie zahodená.
+- Ak model zamení zľavu a zaplatenú sumu (napríklad zľava 71,00 a zaplatené 9,00 pri riadku paliva 80,00), cena sa predvyplní ako rozdiel riadku a zľavy (tu 9,00), vždy označená na kontrolu (oranžová); text označenia vtedy neuvádza čísla ("zaplatená suma nie je jasne vytlačená"). Hodnotu treba porovnať s bločkom.
+- Dva bločky na jednej strane (alebo fotke) s rovnakou sumou riadku paliva na cent: bloček BEZ zľavy môže dostať cenu po zľave toho druhého (označenú na kontrolu, s textom o zápornej sume); ostatné polia sú v poriadku.
+- V zozname bločkov a v prehľade "Spolu" sa ukazuje cena riadku paliva tak, ako je vytlačená na bločku (napr. 80,00); pole ceny vo formulári má zaplatenú sumu (71,00). Vysvetlenie je v texte označenia pri cene.
+- Keď model vráti základ DPH namiesto sumy paliva (napr. 57,72), cena sa predvyplní tak, ako ju model vrátil, označená na kontrolu pre nesúlad litre × cena (rovnako ako v 0.9.0).
 - Na strane s bločkami z viacerých krajín stránka nevie povedať, ktorý bloček je zahraničný: krajina je označená na kontrolu a políčko `Tankovanie v zahraničí` sa nenastaví samo.
 - Zlý dátum zo susedného bločku na strane s viacerými bločkami sa nezistí.
 - Doklad o vrátení (storno), na ktorom sú sumy vytlačené bez znamienka a bez slova o vrátení, sa nerozpozná.
@@ -230,10 +237,9 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Názov predajne alebo stanice, ktorý je slovom popisu (`Print`, `Tlač`, `Due`), do 30 znakov pred dátumom na TOM ISTOM riadku označí dátum oranžovo.
 - Hlavička v dvoch stĺpcoch, napríklad `Dátum | Splatnosť` nad dvoma dátumami, označí oranžovo oba dátumy (stránka nerozlíši stĺpce).
 - `Zmena <suma> <dátum>` na JEDNOM riadku (vrátené drobné pred dátumom) označí dátum oranžovo.
-- Prvé odmietnuté uloženie na úzkom telefóne môže červený riadok hore prekryť odmietnuté pole dátumu; pri druhom odmietnutí je pole vo výreze správne. Text chyby je čitateľný a pole je o kúsok nižšie.
-- Červený riadok, ktorý prišiel zo servera pri odmietnutí uloženia (napríklad kapacita nádrže alebo chýbajúci mesačný plán), ostane zobrazený aj pri otvorení iného bločku alebo po novom čítaní, až kým sa nepokúsiš uložiť znova, neupravíš označené pole alebo nezavrieš okno. Netýka sa to uloženia: iný bloček sa uloží len tvojím stlačením.
-- Dvojklik alebo dvojité ťuknutie na `Skontrolovať` alebo `Ďalší` nič neuloží ani nepreskočí (druhé ťuknutie sa počas 400 ms ignoruje), ale kurzor potom nie je v otvorenom riadku: klikni do poľa alebo stlač Tab.
-- Kliknutie do textového poľa dátumu jeho obsah neoznačí: nový dátum píš po vymazaní starého (alebo označ všetko), inak sa uloženie odmietne s upozornením a nič chybné sa neuloží.
+- Kompaktné pole dátumu a okná používajú CSS selektor `:has()` (Safari 15.4+, Firefox 121+, Chrome 105+): v starších prehliadačoch ukáže karta so zoznamom bločkov šírku 600 px namiesto 760 px.
+- Označenie celého textu dátumu pri vstupe do poľa používa `select()`, čo na starších iOS nemusí fungovať.
+- Po prepnutí na stránku z iného okna sa v zameranom poli dátumu označí aj rozpísaný dátum; ďalšie písanie ho prepíše.
 - Pri konci dvojstĺpcového okna na počítači maska pod tlačidlom uloženia môže orezať dolný okraj rámika (zameranie klávesnicou) tlačidiel `Preskočiť` a `Späť na zoznam`.
 - Čistenie pamäte po čítaní: bloček sa nikam neukladá a po skončení požiadavky sa uvoľní; pamäť sa uvoľní, nie vynuluje, a systém môže stránky ponechať procesu (best effort). Odmietnuté nahratie (napríklad zlý typ súboru) môže zostať v pamäti webového servera najviac do zatvorenia spojenia (niekoľko sekúnd).
 

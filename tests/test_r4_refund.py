@@ -40,7 +40,9 @@ def test_ordinary_words_and_a_discount_line_do_not_trigger(extra):
 
 def test_discount_line_is_not_a_refund_and_not_a_sign_of_the_total():
     d = R.interpret_receipt(dict(BASE), BODY + "\nRabatt -2,00", TODAY)
-    assert d["warnings"] == [] and all(m == "ok" for m in d["marks"].values())
+    # round 6: still no refund and the discount is no sign of the total, but a negative amount after the fuel line makes the total amber
+    assert [w["code"] for w in d["warnings"]] == ["discount_check"] and d["marks"]["total"] == "check" and d["marks"]["liters"] == "ok"
+    assert d["fields"]["total_price_eur"] is not None
 
 
 def test_void_and_cancel_are_whole_words_only():

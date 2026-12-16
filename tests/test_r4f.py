@@ -181,3 +181,20 @@ def test_g_client_gone_499_forgets_once(client, scan_on, spy):
     asyncio.run(app(scope, receive, send))
     assert sent and sent[0]["status"] == 499
     _forgot_once(spy)
+
+
+# ---- round 8: the page memos live for ONE request
+def test_r8_every_page_memo_store_is_empty_after_a_scan_and_after_a_failing_scan(client, scan_on, monkeypatch):
+    receipts.countries_in_text("warm up 1")
+    receipts._line_amounts("Cena 5,00 EUR")
+    assert receipts._MEMO_STORES and any(len(s) for s in receipts._MEMO_STORES)
+    scan_on(QuietFake([(PAGE_TEXT + "\nZľava -1,00\n", [dict(RECEIPT, discount_text="-1,00")], 0)]))
+    assert post(client, IMAGE, "image/jpeg").status_code == 200
+    assert [len(s) for s in receipts._MEMO_STORES] == [0] * len(receipts._MEMO_STORES)
+    receipts._line_amounts("Cena 6,00 EUR")
+
+    async def boom(*a, **k):
+        raise RuntimeError("bug")
+    monkeypatch.setattr(receipts, "_scan", boom)
+    assert post(client, IMAGE, "image/jpeg").status_code == 502
+    assert [len(s) for s in receipts._MEMO_STORES] == [0] * len(receipts._MEMO_STORES)

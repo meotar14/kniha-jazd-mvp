@@ -11,7 +11,7 @@ from test_scan_route import post, scan_on  # noqa: F401
 
 TODAY = date(2026, 12, 15)
 RAW = {"date_text": "03.12.2026", "quantity_text": "41,23", "quantity_unit": "l", "unit_price_text": "1,683", "total_text": "69,39",
-       "currency": "EUR", "country_printed": "SK", "city": None, "fuel_type": "Diesel"}
+       "discount_text": None, "paid_text": None, "currency": "EUR", "country_printed": "SK", "city": None, "fuel_type": "Diesel"}
 SK = "IČ DPH SK2020123456\nSlovensko"
 
 
@@ -101,7 +101,7 @@ HONEST = [
     ("slashes", "Dátum: 03/12/2026\nDiesel 41,23 l x 1,683 69,39 EUR\n" + SK, {"date_text": "03/12/2026"}),
     ("iso date", "Dátum: 2026-12-03 14:32\nDiesel 41,23 l x 1,683 69,39 EUR\n" + SK, {"date_text": "2026-12-03"}),
     ("spaced date", "Dátum: 3. 12. 2026\nDiesel 41,23 l x 1,683 69,39 EUR\n" + SK, {"date_text": "3. 12. 2026"}),
-    ("discount line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nRabatt -2,00\n" + SK, {}),
+    ("discount line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\nRabatt 0,00\n" + SK, {}),      # round 6: `Rabatt -2,00` (a negative amount after the fuel line) is amber by design, see test_r6
     ("bag line", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39\nTaška 1 ks 0,20\nSpolu 69,59 EUR\n" + SK, {}),
     ("diesel Euro 6", "Dátum: 03.12.2026\nDiesel Euro 6 41,23 l x 1,683 EUR/l 69,39 EUR\n" + SK, {}),
     ("greeting with DEŇ", "Dátum: 03.12.2026\nDiesel 41,23 l x 1,683 69,39 EUR\n" + SK + "\nPRAJEME PEKNÝ DEŇ", {}),
