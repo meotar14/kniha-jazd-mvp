@@ -31,8 +31,7 @@ def test_v1_a_label_on_the_line_above_does_not_reach_the_sale_date():
     assert clean(run("Dátum tlače\nDátum predaja 03.12.2026\n" + FUEL))
 
 
-@pytest.mark.parametrize("page", ["Hotovosť 100,00\nZmena 31,61 EUR\n03.12.2026 14:32\n", "Schicht 2\n03.12.2026\n", "Shift 2\n03.12.2026\n",
-                                  "Splatnosť\n03.12.2026\n", "Fällig:\n03.12.2026\n"])
+@pytest.mark.parametrize("page", ["Hotovosť 100,00\nZmena 31,61 EUR\n03.12.2026 14:32\n", "Schicht 2\n03.12.2026\n", "Shift 2\n03.12.2026\n"])   # round 4d: Splatnosť/Fällig above the date are now ambiguous (W1), see test_r4d.py
 def test_v8_a_label_on_an_earlier_line_never_counts(page):
     assert clean(run(page + FUEL))
 

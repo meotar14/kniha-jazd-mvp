@@ -272,8 +272,24 @@ def parse_date(text):
 
 
 _LAB_END = r"(?![^\W\d_])"       # a label is a WHOLE word: nothing letter-like follows
-_DATE_LABEL = re.compile(r"(?<![^\W\d_])(?:(?:tlac|vytlac|splatn|fallig)\w{0,4}|zmena|druck|schicht|print|shift|due)" + _LAB_END)   # FROZEN
+_PRINT_WORDS = r"(?:(?:tlac|vytlac|splatn|fallig)\w{0,4}|druckdatum|druck|gedruckt|printed|print|due)"
+_PRINT_LABEL = re.compile(r"(?<![^\W\d_])" + _PRINT_WORDS + _LAB_END)             # FROZEN, CLOSED (round 4d)
+_DATE_LABEL = re.compile(r"(?<![^\W\d_])(?:" + _PRINT_WORDS + r"|zmena|schicht|shift)" + _LAB_END)   # FROZEN
+_LABEL_FILLER = frozenset({"datum", "date", "cas", "time", "am"})
 LABEL_CONTEXT = 30
+
+
+def _label_only_line_above(page: str, line_start: int) -> bool:
+    """The nearest non-empty line above consists only of a PRINT/DUE label (optional filler word such as `Dátum`, optional `:`)."""
+    for line in reversed(page[:max(line_start - 1, 0)].split("\n")):
+        if not line.strip():
+            continue
+        words = re.findall(r"[^\W\d_]+", _fold(line))
+        if len(line) > 40 or re.search(r"\d", line) or not words:
+            return False
+        rest = [w for w in words if not _PRINT_LABEL.fullmatch(w) and w not in _LABEL_FILLER]
+        return not rest and any(_PRINT_LABEL.fullmatch(w) for w in words)
+    return False
 
 
 def date_label_guard(date_text: str, ocr_text) -> bool:
@@ -292,6 +308,8 @@ def date_label_guard(date_text: str, ocr_text) -> bool:
     for hit in hits:
         line_start = page.rfind("\n", 0, hit.start()) + 1
         context = page[max(line_start, hit.start() - LABEL_CONTEXT):hit.start()]
+        if not context.strip(" -*\u2022\u00b7>") and _label_only_line_above(page, line_start):
+            continue                                                   # round 4d: `Dátum tlače` alone on the line above
         tokens = list(_DATE_TOKEN.finditer(context))
         if tokens:
             context = context[max(t.end() for t in tokens):]         # a label of an EARLIER date does not count
