@@ -170,8 +170,7 @@ def test_cent_tolerance_is_narrow():
 
 def test_a_discount_not_smaller_than_the_fuel_price_with_the_paid_amount_known():
     d = run(page("Zľava -90,00", "Cena celkom 75,00 EUR"), discount_text="90,00", paid_text="75,00")
-    # 0.9.2: D >= T is no discount of the fuel line (as if none was named); the paid amount below the fuel price still decides: amber, paid price
-    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "nižšia" in reason(d) and "nie je menšia" not in reason(d)
+    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"] and "90,00" in reason(d) and "80,00" in reason(d)      # round 2: printed with a minus, stays as in 0.9.1
 
 
 def test_an_unreadable_discount_number_is_amber_and_keeps_the_fuel_price():

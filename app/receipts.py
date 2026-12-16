@@ -842,22 +842,26 @@ def _cents(value):
     return round(value * 100)
 
 
-def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False):
+def settle_discount(total: float, discount, discount_named: bool, paid, roles: bool = False, signed: bool = False):
     """PURE. `total` = the fuel line as printed (BEFORE a discount); `discount` = |amount| of the discount line the model named
     (None when the number cannot be read); `discount_named` = the model named a discount line that really is on the page;
     `paid` = the printed amount actually charged (None when not clearly printed); `roles` = the page structure confirms where
     the discount and the paid amount stand. Returns None (no discount involved) or {"total", "reason"}: the price to prefill
     and a fixed Slovak reason built from printed numbers only (never from model text). INVARIANT: a total the discount logic
-    touched is NEVER calm, the caller marks it amber; `roles` only chooses the wording, the number is the same."""
+    touched is NEVER calm, the caller marks it amber; `roles` only chooses the wording, the number is the same. `signed` = the
+    named discount is printed with a MINUS sign: then a discount not smaller than the fuel line stays amber (a real discount
+    larger than the fuel line); unsigned, it is no discount of the fuel line (the model took the total line)."""
     if _cents(paid) is None or paid <= 0:
         paid = None                                            # `Vrátiť 0,00` is no paid amount
     if discount_named and discount is not None and (_cents(discount) is None or discount <= 0.004):
         discount_named, discount = (discount is not None and _cents(discount) is None), None      # `Zľava 0,00` is no discount; a huge one is unreadable
-    if discount_named and discount is not None and _cents(discount) >= _cents(total):
+    if discount_named and discount is not None and not signed and _cents(total) is not None and _cents(discount) >= _cents(total):
         discount_named, discount = False, None                 # a discount that is not smaller than the fuel line (exact cents) is no discount of it (the model took the total line): as if none was named
     if discount_named:
         if discount is None:
             return {"total": total, "reason": "Na bločku je zľava, jej výšku sa nepodarilo prečítať."}
+        if discount >= total:                                  # reached only for a signed discount (or a total without cents)
+            return {"total": total, "reason": f"Zľava na bločku ({_money(discount)}) nie je menšia než cena riadku paliva ({_money(total)})."}
         net = total - discount
         if paid is None:
             return {"total": net, "reason": "Na bločku je zľava, zaplatená suma nie je jasne vytlačená."}
@@ -1117,13 +1121,14 @@ def interpret_receipt(raw: dict, ocr_text: str, today: date | None = None, page_
     if r["status"] == "fit" and t is not None and not refund and "total_text" not in too_many:
         discount, d_state = _amount(raw.get("discount_text"), ocr_text)
         paid, p_state = _amount(raw.get("paid_text"), ocr_text)
+        d_signed = ocr_sign(raw.get("discount_text"), ocr_text) == "negative"
         if p_state != "ok" or ocr_sign(raw.get("paid_text"), ocr_text) == "negative":
             paid = None
         settled = None
         if discount is not None and paid is not None and _cents(t - discount) == _cents(paid):
             settled = settle_discount(t, discount, True, paid, roles_ok(page, t, discount, paid))
         else:
-            settled = settle_discount(t, discount, d_state != "none", paid)
+            settled = settle_discount(t, discount, d_state != "none", paid, signed=d_signed)
         if settled is None:
             found = negative_adjustments(page, t)                 # the model named nothing usable: the page's own negative amount
             if found:

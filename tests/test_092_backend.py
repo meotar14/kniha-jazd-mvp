@@ -44,3 +44,34 @@ def test_a_real_discount_receipt_is_still_amber_exactly_as_in_091():
 def test_a_possible_discount_is_never_calm_even_when_it_looks_like_a_page_number():
     d = run(PLAIN, discount_text="16.83")
     assert total(d)[1] == "check" and codes(d) == ["discount_check"]                        # 0 < D < T stays amber (known limit)
+
+
+# ---- round 2
+BIG = ("Dátum: 03.12.2026\nDiesel 15,00 l 2,000 30,00 EUR\nTovar 70,00 EUR\nZľava -35,00\nCena celkom 65,00 EUR\nIČ DPH SK2020123456\n")
+
+
+def run_big(page, **kw):
+    return R.interpret_receipt(dict(BASE, quantity_text="15,00", unit_price_text="2,000", total_text="30,00", **kw), page, TODAY)
+
+
+def test_a_total_without_cents_raises_nothing_and_stays_amber_when_a_discount_is_named():
+    out = R.settle_discount(2e9, 5.0, True, None)
+    assert out is not None and "reason" in out and out["total"] == pytest.approx(2e9 - 5.0)
+    assert R.settle_discount(float("inf"), 5.0, True, None) is not None
+    assert R.settle_discount(float("nan"), 5.0, True, None) is not None
+
+
+def test_a_signed_discount_larger_than_the_fuel_line_stays_amber():
+    d = run_big(BIG, discount_text="35,00", paid_text="65,00")
+    assert total(d) == (30.0, "check") and codes(d) == ["discount_check"] and "nie je menšia" in d["reasons"]["total"]
+
+
+def test_the_same_discount_printed_without_a_minus_is_no_discount_and_calm():
+    d = run_big(BIG.replace("-35,00", "35,00"), discount_text="35,00", paid_text="65,00")
+    assert total(d) == (30.0, "ok") and codes(d) == []
+
+
+def test_exact_cents_boundary_of_the_guard():
+    assert R.settle_discount(90.0, 89.996, True, None) is None            # 8999.6 -> 9000 cents: not smaller
+    out = R.settle_discount(90.0, 89.994, True, None)                     # 8999 cents: still a discount
+    assert out is not None and out["total"] == pytest.approx(0.006)
