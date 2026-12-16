@@ -228,10 +228,10 @@
       .modal-head button { width: auto; margin: 0; }
       .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
       /* 0.9.1 compact form dialogs, shared by every dialog (only sizes and spacing; colours, fonts and wording stay). The :where() keeps these rules weaker than every class rule of a single control. */
-      @media (min-width: 640px) { .modal-card { width: min(600px, 100%); } }   /* a single-column form is no wider than it needs (the scan layout and the confirm card set their own width) */
+      @media (min-width: 640px) { .modal-card { width: min(600px, 100%); } .modal-card:has(.scan-table) { width: min(760px, 100%); } }   /* a single-column form is no wider than it needs (the scan layout and the confirm card set their own width); the list of scanned receipts needs its table width (the table has six columns) */
       @media (pointer: fine) { .modal-card { max-height: 100%; } }   /* the card may use the whole free height of the window (the modal's own padding is already left out), not 90% of it */
       :where(.modal-card) label { margin-bottom: 4px; }
-      :where(.modal-card) label:has(> input[type="checkbox"]) { margin-bottom: 10px; }
+      :where(.modal-card) label:where(:has(> input[type="checkbox"])) { margin-bottom: 10px; }
       :where(.modal-card) :is(input, select, button) { margin-bottom: 10px; min-height: 44px; padding-top: 9px; padding-bottom: 9px; }   /* touch: 44 px */
       @media (pointer: fine) { :where(.modal-card) :is(input, select, button) { min-height: 40px; padding-top: 7px; padding-bottom: 7px; } }   /* mouse: 40 px */
       .modal-actions button { width: auto; margin: 0; }
@@ -381,8 +381,8 @@
       /* 0.9.1: the text field and its button are one compact unit (a date such as 03.12.2026 plus the button), left aligned like the label; the hint line is part of the unit */
       .u431-field { position: relative; display: block; width: calc(14ch + 62px); max-width: 100%; }
       .u431-field .u431-text { padding-right: 48px; margin: 0; }
-      .u431-field .u431-open { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
-      @media (pointer: fine) { .u431-field .u431-text { padding-right: 44px; } .u431-field .u431-open { top: 1px; right: 1px; bottom: 1px; width: 40px; border-radius: 0 calc(var(--radius-ctl) - 1px) calc(var(--radius-ctl) - 1px) 0; } }
+      .u431-field .u431-open { position: absolute; right: 0; top: 0; bottom: 16px; width: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+      @media (pointer: fine) { .u431-field .u431-text { padding-right: 44px; } .u431-field .u431-open { top: 1px; right: 1px; bottom: 17px; width: 40px; border-radius: 0 calc(var(--radius-ctl) - 1px) calc(var(--radius-ctl) - 1px) 0; } }
       .u431-field .u431-open:hover:not(:disabled) { background: var(--group); color: var(--ink); }
       .u431-field .u431-open:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
       .u431-field .u431-open:disabled { opacity: 0.4; cursor: default; }
@@ -2969,6 +2969,7 @@
         text.addEventListener("pointerdown", () => { f.selectOnUp = document.activeElement !== text; });
         text.addEventListener("mouseup", () => { if (!f.selectOnUp) return; f.selectOnUp = false; setTimeout(() => { if (document.activeElement === text && text.selectionStart === text.selectionEnd) text.select(); }, 0); });   // after the browser has placed its caret (a drag that selected a part is left alone)
         text.addEventListener("blur", () => { f.selectOnUp = false; });
+        text.addEventListener("pointercancel", () => { f.selectOnUp = false; });
         text.addEventListener("focus", () => { if (!f.selectOnUp) text.select(); });   // Tab (or the script) into the field
         text.addEventListener("keydown", event => {
           if (event.key === "Enter") f.commit();
@@ -4998,7 +4999,7 @@
         scan.settleTimer = setTimeout(() => {
           ui.card.classList.remove("scan-settling");
           const now = document.activeElement;   // the second click of a double click landed on the card: the focus is back in the opened row (0.9.1)
-          if (scan.ui === ui && scan.current >= 0 && (!now || now === document.body || !ui.card.contains(now)) && !(typeof auth !== "undefined" && auth.prompting) && document.getElementById("modal_refuel").classList.contains("open")) r_date.focus({ preventScroll: true });
+          if (scan.ui === ui && scan.current >= 0 && (!now || now === document.body || !(ui.card.contains(now) || (now.closest && now.closest(".u431-pop")))) && !(typeof auth !== "undefined" && auth.prompting) && document.getElementById("modal_refuel").classList.contains("open")) r_date.focus({ preventScroll: true });
         }, 400);
         scanSyncSave();
         scanRevealDraft();
