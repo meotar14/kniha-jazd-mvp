@@ -98,8 +98,19 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
       out.tapNote = await p.evaluate(() => document.activeElement.id);
       // the banner: click, click, keyboard
       out.ban = [];
-      await p.click('.scan-compare'); out.ban.push({ b: await p.evaluate(BAN), notes: await p.evaluate(NOTES) });
+      await p.evaluate(() => { document.querySelector('.modal-card.scan-active').scrollTop = 0; document.querySelector('.scan-compare').click(); });   // a script click: no automatic scroll helps, only the page itself may bring the list into view
+      out.ban.push({ b: await p.evaluate(BAN), notes: await p.evaluate(NOTES) });
       await shot(p, 'banner-open');
+      await sleep(150);
+      out.geo = await p.evaluate(() => {
+        const R = e => { const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right }; };
+        const card = document.querySelector('.modal-card.scan-active'), save = document.getElementById('r_save'), ul = document.getElementById('scan_notes');
+        const lis = [...ul.querySelectorAll('li')].filter(li => li.getBoundingClientRect().height > 0);
+        const first = lis[0].getBoundingClientRect();
+        const hit = document.elementFromPoint(first.left + Math.min(40, first.width / 2), first.top + first.height / 2);
+        return { card: R(card), save: R(save), banner: R(document.querySelector('.scan-compare')), ul: R(ul), lis: lis.map(R), hitSave: !!(hit && (hit === save || save.contains(hit))), hitText: hit ? (hit.innerText || hit.tagName).slice(0, 40) : null,
+          inDom: ul.previousElementSibling === document.querySelector('.scan-compare'), vh: window.innerHeight };
+      });
       await p.click('.scan-compare'); out.ban.push({ b: await p.evaluate(BAN), notes: await p.evaluate(NOTES) });
       await p.focus('.scan-compare'); await p.keyboard.press('Enter'); out.ban.push({ b: await p.evaluate(BAN), notes: await p.evaluate(NOTES) });
       await p.keyboard.press('Space'); out.ban.push({ b: await p.evaluate(BAN), notes: await p.evaluate(NOTES) });
@@ -153,6 +164,26 @@ const ctl = async q => (await fetch(URL_ + '/__ctl?' + q)).json();
       await p._ctx.close();
     } catch (e) { out.err_own = String(e).slice(0, 400); }
     try {
+      let p = await open(true);
+      await openDialog(p);
+      await scanOf(p, 'slip');
+      out.slip = await p.evaluate(() => { const b = document.querySelector('.scan-compare'); return { cls: b.className, role: b.getAttribute('role'), title: b.getAttribute('title'), notes: [...document.querySelectorAll('#scan_notes li')].filter(li => li.getBoundingClientRect().height > 0 && li.innerText.trim()).map(li => li.innerText.trim()) }; });
+      await p._ctx.close();
+    } catch (e) { out.err_slip = String(e).slice(0, 400); }
+    try {
+      // the tooltip of an amber date is on the VISIBLE text field too, and goes with the mark
+      let p = await open(true);
+      await openDialog(p);
+      await scanOf(p, 'marks');
+      await p.evaluate(() => { document.getElementById('r_date').previousElementSibling.querySelector('.u431-text').setAttribute('title', 'Vlastný'); });
+      await rowButton(p, 0);
+      const vt = () => p.evaluate(() => document.getElementById('r_date').previousElementSibling.querySelector('.u431-text').getAttribute('title'));
+      out.dt = { during: await vt() };
+      await backToList(p);
+      out.dt.after = await vt();
+      await p._ctx.close();
+    } catch (e) { out.err_dt = String(e).slice(0, 400); }
+    try {
       const p = await open(false);
       await openDialog(p);
       out.off = await p.evaluate(() => ({ notes: !!document.getElementById('scan_notes'), compare: !!document.querySelector('.scan-compare'), titles: ['r_date', 'r_liters', 'r_price', 'r_city'].map(i => document.getElementById(i).getAttribute('title')), marks: document.querySelectorAll('.scan-mark').length }));
@@ -182,7 +213,7 @@ def run_combos(combos, shots: str = "") -> dict:
 
 
 # (width, theme, height, touch)
-COMBOS = [(1440, "light", 900, False), (390, "dark", 800, True)]
+COMBOS = [(1440, "light", 900, False), (390, "dark", 844, True), (320, "dark", 640, True)]
 
 
 @pytest.fixture(scope="module")
@@ -291,3 +322,28 @@ def test_a_title_the_input_had_before_the_mark_comes_back_and_editing_removes_no
 @needs_browser
 def test_the_compare_line_has_no_button_role_without_server_texts(r):
     assert r["dup"]["ban"]["role"] is None and r["dup"]["ban"]["tab"] is None and r["dup"]["ban"]["title"] is None
+
+
+@needs_browser
+def test_the_opened_sentences_sit_directly_under_the_line_and_are_fully_visible_above_the_save_button(r):
+    g = r["geo"]
+    assert g["inDom"] is True   # the list follows the line in the DOM
+    assert 0 <= g["ul"]["t"] - g["banner"]["b"] <= 14, g   # adjacent, not 300 px lower
+    assert len(g["lis"]) == 4
+    for li in g["lis"]:
+        assert li["t"] >= g["card"]["t"] - 1 and li["b"] <= g["card"]["b"] + 1 and li["b"] <= g["vh"], g   # inside the visible card area
+        assert li["b"] <= g["save"]["t"] + 1 or not (g["save"]["b"] > g["save"]["t"]), g   # above the sticky save button
+    assert g["hitSave"] is False, g
+
+
+@needs_browser
+def test_a_possible_terminal_slip_duplicate_warning_stays_visible_by_its_code(r):
+    s = r["slip"]
+    assert "scan-calm" not in s["cls"] and s["role"] == "button"   # the amber total still carries the line as a toggle
+    assert s["notes"] == ["Možný duplikát potvrdenky z terminálu (rovnaká suma, bez litrov), skontroluj ho."]
+    assert "Možný duplikát" not in s["title"].replace("Možný duplikát potvrdenky z terminálu.", "") and "Litre × cena za liter" in s["title"]   # the other sentence waits behind the tooltip
+
+
+@needs_browser
+def test_the_tooltip_of_an_amber_date_is_on_the_visible_text_field_and_goes_with_the_mark(r):
+    assert r["dt"]["during"] == "Dátum je nejednoznačný." and r["dt"]["after"] == "Vlastný"
