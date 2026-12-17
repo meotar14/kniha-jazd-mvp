@@ -219,6 +219,8 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 ### Známe obmedzenia
 - Zľava (od verzie 0.9.3): sken predvyplní zaplatenú sumu, keď je menšia než cena riadku paliva (oranžová, dôvod v tooltipe); ak model zaplatenú sumu neprečíta, zľava sa nerozpozná a cena ostane cenou riadku paliva, pokiaľ bloček sám nevytlačí zápornú sumu (potom je oranžová).
 - Zaplatená suma, ktorú model prečíta ako menšie číslo (napríklad základ DPH), sa predvyplní oranžová; hodnotu treba pri kontrole porovnať s bločkom.
+- Bloček s iným tovarom a so zľavou na palive: ak model prečíta zaplatenú sumu celého nákupu (menšiu než cena riadku paliva), predvyplní sa tento súčet nákupu (oranžová), nie cena samotného paliva.
+- Zľava vytlačená bez znamienka mínus sa nerozpozná, keď model neprečíta zaplatenú sumu: cena ostane cenou riadku paliva (bez označenia).
 - Dva bločky na jednej strane (alebo fotke) s rovnakou sumou riadku paliva na cent: bloček BEZ zľavy môže dostať cenu po zľave toho druhého (označenú na kontrolu, s textom o zápornej sume); ostatné polia sú v poriadku.
 - V zozname bločkov a v prehľade "Spolu" sa ukazuje cena riadku paliva tak, ako je vytlačená na bločku (napr. 80,00); pole ceny vo formulári má zaplatenú sumu (71,00). Vysvetlenie je v texte označenia pri cene.
 - Keď model vráti základ DPH namiesto sumy paliva (napr. 57,72), cena sa predvyplní tak, ako ju model vrátil, označená na kontrolu pre nesúlad litre × cena (rovnako ako v 0.9.0).

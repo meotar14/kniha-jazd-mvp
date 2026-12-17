@@ -64,3 +64,23 @@ def test_i_paid_negative_or_not_on_page_is_ignored(ptext):
     d = run(page, MODEL80, paid_text=ptext)
     assert total(d)[0] == 80.0 or "záporná suma" in d["reasons"]["total"]
     assert "Zaplatená suma" not in str(d["reasons"].get("total"))
+
+
+def test_warning_and_reasons_never_talk_about_a_discount():
+    d = run(PAGE80.format(x=""), MODEL80, paid_text="71.00")
+    assert total(d) == (71.0, "check")
+    texts = [w["text"] for w in d["warnings"]]
+    assert texts == ["Zaplatená suma sa líši od ceny riadku paliva, skontroluj ju."]
+    assert not any("zľav" in t.lower() for t in texts + list(d["reasons"].values()))
+    d = run(PAGE80.format(x="Zľava -9.00\n"), MODEL80, paid_text=None)          # the backstop path too
+    assert not any("zľav" in t.lower() for t in [w["text"] for w in d["warnings"]] + list(d["reasons"].values()))
+
+
+def test_a_lone_rounding_line_up_to_the_cent_tolerance_stays_calm():
+    page = "Dátum: 03.12.2026\nDiesel 40.000 L 2.000 EUR/L 80.00 EUR\nZaokrúhlenie -0.01\nCena celkom 80.00 EUR\nIČ DPH SK2020123456\n"
+    d = run(page, MODEL80, paid_text="80.00")
+    assert total(d) == (80.0, "ok") and codes(d) == []
+    d = run(page.replace("-0.01", "-0.02"), MODEL80, paid_text="80.00")
+    assert total(d) == (80.0, "ok") and codes(d) == []
+    d = run(page.replace("-0.01", "-0.03"), MODEL80, paid_text="80.00")
+    assert total(d)[1] == "check" and codes(d) == ["discount_check"]

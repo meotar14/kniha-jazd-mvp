@@ -44,7 +44,7 @@ WARNING_TEXTS = {
     "not_in_text": "Hodnota sa v texte bločku nenašla, vynechala sa.",
     "country_not_in_text": "Krajina sa v texte bločku nenašla, zahraničie sa neoznačilo.",
     "foreign_receipt": "Na bločku je iná krajina než Slovensko, skontroluj označenie zahraničia.",
-    "discount_check": "Na bločku je zľava, skontroluj zaplatenú sumu.",
+    "discount_check": "Zaplatená suma sa líši od ceny riadku paliva, skontroluj ju.",
     "slip_duplicate": "Možný duplikát potvrdenky z terminálu (rovnaká suma, bez litrov), skontroluj ho.",
     "negative_amount": "Bloček obsahuje zápornú sumu (vrátenie?), skontroluj ho.",
     "refund_wording": "Na bločku je storno alebo vrátenie, skontroluj ho.",
@@ -910,7 +910,7 @@ def negative_adjustments(page: str, total: float) -> list:
     fuel = _fuel_line(lines, total)
     found = []
     for items in lines[0 if fuel is None else fuel + 1:]:            # no fuel line found (a merged long line): the whole page, never silence
-        if len(items) == 1 and items[0][2] and 0.004 < abs(items[0][2][0]) < total and _sign_at(page, items[0][0], items[0][1]):
+        if len(items) == 1 and items[0][2] and CENT_TOLERANCE < abs(items[0][2][0]) < total and _sign_at(page, items[0][0], items[0][1]):
             found.append(abs(items[0][2][0]))
     return found
 
