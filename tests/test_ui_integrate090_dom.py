@@ -1086,8 +1086,8 @@ def test_u12_edit_dialogs_opened_twenty_times_do_not_leak_field_observers(r):
 def test_u11_an_impossible_date_from_the_scan_empties_the_field_with_a_check_mark_and_a_fixed_note(r):
     u11 = r["u11"]
     assert u11["text"] == "" and u11["real"] == ""
-    assert "scan-check" in u11["mark"]["cls"] and u11["mark"]["note"] == "z bločku – skontroluj: Dátum z bločku nie je platný dátum."
-    assert "Dátum z bločku nie je platný dátum." in u11["notes"]
+    assert "scan-check" in u11["mark"]["cls"] and u11["mark"]["note"] == "z bločku – skontroluj"   # 0.9.2: the reason is a tooltip
+    assert "Dátum z bločku nie je platný dátum." not in u11["notes"]   # and no visible bullet
 
 
 # ---- page round 2 (PG1 to PG6, after the real-browser run of the owner) ----

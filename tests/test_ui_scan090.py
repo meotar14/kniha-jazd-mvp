@@ -449,7 +449,7 @@ const list_mid_refuels = { value: "" }; function restoreFocusAfterDialog() {}
 let modalOpener = null;
 const CHECK = { date: "ok", liters: "check", unit_price: "ok", total: "ok", country: "ok" };
 const seenText = id => { const e = document.getElementById(id); return e ? e.textContent : null; };
-const noteOf = id => { const m = fieldState.marks.find(x => x.input.id === id); return m ? { text: m.note.textContent, cls: m.note.className, input: m.input.className } : null; };
+const noteOf = id => { const m = fieldState.marks.find(x => x.input.id === id); return m ? { text: m.note.textContent, cls: m.note.className, input: m.input.className, title: m.note.getAttribute("title"), inputTitle: m.input.getAttribute("title") } : null; };
 const vals = () => ({ date: r_date.value, liters: r_liters.value, price: r_price.value, city: r_city.value, foreign: r_foreign.checked });
 const listText = () => document.getElementById("scan_list").textContent;
 const draftEl = () => document.getElementById("scan_draft");
@@ -471,7 +471,7 @@ def test_one_draft_opens_at_once_and_loads_the_existing_inputs_with_amber_marks(
     """)
     assert out["v"] == {"date": "2026-12-03", "liters": "41.23", "price": "69.4", "city": "Bratislava", "foreign": False}
     assert out["date"]["text"] == "z bločku" and "scan-ok" in out["date"]["input"]
-    assert out["liters"]["text"] == "z bločku – skontroluj: Litre × cena sa nerovnajú sume." and "scan-check" in out["liters"]["input"] and "scan-check" in out["liters"]["cls"]
+    assert out["liters"]["text"] == "z bločku – skontroluj" and out["liters"]["title"] == out["liters"]["inputTitle"] == "Litre × cena sa nerovnajú sume." and "scan-check" in out["liters"]["input"] and "scan-check" in out["liters"]["cls"]
     assert out["shown"] is True and out["listHidden"] is True and out["summaryShown"] is True and out["focus"] == "r_date"
 
 
@@ -524,16 +524,17 @@ def test_the_readout_shows_the_printed_values_the_server_reasons_and_warnings_an
       handler = async () => OK([d]);
       await scanReceipt(file());
       const el = draftEl();
-      console.log(JSON.stringify({ text: el.textContent, kv: el.byClass("scan-kv").map(k => k.textContent), compare: el.byClass("scan-compare").map(c => c.textContent), save: r_save.disabled,
+      console.log(JSON.stringify({ text: el.textContent, kv: el.byClass("scan-kv").map(k => k.textContent), compare: el.byClass("scan-compare").map(c => c.textContent), compareTitle: el.byClass("scan-compare")[0].getAttribute("title"), save: r_save.disabled,
         notes: el.byClass("scan-note-item").map(n => n.textContent), checkClass: el.byClass("scan-kv").map(k => k.className) }));
     """)
     assert "Z bločku" in out["text"] and out["compare"] == ["Porovnaj hodnoty s bločkom."]
     kv = " | ".join(out["kv"])
     for expected in ("3.12.2026", "41,23 l", "1,683", "69,40", "EUR", "Diesel"):
         assert expected in kv
-    notes = out["notes"]
-    assert "Litre × cena sa nerovnajú sume." in notes and "Litre × cena za liter sa nerovnajú sume, skontroluj bloček." in notes
-    assert "Tankovanie s týmto dátumom a litrami už existuje." in notes and "Mena je CZK, cena sa nepredvyplnila." in notes
+    notes = [n for n in out["notes"] if n]   # the empty li is the hidden plan warning
+    assert notes == ["Tankovanie s týmto dátumom a litrami už existuje."]   # 0.9.2: only the duplicate sentence is a visible bullet, the server sentences are the title of the amber line
+    for sentence in ("Litre × cena sa nerovnajú sume.", "Litre × cena za liter sa nerovnajú sume, skontroluj bloček.", "Mena je CZK, cena sa nepredvyplnila."):
+        assert sentence in out["compareTitle"]
     assert out["save"] is False   # the duplicate hint never blocks the save
     assert any("check" in c for c in out["checkClass"])
 
@@ -938,8 +939,8 @@ def test_u11_an_impossible_calendar_date_is_treated_as_not_found_with_a_fixed_no
     """, names=["u431Valid"])
     assert out["v"]["date"] == "" and out["mark"] == "check"
     assert out["reasons"]["date"] == "Dátum z bločku nie je platný dátum."
-    assert out["date"]["text"] == "z bločku – skontroluj: Dátum z bločku nie je platný dátum." and "scan-check" in out["date"]["input"]
-    assert "Dátum z bločku nie je platný dátum." in out["notes"]
+    assert out["date"]["text"] == "z bločku – skontroluj" and out["date"]["title"] == "Dátum z bločku nie je platný dátum." and "scan-check" in out["date"]["input"]
+    assert out["notes"] == ""   # 0.9.2: the sentence is the title of the amber line and of the note, not a visible bullet
 
 
 @needs_node
@@ -1263,7 +1264,17 @@ def test_pg9_6_a_warning_that_only_repeats_its_reason_is_not_said_twice():
       handler = async () => OK([d]); await scanReceipt(file());
       console.log(JSON.stringify([...document.getElementById("scan_notes").children].map(li => li.textContent).filter(Boolean)));
     """)
-    assert out == ["Na bločku nie je vidieť jednotku litre.", "Iné upozornenie."]
+    assert out == []   # 0.9.2: closed by default; the sentences (still de-duplicated) are in the title and appear on a click
+    out = runc("""
+      const d = DRAFT({ marks: { ...DRAFT().marks, liters: "check" }, reasons: { liters: "Na bločku nie je vidieť jednotku litre." },
+        warnings: [{ code: "unit_not_printed", text: "Na bločku nie je vidieť jednotku litre, skontroluj množstvo." }, { code: "other", text: "Iné upozornenie." }] });
+      handler = async () => OK([d]); await scanReceipt(file());
+      const line = draftEl().byClass("scan-compare")[0];
+      const title = line.getAttribute("title"); line.click();
+      console.log(JSON.stringify({ title, open: line.getAttribute("aria-expanded"), items: [...document.getElementById("scan_notes").children].map(li => li.textContent).filter(Boolean) }));
+    """)
+    assert out["title"] == "Na bločku nie je vidieť jednotku litre.\nIné upozornenie." and out["open"] == "true"
+    assert out["items"] == ["Na bločku nie je vidieť jednotku litre.", "Iné upozornenie."]
 
 
 def test_pg9_1_2_3_source_checks_the_guard_covers_the_whole_card_every_scan_focus_keeps_the_scroll_and_the_top_padding_follows_the_line():

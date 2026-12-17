@@ -281,8 +281,12 @@
       .scan-kv dd { margin: 0; font-size: var(--fs-h3); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
       .scan-kv.check dd { padding: 0 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
       .scan-kv.missing dd { color: var(--danger); }
-      .scan-notes { margin: 10px 0; padding-left: 20px; }
+      .scan-notes { margin: 0 0 10px; padding-left: 20px; scroll-margin-bottom: 110px; }
       .scan-note-item { margin: 4px 0; color: var(--warn); font-weight: 700; }
+      .scan-more { margin: -6px 0 10px; padding: 0 10px; color: var(--warn); font-size: var(--fs-small); font-weight: 600; }
+      .scan-compare[role="button"], .scan-mark[role="button"] { cursor: help; }
+      .scan-compare[role="button"]::after, .scan-mark[role="button"]::after { content: " \25B8"; }
+      .scan-compare[aria-expanded="true"]::after, .scan-mark[aria-expanded="true"]::after { content: " \25BE"; }
       .scan-receipt { margin-top: 10px; }
       .scan-thumb { display: block; width: 100%; max-height: 260px; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: zoom-in; }
       .scan-thumb img { display: block; width: 100%; height: auto; }
@@ -1914,6 +1918,9 @@
         else { input.classList.remove("field-invalid"); input.removeAttribute("aria-invalid"); }
         const rest = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== mark.note.id);   // only this note's id goes; another mark of the same input keeps its own
         if (rest.length) input.setAttribute("aria-describedby", rest.join(" ")); else input.removeAttribute("aria-describedby");
+        if (mark.scan && mark.prevTitle !== undefined) { if (mark.prevTitle === null) input.removeAttribute("title"); else input.setAttribute("title", mark.prevTitle); input.removeAttribute("aria-description"); }   // only a mark that set them takes them away   // 0.9.2: the reason of an amber note lived in the title of the input
+        if (mark.vis) { if (mark.visPrev === null) mark.vis.removeAttribute("title"); else mark.vis.setAttribute("title", mark.visPrev); }   // the visible text field of a calendar date
+        if (mark.note._scanMore) mark.note._scanMore.remove();
         mark.note.remove();
         fieldState.marks = fieldState.marks.filter(m => m !== mark);
       }
@@ -4304,6 +4311,8 @@
       // here (nothing in the static markup), so with the scan off the dialog is the one of 0.8.0. Everything that comes from the server is shown with textContent.
       const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
         markKeys: ["date", "liters", "unit_price", "total", "country"],
+        duplicateText: "Tankovanie s týmto dátumom a litrami už existuje.",
+        visibleWarningCodes: ["slip_duplicate"],   // a possible duplicate protects against a wrong save (the same payment twice): its warning is never hidden behind the toggle
         seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
         labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", city: "Mesto", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
         status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
@@ -4951,13 +4960,45 @@
       function scanMarkField(inputId, level, reason) {
         const input = document.getElementById(inputId);
         if (!input || fieldState.marks.some(m => m.input === input && m.scan)) return;
-        const text = level === "missing" ? "chýba" : level === "check" ? `z bločku – skontroluj${reason ? `: ${reason}` : ""}` : "z bločku";
+        const text = level === "missing" ? "chýba" : level === "check" ? "z bločku – skontroluj" : "z bločku";   // 0.9.2: the reason is a tooltip (title) and a tap/Enter/Space opens it inline
         const note = scanEl("div", { id: `fe_${inputId}`, class: `scan-mark scan-${level}`, text });
+        const why = level === "check" && reason ? String(reason) : "";
+        const prevTitle = input.getAttribute("title");
+        const vis = why && input.type === "date" && input.previousElementSibling && input.previousElementSibling.querySelector ? input.previousElementSibling.querySelector(".u431-text") : null;   // the real date input is hidden: the tooltip belongs to the visible text field too
+        const visPrev = vis ? vis.getAttribute("title") : null;
+        if (why) {
+          if (vis) vis.setAttribute("title", why);
+          input.setAttribute("title", why);
+          input.setAttribute("aria-description", why);
+          scanMakeToggle(note, () => {
+            if (note._scanMore) { note._scanMore.remove(); note._scanMore = null; return false; }
+            note._scanMore = scanEl("div", { class: "scan-more", text: why });
+            note.insertAdjacentElement("afterend", note._scanMore);
+            return true;
+          }, why);
+        }
         (input.type === "checkbox" && input.parentElement ? input.parentElement : input).insertAdjacentElement("afterend", note);
         const describedBy = input.getAttribute("aria-describedby");
         input.classList.add(`scan-${level}`);
         input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
-        fieldState.marks.push({ input, note, describedBy, scan: true });
+        fieldState.marks.push({ input, note, describedBy, scan: true, prevTitle: why ? prevTitle : undefined, vis, visPrev });
+      }
+
+      // A short line that holds sentences in its title (a mouse) and opens them inline on a tap, click, Enter or Space (touch and keyboard); `flip` returns the new open state.
+      function scanMakeToggle(el, flip, title) {
+        el.setAttribute("title", title);
+        el.setAttribute("aria-description", title);
+        el.setAttribute("tabindex", "0");
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-expanded", "false");
+        const go = () => el.setAttribute("aria-expanded", flip() ? "true" : "false");
+        el.addEventListener("click", go);
+        el.addEventListener("keydown", e => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          e.stopPropagation();
+          go();
+        });
       }
 
       function scanLoadRow(index) {
@@ -4971,6 +5012,7 @@
         if (typeof u431Close === "function") u431Close(false);
         scan.current = index;
         scan.last = index;
+        scan.notesOpen = false;   // 0.9.2: the opened sentences are per opened row
         scan.formTouched = true;
         scanDismissQuestion();
         const d = row.draft;
@@ -5039,6 +5081,7 @@
         if (clear) { scanClearFields(); scan.loaded = false; }   // date, litres, price, city and the odometer of the row that was open
         scanSettleForeign(clear);
         scan.current = -1;
+        scan.notesOpen = false;
         ui.draft.replaceChildren();
         ui.draft.hidden = true;
         ui.cols.classList.remove("scan-open");
@@ -5063,12 +5106,31 @@
         const reasons = texts.map(norm);
         // a warning that only repeats the reason of the same field (the same sentence or the same sentence with an addition) is not said twice
         d.warnings.forEach(w => { const n = norm(w.text); if (!reasons.some(r => r && (n === r || n.startsWith(r) || r.startsWith(n)))) texts.push(w.text); });
-        if (scanDuplicateValid(row)) texts.push("Tankovanie s týmto dátumom a litrami už existuje.");
+        if (scanDuplicateValid(row)) texts.push(SCAN.duplicateText);
         return texts.filter((t, i) => texts.indexOf(t) === i);
       }
 
+      // The sentences of the server (reasons, warnings): a tooltip of the amber line and, when it is opened, bullets. The duplicate sentence stays visible always.
+      function scanServerTexts(row) {
+        const kept = scanKeptTexts(row);
+        return scanNoteTexts(row).filter(t => t !== SCAN.duplicateText && !kept.includes(t));
+      }
+
+      // The warnings that stay visible, picked by their code (never by their sentence).
+      function scanKeptTexts(row) {
+        return row.draft.warnings.filter(w => SCAN.visibleWarningCodes.includes(w.code)).map(w => w.text);
+      }
+
+      // A row with an amber or missing field carries its explanation there (the sentences wait behind the tooltip / tap); a row without one has nothing else to show them, so they stay visible.
+      function scanHasAmber(row) {
+        return Object.values(row.draft.marks).some(m => m === "check" || m === "missing");
+      }
+
       function scanNotesList(row) {
-        const items = scanNoteTexts(row).map(t => scanEl("li", { class: "scan-note-item", text: t }));
+        const items = [];
+        if (scan.notesOpen || !scanHasAmber(row)) scanServerTexts(row).forEach(t => items.push(scanEl("li", { class: "scan-note-item", text: t })));
+        scanKeptTexts(row).forEach(t => items.push(scanEl("li", { class: "scan-note-item", text: t })));
+        if (scanNoteTexts(row).includes(SCAN.duplicateText)) items.push(scanEl("li", { class: "scan-note-item", text: SCAN.duplicateText }));
         const plan = scanEl("li", { id: "scan_plan_warning", class: "scan-note-item scan-plan-warning" });
         items.push(plan);
         return items;
@@ -5087,6 +5149,21 @@
         if (!row || !ul) return;
         ul.replaceChildren(...scanNotesList(row));
         scanUpdatePlanWarning();
+      }
+
+      // An opened list is brought fully into view above the sticky save button (scroll-margin-bottom of .scan-notes); nothing moves when it is visible already.
+      function scanShowNotes() {
+        const ul = document.getElementById("scan_notes");
+        if (ul && typeof ul.scrollIntoView === "function") ul.scrollIntoView({ block: "nearest" });
+      }
+
+      function scanCompareLine(row) {
+        const amber = scanHasAmber(row) || row.draft.warnings.length > 0 || fieldState.marks.some(m => m.scan && /scan-(check|missing)/.test(m.input.className));   // a warning alone makes the line amber too
+        const el = scanEl("p", { id: "scan_compare", class: `scan-compare${amber ? "" : " scan-calm"}`, text: "Porovnaj hodnoty s bločkom." });
+        const texts = scanServerTexts(row);
+        if (texts.length && scanHasAmber(row)) el.setAttribute("aria-controls", "scan_notes");
+        if (texts.length && scanHasAmber(row)) scanMakeToggle(el, () => { scan.notesOpen = !scan.notesOpen; scanRefreshNotes(); if (scan.notesOpen) scanShowNotes(); return scan.notesOpen; }, texts.join("\n"));
+        return el;
       }
 
       function scanRenderReceipt(row) {
@@ -5119,7 +5196,6 @@
           kv(SCAN.labels.date, d.seen.date_text, d.marks.date), kv(SCAN.labels.liters, d.seen.quantity_text, d.marks.liters),
           kv(SCAN.labels.unit_price, d.seen.unit_price_text, d.marks.unit_price), kv(SCAN.labels.total, d.seen.total_text, d.marks.total),
           kv(SCAN.labels.city, d.fields.location_city, ""), kv(SCAN.labels.currency, d.seen.currency, ""), kv(SCAN.labels.fuel_type, d.seen.fuel_type, ""), kv(SCAN.labels.country, d.seen.country_printed, d.marks.country));
-        const amber = Object.values(d.marks).some(m => m === "check" || m === "missing") || fieldState.marks.some(m => m.scan && /scan-(check|missing)/.test(m.input.className));   // the banner is amber only when something on the form is
         const skip = scanEl("button", { type: "button", id: "scan_skip", class: "btn-small", text: "Preskočiť" });
         skip.addEventListener("click", () => { if (scanSaving()) return; row.state = "skipped"; scanClearMessage(); scanShowList(true); scanFocusAfterScan(); });
         const actions = scanEl("div", { class: "scan-actions" });
@@ -5131,8 +5207,8 @@
         actions.appendChild(skip);
         ui.draft.replaceChildren(
           scanEl("h3", { class: "scan-title", text: "Z bločku" }), scanEl("p", { class: "scan-pos muted", text: position }),
-          scanEl("p", { class: `scan-compare${amber ? "" : " scan-calm"}`, text: "Porovnaj hodnoty s bločkom." }), readout,
-          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), scanRenderReceipt(row), actions);
+          scanCompareLine(row),
+          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), readout, scanRenderReceipt(row), actions);   // 0.9.2 round 3: the sentences open right under the line that opens them
         scanUpdatePlanWarning();
       }
 

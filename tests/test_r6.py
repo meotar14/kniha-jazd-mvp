@@ -170,7 +170,7 @@ def test_cent_tolerance_is_narrow():
 
 def test_a_discount_not_smaller_than_the_fuel_price_with_the_paid_amount_known():
     d = run(page("Zľava -90,00", "Cena celkom 75,00 EUR"), discount_text="90,00", paid_text="75,00")
-    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"] and "90,00" in reason(d) and "80,00" in reason(d)
+    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"] and "90,00" in reason(d) and "80,00" in reason(d)      # round 2: printed with a minus, stays as in 0.9.1
 
 
 def test_an_unreadable_discount_number_is_amber_and_keeps_the_fuel_price():
@@ -181,10 +181,7 @@ def test_an_unreadable_discount_number_is_amber_and_keeps_the_fuel_price():
 def test_i_the_exact_outcomes():
     for dtext, line in (("90,00", "Zľava 90,00"), ("-0,00", "Zľava -0,00")):
         d = run(page(line, "Cena celkom: 75,00 EUR"), discount_text=dtext, paid_text="75,00")
-        if dtext == "90,00":
-            assert total(d) == (80.0, "check") and codes(d) == ["discount_check"]
-        else:
-            assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "nižšia" in reason(d)
+        assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "nižšia" in reason(d)      # 0.9.2: 90,00 >= 80,00 is treated like the zero discount
 
 
 # ---- round 7: a discount-touched total is NEVER calm (Codex's two inputs and the probes)
