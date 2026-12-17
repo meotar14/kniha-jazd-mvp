@@ -217,11 +217,8 @@ Od verzie 0.9.0 vie okno `Tankovanie` predvyplniť formulár z fotky alebo PDF b
 - Keď je čítanie vypnuté: `POST /refuels/scan` odpovie 404, stránka tlačidlo čítania nezobrazí a celé okno `Tankovanie` je ako v 0.8.0 (okrem kalendára).
 
 ### Známe obmedzenia
-- Zľava: ak model na obyčajnom bločku bez zľavy označí ako zľavu DPH alebo základ DPH (menšie než cena paliva), alebo zle prečíta naraz „zľavu“ aj „zaplatenú sumu“ (napríklad celkovú sumu a základ DPH z tabuľky), cena sa predvyplní ako rozdiel alebo ako ten základ a je označená na kontrolu (oranžová); hodnotu treba porovnať s bločkom.
-- Zľava: nezáporná zľava väčšia než cena riadku paliva (nákup aj iného tovaru), keď model nenájde zaplatenú sumu, sa nerozpozná a cena ostane cenou riadku paliva.
-- Zľava vytlačená BEZ znamienka mínus a bez toho, aby ju model našiel, sa nedá rozpoznať (kód nečíta slová): suma ostane cenou riadku paliva bez označenia.
-- Zľava: bloček s dvoma rôznymi zľavovými riadkami k palivu alebo so zľavou za body zaplatenou zvlášť sa môže ukázať ako označená suma (model dá jednu zľavu, zaplatená suma je iná); riadok paliva, ktorého suma je už po zľave a cena za liter pred zľavou, sa nerozpozná ako zľava a ostane označený pre nesúlad litre × cena. Potvrdenka z terminálu vrátená modelom ako druhý bloček (rovnaká suma, bez litrov) je označená ako možný duplikát, nie zahodená.
-- Ak model zamení zľavu a zaplatenú sumu (napríklad zľava 71,00 a zaplatené 9,00 pri riadku paliva 80,00), cena sa predvyplní ako rozdiel riadku a zľavy (tu 9,00), vždy označená na kontrolu (oranžová); text označenia vtedy neuvádza čísla ("zaplatená suma nie je jasne vytlačená"). Hodnotu treba porovnať s bločkom.
+- Zľava (od verzie 0.9.3): sken predvyplní zaplatenú sumu, keď je menšia než cena riadku paliva (oranžová, dôvod v tooltipe); ak model zaplatenú sumu neprečíta, zľava sa nerozpozná a cena ostane cenou riadku paliva, pokiaľ bloček sám nevytlačí zápornú sumu (potom je oranžová).
+- Zaplatená suma, ktorú model prečíta ako menšie číslo (napríklad základ DPH), sa predvyplní oranžová; hodnotu treba pri kontrole porovnať s bločkom.
 - Dva bločky na jednej strane (alebo fotke) s rovnakou sumou riadku paliva na cent: bloček BEZ zľavy môže dostať cenu po zľave toho druhého (označenú na kontrolu, s textom o zápornej sume); ostatné polia sú v poriadku.
 - V zozname bločkov a v prehľade "Spolu" sa ukazuje cena riadku paliva tak, ako je vytlačená na bločku (napr. 80,00); pole ceny vo formulári má zaplatenú sumu (71,00). Vysvetlenie je v texte označenia pri cene.
 - Keď model vráti základ DPH namiesto sumy paliva (napr. 57,72), cena sa predvyplní tak, ako ju model vrátil, označená na kontrolu pre nesúlad litre × cena (rovnako ako v 0.9.0).

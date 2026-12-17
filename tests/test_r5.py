@@ -11,7 +11,7 @@ from test_scan_route import post, scan_on  # noqa: F401
 
 TODAY = date(2026, 12, 15)
 BASE = {"date_text": "03.12.2026", "quantity_text": "40,00", "quantity_unit": "l", "unit_price_text": "2,000", "total_text": "80,00",
-        "discount_text": None, "paid_text": None, "currency": "EUR", "country_printed": None, "city": None, "fuel_type": "Diesel"}
+        "paid_text": None, "currency": "EUR", "country_printed": None, "city": None, "fuel_type": "Diesel"}
 TAIL = "IČ DPH SK2020123456\n"
 
 
@@ -32,8 +32,8 @@ def total(d):
 
 
 def confirmed(t, d, p):
-    """Round 7: the exact reason of the discount path whose arithmetic and page roles are confirmed (still amber)."""
-    return f"Na bločku je zľava: cena riadku {t} − zľava {d} = {p}; zaplatená suma na bločku je {p}. Skontroluj."
+    """0.9.3: the exact reason of the paid-amount rule (`d` is kept only so the older call sites read the same)."""
+    return f"Zaplatená suma ({p}) je nižšia než cena riadku paliva ({t})."
 
 
 def amber_paid(d, t, disc, p):
@@ -74,10 +74,10 @@ def test_e_no_discount_paid_equals_the_fuel_line():
 
 
 # ---- (f) other goods in the basket
-def test_f_basket_with_a_shop_item_and_a_fuel_discount_is_amber_with_both_numbers():
-    d = run(page("Zľava -5,00", "Káva 2,50", "Cena celkom: 77,50 EUR"), discount_text="-5,00", paid_text="77,50")
-    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"]
-    assert "75,00" in d["reasons"]["total"] and "77,50" in d["reasons"]["total"]
+def test_f_basket_with_a_shop_item_and_a_fuel_discount_takes_the_smaller_paid_amount_amber():
+    d = run(page("Zľava -5,00", "Káva 2,50", "Cena celkom: 77,50 EUR"), paid_text="77,50")          # paid 77,50 < fuel line 80,00
+    assert total(d) == (77.5, "check") and codes(d) == ["discount_check"]
+    assert d["reasons"]["total"] == confirmed("80,00", None, "77,50")
 
 
 def test_f_basket_without_a_discount_keeps_the_fuel_line():
@@ -94,9 +94,11 @@ def test_g_paid_lower_without_a_discount_line():
 
 # ---- (h) discount line, paid amount not printed clearly
 @pytest.mark.parametrize("paid", [None, "999,99"])
-def test_h_discount_without_a_usable_paid_amount(paid):
-    d = run(page("Zľava -5,00"), discount_text="-5,00", paid_text=paid)           # 999,99 is not on the page: dropped
-    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "zaplatená suma nie je jasne" in d["reasons"]["total"]
+def test_h_negative_line_without_a_usable_paid_amount_is_the_backstop(paid):
+    d = run(page("Zľava -5,00", "Cena celkom: 75,00 EUR"), paid_text=paid)           # 999,99 is not on the page: dropped
+    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "záporná suma (5,00)" in d["reasons"]["total"]
+    d = run(page("Zľava -5,00"), paid_text=paid)                              # the net is not printed: the fuel line, still amber
+    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"]
 
 
 # ---- (i) nonsense
@@ -108,8 +110,8 @@ def test_i_a_discount_not_smaller_than_the_total_is_amber_and_never_negative(dte
 
 
 def test_i_negative_paid_amount_is_ignored():
-    d = run(page("Zľava -5,00", "Cena celkom: -75,00 EUR"), discount_text="-5,00", paid_text="-75,00")
-    assert total(d) == (75.0, "check") and "zaplatená suma nie je jasne" in d["reasons"]["total"]          # a negative paid amount is never used
+    d = run(page("Zľava -5,00", "Cena celkom: -75,00 EUR"), paid_text="-75,00")
+    assert total(d)[1] == "check" and "Zaplatená suma" not in d["reasons"]["total"]          # a negative paid amount is never used
 
 
 # ---- (j) a refund slip: the refund rules win
@@ -155,25 +157,19 @@ R1 = ("Stanica Testovice\nDátum: 14.05.2026 09:12:41\nPoradové číslo dokladu
       "-- ROZPIS PLATIDIEL --\nVISA: 70.20 EUR\nVrátiť: 0.00 EUR\nZískané body: 40\nUplatnené body: 0\nZľava za body v EUR: 0,00\n"
       "Počiatočný zostatok: 1 000\nNový zostatok: 1 040\nIČ DPH SK2020123456\n")
 R1_MODEL = dict(BASE, date_text="14.05.2026 09:12:41", quantity_text="40.100 L", unit_price_text="1.950", total_text="78.20 EUR",
-                discount_text="23% -8.00 EUR", paid_text="70.20 EUR")
+                paid_text="70.20 EUR")
 
 
 def test_real_shape_1_adjustment_line_gives_the_paid_price():
     d = R.interpret_receipt(dict(R1_MODEL), R1, TODAY)
     assert d["fields"]["refuel_date"] == "2026-05-14" and d["fields"]["liters"] == 40.1 and total(d) == (70.2, "check") and codes(d) == ["discount_check"]
-    assert d["reasons"]["total"] == confirmed("78,20", "8,00", "70,20")
-
-
-def test_real_shape_1_the_points_line_is_no_discount_and_the_paid_amount_still_wins_amber():
-    d = R.interpret_receipt(dict(R1_MODEL, discount_text="0,00"), R1, TODAY)            # the model picked the points summary
-    assert total(d) == (70.2, "check") and codes(d) == ["discount_check"] and "70,20" in d["reasons"]["total"] and "78,20" in d["reasons"]["total"]
+    assert d["reasons"]["total"] == confirmed("78,20", None, "70,20")
 
 
 @pytest.mark.parametrize("wrong", ["57.07", "13.13"])
-def test_real_shape_1_the_vat_base_or_amount_as_paid_never_wins(wrong):
-    d = R.interpret_receipt(dict(R1_MODEL, paid_text=wrong), R1, TODAY)
-    price, mark = total(d)
-    assert (price, mark) == (70.2, "check") and wrong.replace(".", ",") in d["reasons"]["total"]
+def test_real_shape_1_the_vat_base_or_amount_misread_as_paid_is_prefilled_amber(wrong):
+    d = R.interpret_receipt(dict(R1_MODEL, paid_text=wrong), R1, TODAY)          # documented limit: a smaller misread paid amount
+    assert total(d) == (float(wrong), "check") and wrong.replace(".", ",") in d["reasons"]["total"]
 
 
 # ---- receipt 2 (control): point decimals, no discount
@@ -216,13 +212,13 @@ def test_real_shape_3_a_slip_returned_as_a_second_receipt_is_amber_as_a_possible
 # ---- the wire to the model and the schema
 def test_the_new_fields_are_in_the_schema_the_prompt_and_the_strict_reply():
     props = R.RESPONSE_FORMAT["json_schema"]["schema"]["properties"]["receipts"]["items"]
-    assert "discount_text" in props["properties"] and "paid_text" in props["properties"] and set(props["required"]) == set(R.RECEIPT_KEYS)
-    assert "discount_text" in R.SYSTEM_PROMPT and "paid_text" in R.SYSTEM_PROMPT and "BEFORE any discount" in R.SYSTEM_PROMPT and "loyalty-points" in R.SYSTEM_PROMPT
+    assert "discount_text" not in props["properties"] and "paid_text" in props["properties"] and set(props["required"]) == set(R.RECEIPT_KEYS)
+    assert "discount_text" not in R.RECEIPT_KEYS and "discount" not in R.SYSTEM_PROMPT.lower() and "paid_text" in R.SYSTEM_PROMPT
     reply = json.dumps({"receipts": [{k: v for k, v in RECEIPT.items() if k != "total_text"}], "non_fuel_count": 0})
     with pytest.raises(R.SchemaError):
         R.parse_extraction(reply)
     ok, _ = R.parse_extraction(json.dumps({"receipts": [dict(RECEIPT, discount_text="-5,00", paid_text="75,00")], "non_fuel_count": 0}))
-    assert ok[0]["discount_text"] == "-5,00" and ok[0]["paid_text"] == "75,00"
+    assert "discount_text" not in ok[0] and ok[0]["paid_text"] == "75,00"          # a stale key is ignored, not an error
 
 
 def test_the_new_values_never_reach_the_log(client, scan_on, caplog):
