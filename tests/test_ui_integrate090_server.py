@@ -71,6 +71,10 @@ def scenario(name: str) -> dict:
         return {"drafts": rows, "non_fuel_skipped": 0, "pages": 2, "page_errors": []}
     if name == "cut":   # 0.9.2 round 2: every field fine, only the server warning of a page with a cut text
         return {"drafts": [draft(1, 1, warnings=[{"code": "page_text_cut", "text": "Text strany bol príliš dlhý, časť sa nečítala."}])], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
+    if name == "slip":   # 0.9.2 round 3: an amber total with the terminal-slip duplicate warning and one ordinary warning
+        return {"drafts": [draft(1, 1, total=69.4, marks={"total": "check"}, reasons={"total": "Možný duplikát potvrdenky z terminálu."},
+                                 warnings=[{"code": "slip_duplicate", "text": "Možný duplikát potvrdenky z terminálu (rovnaká suma, bez litrov), skontroluj ho."},
+                                           {"code": "arithmetic_mismatch", "text": "Litre × cena za liter sa nerovnajú sume, skontroluj bloček."}])], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "baddate":
         return {"drafts": [draft(1, 1, "2026-02-31", 41.23, 69.4, "Bratislava")], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "nodate":

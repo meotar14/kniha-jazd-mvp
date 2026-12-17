@@ -281,7 +281,7 @@
       .scan-kv dd { margin: 0; font-size: var(--fs-h3); font-weight: 800; text-align: right; overflow-wrap: anywhere; }
       .scan-kv.check dd { padding: 0 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
       .scan-kv.missing dd { color: var(--danger); }
-      .scan-notes { margin: 10px 0; padding-left: 20px; }
+      .scan-notes { margin: 0 0 10px; padding-left: 20px; scroll-margin-bottom: 110px; }
       .scan-note-item { margin: 4px 0; color: var(--warn); font-weight: 700; }
       .scan-more { margin: -6px 0 10px; padding: 0 10px; color: var(--warn); font-size: var(--fs-small); font-weight: 600; }
       .scan-compare[role="button"], .scan-mark[role="button"] { cursor: help; }
@@ -1919,6 +1919,7 @@
         const rest = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== mark.note.id);   // only this note's id goes; another mark of the same input keeps its own
         if (rest.length) input.setAttribute("aria-describedby", rest.join(" ")); else input.removeAttribute("aria-describedby");
         if (mark.scan && mark.prevTitle !== undefined) { if (mark.prevTitle === null) input.removeAttribute("title"); else input.setAttribute("title", mark.prevTitle); input.removeAttribute("aria-description"); }   // only a mark that set them takes them away   // 0.9.2: the reason of an amber note lived in the title of the input
+        if (mark.vis) { if (mark.visPrev === null) mark.vis.removeAttribute("title"); else mark.vis.setAttribute("title", mark.visPrev); }   // the visible text field of a calendar date
         if (mark.note._scanMore) mark.note._scanMore.remove();
         mark.note.remove();
         fieldState.marks = fieldState.marks.filter(m => m !== mark);
@@ -4311,6 +4312,7 @@
       const SCAN = { maxBytes: 8 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp", "application/pdf"], accept: "image/jpeg,image/png,image/webp,application/pdf",
         markKeys: ["date", "liters", "unit_price", "total", "country"],
         duplicateText: "Tankovanie s týmto dátumom a litrami už existuje.",
+        visibleWarningCodes: ["slip_duplicate"],   // a possible duplicate protects against a wrong save (the same payment twice): its warning is never hidden behind the toggle
         seenKeys: ["date_text", "quantity_text", "unit_price_text", "total_text", "currency", "fuel_type", "country_printed"],
         labels: { date: "Dátum", liters: "Litre", unit_price: "Cena za liter", total: "Spolu", city: "Mesto", currency: "Mena", fuel_type: "Palivo", country: "Krajina" },
         status: { new: "nové", check: "označené na kontrolu", duplicate: "možný duplikát", saved: "uložené", skipped: "preskočené" },
@@ -4962,7 +4964,10 @@
         const note = scanEl("div", { id: `fe_${inputId}`, class: `scan-mark scan-${level}`, text });
         const why = level === "check" && reason ? String(reason) : "";
         const prevTitle = input.getAttribute("title");
+        const vis = why && input.type === "date" && input.previousElementSibling && input.previousElementSibling.querySelector ? input.previousElementSibling.querySelector(".u431-text") : null;   // the real date input is hidden: the tooltip belongs to the visible text field too
+        const visPrev = vis ? vis.getAttribute("title") : null;
         if (why) {
+          if (vis) vis.setAttribute("title", why);
           input.setAttribute("title", why);
           input.setAttribute("aria-description", why);
           scanMakeToggle(note, () => {
@@ -4976,7 +4981,7 @@
         const describedBy = input.getAttribute("aria-describedby");
         input.classList.add(`scan-${level}`);
         input.setAttribute("aria-describedby", describedBy ? `${describedBy} ${note.id}` : note.id);
-        fieldState.marks.push({ input, note, describedBy, scan: true, prevTitle: why ? prevTitle : undefined });
+        fieldState.marks.push({ input, note, describedBy, scan: true, prevTitle: why ? prevTitle : undefined, vis, visPrev });
       }
 
       // A short line that holds sentences in its title (a mouse) and opens them inline on a tap, click, Enter or Space (touch and keyboard); `flip` returns the new open state.
@@ -5107,7 +5112,13 @@
 
       // The sentences of the server (reasons, warnings): a tooltip of the amber line and, when it is opened, bullets. The duplicate sentence stays visible always.
       function scanServerTexts(row) {
-        return scanNoteTexts(row).filter(t => t !== SCAN.duplicateText);
+        const kept = scanKeptTexts(row);
+        return scanNoteTexts(row).filter(t => t !== SCAN.duplicateText && !kept.includes(t));
+      }
+
+      // The warnings that stay visible, picked by their code (never by their sentence).
+      function scanKeptTexts(row) {
+        return row.draft.warnings.filter(w => SCAN.visibleWarningCodes.includes(w.code)).map(w => w.text);
       }
 
       // A row with an amber or missing field carries its explanation there (the sentences wait behind the tooltip / tap); a row without one has nothing else to show them, so they stay visible.
@@ -5118,6 +5129,7 @@
       function scanNotesList(row) {
         const items = [];
         if (scan.notesOpen || !scanHasAmber(row)) scanServerTexts(row).forEach(t => items.push(scanEl("li", { class: "scan-note-item", text: t })));
+        scanKeptTexts(row).forEach(t => items.push(scanEl("li", { class: "scan-note-item", text: t })));
         if (scanNoteTexts(row).includes(SCAN.duplicateText)) items.push(scanEl("li", { class: "scan-note-item", text: SCAN.duplicateText }));
         const plan = scanEl("li", { id: "scan_plan_warning", class: "scan-note-item scan-plan-warning" });
         items.push(plan);
@@ -5139,12 +5151,18 @@
         scanUpdatePlanWarning();
       }
 
+      // An opened list is brought fully into view above the sticky save button (scroll-margin-bottom of .scan-notes); nothing moves when it is visible already.
+      function scanShowNotes() {
+        const ul = document.getElementById("scan_notes");
+        if (ul && typeof ul.scrollIntoView === "function") ul.scrollIntoView({ block: "nearest" });
+      }
+
       function scanCompareLine(row) {
         const amber = scanHasAmber(row) || row.draft.warnings.length > 0 || fieldState.marks.some(m => m.scan && /scan-(check|missing)/.test(m.input.className));   // a warning alone makes the line amber too
         const el = scanEl("p", { id: "scan_compare", class: `scan-compare${amber ? "" : " scan-calm"}`, text: "Porovnaj hodnoty s bločkom." });
         const texts = scanServerTexts(row);
         if (texts.length && scanHasAmber(row)) el.setAttribute("aria-controls", "scan_notes");
-        if (texts.length && scanHasAmber(row)) scanMakeToggle(el, () => { scan.notesOpen = !scan.notesOpen; scanRefreshNotes(); return scan.notesOpen; }, texts.join("\n"));
+        if (texts.length && scanHasAmber(row)) scanMakeToggle(el, () => { scan.notesOpen = !scan.notesOpen; scanRefreshNotes(); if (scan.notesOpen) scanShowNotes(); return scan.notesOpen; }, texts.join("\n"));
         return el;
       }
 
@@ -5189,8 +5207,8 @@
         actions.appendChild(skip);
         ui.draft.replaceChildren(
           scanEl("h3", { class: "scan-title", text: "Z bločku" }), scanEl("p", { class: "scan-pos muted", text: position }),
-          scanCompareLine(row), readout,
-          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), scanRenderReceipt(row), actions);
+          scanCompareLine(row),
+          scanEl("ul", { id: "scan_notes", class: "scan-notes" }, ...scanNotesList(row)), readout, scanRenderReceipt(row), actions);   // 0.9.2 round 3: the sentences open right under the line that opens them
         scanUpdatePlanWarning();
       }
 
