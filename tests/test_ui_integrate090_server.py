@@ -75,6 +75,18 @@ def scenario(name: str) -> dict:
         return {"drafts": [draft(1, 1, total=69.4, marks={"total": "check"}, reasons={"total": "Možný duplikát potvrdenky z terminálu."},
                                  warnings=[{"code": "slip_duplicate", "text": "Možný duplikát potvrdenky z terminálu (rovnaká suma, bez litrov), skontroluj ho."},
                                            {"code": "arithmetic_mismatch", "text": "Litre × cena za liter sa nerovnajú sume, skontroluj bloček."}])], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
+    if name == "plain093":   # 0.9.3: the draft the REAL backend makes of a plain receipt whose reply still names the VAT as a discount
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from datetime import date as _date
+
+        from app import receipts as _R
+        page = ("Dátum: 03.12.2026\nDiesel 50.000 L 1.800 Eur/L 23% 90.00 EUR\nCena celkom: 90.00 EUR\nDPH  Základ  Daň  Obrat\n"
+                "23% 73.17 16.83 EUR 90.00 EUR\nRekapitulácia\nSpolu: 73.17 16.83 EUR 90.00 EUR\nIČ DPH SK2020123456\n")
+        raw = {"date_text": "03.12.2026", "quantity_text": "50.000", "quantity_unit": "l", "unit_price_text": "1.800", "total_text": "90.00",
+               "discount_text": "16.83", "paid_text": "90.00", "currency": "EUR", "country_printed": None, "city": "Bratislava", "fuel_type": "Diesel"}
+        d = _R.interpret_receipt(raw, page, _date(2026, 12, 15))
+        return {"drafts": [dict(d, page=1, index=1, possible_duplicate=None)], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "baddate":
         return {"drafts": [draft(1, 1, "2026-02-31", 41.23, 69.4, "Bratislava")], "non_fuel_skipped": 0, "pages": 1, "page_errors": []}
     if name == "nodate":

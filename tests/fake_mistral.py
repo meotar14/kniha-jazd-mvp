@@ -14,7 +14,7 @@ WEBP = b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"synthetic" * 10
 SAMPLES = {"application/pdf": PDF, "image/jpeg": JPEG, "image/png": PNG, "image/webp": WEBP}
 
 RECEIPT = {"date_text": "05.03.2026", "quantity_text": "27,19", "quantity_unit": "l", "unit_price_text": "1,659",
-           "total_text": "45,11", "discount_text": None, "paid_text": None, "currency": "EUR", "country_printed": None, "city": "Testovice", "fuel_type": "Diesel"}
+           "total_text": "45,11", "paid_text": None, "currency": "EUR", "country_printed": None, "city": "Testovice", "fuel_type": "Diesel"}
 PAGE_TEXT = "# Testovice\n05.03.2026\nDiesel 27,19 l\nCena 1,659 EUR/l\nSpolu 45,11 EUR"
 
 

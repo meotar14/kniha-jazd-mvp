@@ -1,4 +1,4 @@
-"""0.9.1 round 6: role evidence for the discount and the paid amount (structure, no words), a model-independent backstop from
+"""0.9.1 round 6 (reduced in 0.9.3: no discount interpretation): the paid amount, a model-independent backstop from
 negative amounts, schema tolerance, slip rule. INVENTED receipts only."""
 import json
 
@@ -14,62 +14,48 @@ def reason(d):
 
 
 # ---- 1. role evidence: the probes of the review, literally
-def test_probe_a_swapped_discount_and_paid_fields_are_never_calm():
-    d = run(page("Zľava 5,00", "Cena celkom 75,00 EUR"), discount_text="75,00", paid_text="5,00")
-    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"]            # round 7b: roles fail, P < D is not plausible: T, amber
-    assert all(x in reason(d) for x in ("80,00", "75,00", "5,00"))
+
 
 
 def test_probe_b_the_vat_base_as_paid_amount_on_a_receipt_paid_at_the_fuel_price_is_never_calm():
-    d = run(page("Zľava za body 5,00", "Základ 75,00", "Cena celkom 80,00 EUR"), discount_text="5,00", paid_text="75,00")
-    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "poloha sa nedala overiť" in reason(d)
+    d = run(page("Zľava za body 5,00", "Základ 75,00", "Cena celkom 80,00 EUR"), paid_text="75,00")
+    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and confirmed("80,00", None, "75,00") == reason(d)
 
 
 VAT_PAGE = "Dátum: 03.12.2026\nDiesel 50.000 L 1.800 90.00 EUR\n23%  73.17  16.83 EUR  90.00 EUR\n" + TAIL
 
 
 def test_probe_c_vat_row_amounts_as_discount_and_paid_are_never_calm():
-    d = run(VAT_PAGE, quantity_text="50.000", unit_price_text="1.800", total_text="90.00", discount_text="16.83", paid_text="73.17")
-    assert total(d) == (73.17, "check") and codes(d) == ["discount_check"] and all(x in reason(d) for x in ("90,00", "16,83", "73,17"))
+    d = run(VAT_PAGE, quantity_text="50.000", unit_price_text="1.800", total_text="90.00", paid_text="73.17")
+    assert total(d) == (73.17, "check") and codes(d) == ["discount_check"] and all(x in reason(d) for x in ("90,00", "73,17"))
 
 
-def test_the_discount_line_must_come_before_the_paid_line():
-    d = run(page("Cena celkom 75,00 EUR", "Zľava -5,00"), discount_text="-5,00", paid_text="75,00")
-    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and "poloha sa nedala overiť" in reason(d)
+
 
 
 def test_a_paid_zero_is_no_paid_amount():
-    d = run(page("Zľava -5,00", "Cena celkom 75,00 EUR", "Vrátiť 0,00"), discount_text="-5,00", paid_text="0,00")
-    assert total(d) == (75.0, "check") and "nie je jasne" in reason(d)
+    d = run(page("Zľava -5,00", "Cena celkom 75,00 EUR", "Vrátiť 0,00"), paid_text="0,00")
+    assert total(d) == (75.0, "check") and "záporná suma" in reason(d)          # the backstop, not the paid rule
 
 
-def test_a_line_with_two_amounts_is_not_a_role_line():
-    d = run(page("Zľava -5,00 Káva 2,50", "Cena celkom 75,00 EUR"), discount_text="-5,00", paid_text="75,00")
-    assert total(d) == (75.0, "check") and "poloha sa nedala overiť" in reason(d)
 
 
-def test_the_pre_discount_price_printed_again_after_the_fuel_line_contradicts_the_paid_amount():
-    d = run(page("Zľava -5,00", "Medzisúčet 80,00 EUR", "Cena celkom 75,00 EUR"), discount_text="-5,00", paid_text="75,00")
-    assert total(d)[1] == "check"
 
 
-def test_exact_cents_the_old_tolerance_is_gone():
-    assert "iná suma" in R.settle_discount(80.0, 5.0, True, 75.02)["reason"] and R.settle_discount(80.0, 5.0, True, 75.02)["total"] == 75.0
-    assert R.settle_discount(80.0, 5.0, True, 75.0, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")
-    assert R.settle_discount(80.0, 5.0, True, 75.0 + 1e-12, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")          # float noise only
-    d = run(page("Zľava -5,00", "Cena celkom 75,02 EUR"), discount_text="-5,00", paid_text="75,02")
-    assert total(d) == (75.0, "check") and "75,02" in reason(d)
+
+
+
 
 
 def test_a_one_cent_rounding_difference_is_amber_now():
     text = "Dátum: 03.12.2026\nDiesel 41,23 l 1,683 69,39 EUR\nZľava -3,47\nCena celkom: 65,91 EUR\n" + TAIL
-    d = run(text, quantity_text="41,23", unit_price_text="1,683", total_text="69,39", discount_text="3,47", paid_text="65,91")
-    assert total(d) == (65.92, "check")
+    d = run(text, quantity_text="41,23", unit_price_text="1,683", total_text="69,39", paid_text="65,91")
+    assert total(d) == (65.91, "check")
 
 
 def test_the_owner_shape_is_the_paid_price_but_amber_with_the_numbers():
     d = R.interpret_receipt(dict(R1_MODEL), R1, TODAY)
-    assert total(d) == (70.2, "check") and d["reasons"]["total"] == confirmed("78,20", "8,00", "70,20")
+    assert total(d) == (70.2, "check") and d["reasons"]["total"] == confirmed("78,20", None, "70,20")
 
 
 # ---- 2. the model-independent backstop (page numbers and their sign only)
@@ -112,9 +98,9 @@ def test_a_negative_amount_above_the_fuel_line_does_not_count():
 def test_a_reply_without_only_the_two_new_keys_still_gives_drafts():
     item = {k: v for k, v in RECEIPT.items() if k not in ("discount_text", "paid_text")}
     receipts, _ = R.parse_extraction(json.dumps({"receipts": [item], "non_fuel_count": 0}))
-    assert receipts[0]["discount_text"] is None and receipts[0]["paid_text"] is None
-    receipts, _ = R.parse_extraction(json.dumps({"receipts": [dict(item, paid_text="75,00")], "non_fuel_count": 0}))
-    assert receipts[0]["paid_text"] == "75,00" and receipts[0]["discount_text"] is None
+    assert receipts[0]["paid_text"] is None and "discount_text" not in receipts[0]
+    receipts, _ = R.parse_extraction(json.dumps({"receipts": [dict(item, paid_text="75,00", discount_text="-5,00")], "non_fuel_count": 0}))
+    assert receipts[0]["paid_text"] == "75,00" and "discount_text" not in receipts[0]          # a stale key is ignored
 
 
 @pytest.mark.parametrize("key", ["date_text", "total_text", "currency", "fuel_type"])
@@ -168,14 +154,14 @@ def test_cent_tolerance_is_narrow():
     assert total(run(page("Cena celkom 79,99 EUR"), paid_text="79,99")) == (80.0, "ok")         # one cent lower: rounding, unchanged
 
 
-def test_a_discount_not_smaller_than_the_fuel_price_with_the_paid_amount_known():
-    d = run(page("Zľava -90,00", "Cena celkom 75,00 EUR"), discount_text="90,00", paid_text="75,00")
-    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"] and "90,00" in reason(d) and "80,00" in reason(d)      # round 2: printed with a minus, stays as in 0.9.1
+def test_a_huge_printed_discount_does_not_matter_the_paid_amount_decides():
+    d = run(page("Zľava -90,00", "Cena celkom 75,00 EUR"), paid_text="75,00")
+    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"] and reason(d) == confirmed("80,00", None, "75,00")
 
 
-def test_an_unreadable_discount_number_is_amber_and_keeps_the_fuel_price():
-    d = run(page("Zľava -1.100", "Cena celkom 75,00 EUR"), discount_text="1.100", paid_text="75,00")
-    assert total(d) == (80.0, "check") and codes(d) == ["discount_check"]
+def test_an_unreadable_discount_number_does_not_matter_the_paid_amount_decides():
+    d = run(page("Zľava -1.100", "Cena celkom 75,00 EUR"), paid_text="75,00")
+    assert total(d) == (75.0, "check") and codes(d) == ["discount_check"]
 
 
 def test_i_the_exact_outcomes():
@@ -220,12 +206,12 @@ def test_a_huge_page_line_and_a_400_digit_token_never_break_the_draft():
         assert d["fields"]["total_price_eur"] is not None and d["marks"]["total"] == "check", extra[:10]
 
 
-def test_a_400_digit_model_amount_is_unreadable_and_amber():
+def test_a_400_digit_model_amount_is_unreadable_and_ignored():
     token = "9" * 400 + ",00"
-    d = run(page("Zľava -" + token), discount_text="-" + token, paid_text=None)
-    assert d["marks"]["total"] == "check" and d["fields"]["total_price_eur"] == 80.0
+    d = run(page("Zľava -" + token), paid_text=token)          # an unreadable paid amount is dropped, the 400-digit page line is no amount
+    assert d["marks"]["total"] == "ok" and d["fields"]["total_price_eur"] == 80.0
     assert R._cents(float("inf")) is None and R._cents(float("nan")) is None and R._cents(1e30) is None and R._cents(75.0) == 7500
-    assert R.settle_discount(80.0, 5.0, True, float("inf"))["reason"] == "Na bločku je zľava, zaplatená suma nie je jasne vytlačená."
+    assert R.settle_paid(80.0, float("inf")) is None
 
 
 def test_the_percent_pattern_has_a_left_guard():
@@ -254,9 +240,7 @@ def test_the_scan_limits_are_structural_not_timing():
 
 
 # ---- round 8
-def test_r8_settle_discount_defaults_to_the_cautious_wording():
-    assert "poloha sa nedala overiť" in R.settle_discount(80.0, 5.0, True, 75.0)["reason"]
-    assert R.settle_discount(80.0, 5.0, True, 75.0, roles=True)["reason"] == confirmed("80,00", "5,00", "75,00")
+
 
 
 def test_r8_backstop_without_a_fuel_line_scans_the_whole_page():
